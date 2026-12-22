@@ -15,11 +15,12 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import CHECK, SIZES
+from screens import CHECK, SIZES, github, watch
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -29,11 +30,13 @@ URL = f'http://localhost:{PORT}'
 PASS = 'дълга парола 1'
 failed = []
 inbox = []
+watch()
 
 
 def ok(name, cond, info=''):
-    print(('✓ ' if cond else '✗ ') + name, '' if cond else info)
+    print(('✓ ' if cond else '✗ ') + name, '' if cond else info, flush=True)
     if not cond:
+        github(name, info)
         failed.append(name)
 
 
@@ -314,6 +317,9 @@ try:
         ok('гласът остава в книгата', a.evaluate("async (id) => JSON.stringify(await (await fetch('/api/books/' + id)).json()).includes('\"choice\":\"no\"')", book))
         ok('няма грешки в страницата', not errors, errors[:3])
         browser.close()
+except Exception as e:
+    github('Съседите', f'{type(e).__name__}, ред {[f.lineno for f in traceback.extract_tb(e.__traceback__) if "e2e-neighbors" in f.filename]}: {e}')
+    raise
 finally:
     proc.kill()
     post.shutdown()

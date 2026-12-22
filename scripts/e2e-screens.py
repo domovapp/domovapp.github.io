@@ -13,7 +13,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import CHECK, SIZES
+from screens import CHECK, SIZES, github, watch
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -23,8 +23,9 @@ failed = []
 
 
 def ok(name, cond, info=''):
-    print(('✓ ' if cond else '✗ ') + name, '' if cond else info)
+    print(('✓ ' if cond else '✗ ') + name, '' if cond else info, flush=True)
     if not cond:
+        github(name, info)
         failed.append(name)
 
 

@@ -16,6 +16,7 @@ concurrency:
 jobs:
   screens:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -47,6 +48,7 @@ jobs:
         if: matrix.engine == 'chromium'
         run: npm run build:server && python3 scripts/e2e-server.py
       - name: Съседите — вход, допитване, екраните на телефон
+        timeout-minutes: 10
         run: npm run build:server && python3 scripts/e2e-neighbors.py ${{ matrix.engine }} snimki-sasedi
       - if: failure()
         uses: actions/upload-artifact@v4

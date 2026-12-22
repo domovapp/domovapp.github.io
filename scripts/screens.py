@@ -24,3 +24,32 @@ CHECK = """() => {
   for (let i = 1; i < wins.length; i++) { const a = wins[i - 1], b = wins[i]; if (a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1) { bad.push('застъпени прозорци'); break; } }
   return bad.slice(0, 4);
 }"""
+
+
+def watch(minutes=6):
+    """Ако проверката увисне, казва на кой ред е и спира. В GitHub редът се вижда и без лога."""
+    import faulthandler
+    import os
+    import sys
+    import threading
+    import traceback
+
+    main = threading.main_thread().ident
+
+    def late():
+        # Кодът на Playwright е в други стекове: търси се нашият файл във всички.
+        rows = [f'{os.path.basename(f.filename)}:{f.lineno} {f.line}' for frame in sys._current_frames().values() for f in traceback.extract_stack(frame) if 'scripts' in f.filename]
+        print(f'::error title=Проверката увисна::{" | ".join(rows) or main}', flush=True)
+        faulthandler.dump_traceback(all_threads=True)
+        os._exit(3)
+
+    t = threading.Timer(minutes * 60, late)
+    t.daemon = True
+    t.start()
+
+
+def github(name, info):
+    """Грешката като бележка в GitHub, за да се чете направо от страницата на проверката."""
+    import os
+    if os.environ.get('GITHUB_ACTIONS'):
+        print(f'::error title={name}::{str(info)[:900]}', flush=True)

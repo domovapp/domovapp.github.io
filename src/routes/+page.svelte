@@ -97,7 +97,7 @@
 		<Features />
 	</section>
 
-	<footer class="muted small">Отворен код под лиценз AGPL-3.0. <a href="https://github.com/Upsaa/domovapp">Кодът в GitHub</a></footer>
+	<footer class="muted small">Отворен код под лиценз AGPL-3.0. <a href="https://github.com/domovapp/domovapp.github.io">Кодът в GitHub</a></footer>
 </div>
 
 <style>

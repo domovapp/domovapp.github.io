@@ -1,6 +1,6 @@
 # Марката Domovapp
 
-Всички файлове са в [`static/brand/`](../static/brand/). Сайтът ги публикува на `https://upsaa.github.io/domovapp/brand/<файл>`.
+Всички файлове са в [`static/brand/`](../static/brand/). Сайтът ги публикува на `https://domovapp.github.io/brand/<файл>`.
 
 ## Цветове („Аква 2027“)
 

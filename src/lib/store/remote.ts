@@ -35,6 +35,8 @@ export interface Member {
 	role: BookRole;
 	since: string;
 	until: string | null;
+	/** Последният ден на заместник (RG-88). */
+	expires: string | null;
 	pending: boolean;
 	second: boolean;
 }
@@ -43,6 +45,17 @@ export interface Member {
 let onExpired = () => {};
 export const whenExpired = (fn: () => void) => (onExpired = fn);
 
+/** Качва файл както е, без да го превръща в текст. */
+export async function upload<T>(path: string, blob: Blob): Promise<T> {
+	let r: Response;
+	try {
+		r = await fetch(`/api/${path}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: blob });
+	} catch {
+		throw new ApiError(0, t.login.offline);
+	}
+	return answer<T>(r, path);
+}
+
 export async function api<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
 	let r: Response;
 	try {
@@ -50,6 +63,9 @@ export async function api<T>(method: 'GET' | 'POST' | 'DELETE', path: string, bo
 	} catch {
 		throw new ApiError(0, t.login.offline);
 	}
+	return answer<T>(r, path);
+}
+async function answer<T>(r: Response, path: string): Promise<T> {
 	const v = (await r.json().catch(() => ({}))) as T & { error?: string };
 	if (r.ok) return v;
 	if (r.status === 401 && path !== 'login' && path !== 'join') onExpired();

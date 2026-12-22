@@ -151,6 +151,7 @@ try:
         c.get_by_label('Измислете ПИН').wait_for()
         ok('кодът не остава в адреса и се вижда чий е имотът', '#' not in c.url and 'имот 3 (вх. Б)' in c.locator('h1').inner_text(), c.locator('h1').inner_text())
         shot(c, '1-belezhka')
+        ok('пита собственик или наемател е', c.get_by_label('Собственик').is_checked())
         c.get_by_label('Как се казвате').fill('Петя Измислена')
         c.get_by_label('Телефон').fill('0888 000 111')
         c.get_by_label('Измислете ПИН').fill('1234')
@@ -241,6 +242,10 @@ try:
             a.wait_for_timeout(300)
             a.pdf(path=SHOTS / 'protokol.pdf', format='A4')
             a.evaluate("dispatchEvent(new Event('afterprint'))")
+            a.get_by_role('button', name='Лист за таблото').click()
+            a.wait_for_timeout(300)
+            a.pdf(path=SHOTS / 'tablo.pdf', format='A4')
+            a.evaluate("dispatchEvent(new Event('afterprint'))")
         a.get_by_role('button', name='Запиши решение').click()
         a.get_by_label('Подробности').or_(a.get_by_label('Текст')).first.fill('Избрана е фирмата с най-ниска цена.')
         a.get_by_role('button', name='Запази', exact=True).click()
@@ -252,6 +257,66 @@ try:
         a.goto(URL + '/app/expenses')
         a.get_by_label('По решение').wait_for()
         ok('сметка може да се върже с решение', a.get_by_label('По решение').locator('option').count() == 2)
+
+        # Спешна обява и лист за таблото
+        a.goto(URL + '/app/news')
+        a.get_by_role('button', name='+ Обява').click()
+        a.get_by_label('Заглавие').fill('Спряна е водата')
+        a.get_by_label('Спешно: авария').check()
+        a.get_by_role('button', name='Публикувай').click()
+        a.get_by_role('heading', name='Спряна е водата').wait_for()
+        c.goto(URL + '/home')
+        c.locator('.alarm').wait_for()
+        ok('спешната обява стои над всичко', 'Спешно: Спряна е водата' in c.locator('.alarm').inner_text())
+        shot(c, '10-speshno')
+
+        # Документ: споделеният се отваря от съседа
+        a.goto(URL + '/app/documents')
+        a.get_by_role('button', name='+ Документ').click()
+        a.get_by_label('Заглавие').fill('Протокол от общо събрание')
+        a.locator('form input[type=file]').set_input_files({'name': 'p.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.4 proba'})
+        ok('протоколът е по начало за всички', a.get_by_label('Съседите го виждат').is_checked())
+        a.get_by_role('button', name='Запази', exact=True).click()
+        a.locator('article .files a').wait_for()
+        shot(a, '11-dokumenti')
+        c.goto(URL + '/home?t=house')
+        file = c.locator('.files a')
+        file.wait_for()
+        got = c.evaluate("async (u) => { const r = await fetch(u); return [r.status, r.headers.get('content-type'), (await r.text()).slice(0, 5)]; }", file.get_attribute('href'))
+        ok('съседът отваря протокола', got == [200, 'application/pdf', '%PDF-'], got)
+
+        # Сигнал за повреда със снимка
+        c.goto(URL + '/home?t=news')
+        c.get_by_role('button', name='Съобщи за повреда').click()
+        c.get_by_label('Какво не е наред').fill('Не свети на етаж 2')
+        c.get_by_label('Подробности').fill('От вчера.')
+        c.locator('form input[type=file]').set_input_files({'name': 'IMG_1.png', 'mimeType': 'image/png', 'buffer': c.screenshot()})
+        shot(c, '12-signal')
+        c.get_by_role('button', name='Прати сигнала').click()
+        c.locator('article .files img').wait_for()
+        ok('снимката се вижда', c.evaluate("() => { const i = document.querySelector('article .files img'); return i.decode().then(() => i.naturalWidth > 0); }"))
+        a.goto(URL + '/app')
+        a.get_by_text('Има 1 нов сигнал').click()
+        a.get_by_role('heading', name='Не свети на етаж 2').wait_for()
+        ok('домоуправителят вижда подробностите и имота', a.get_by_text('От вчера.').count() == 1 and a.get_by_text('имот 3 (вх. Б)').count() == 1)
+        a.get_by_role('button', name='В работа').click()
+        a.get_by_label('Отговор').fill('Утре идва техник.')
+        a.locator('article form button.primary').click()
+        a.locator('ol').wait_for()
+        shot(a, '13-signali')
+        c.reload()
+        c.get_by_role('button', name='Новини').click()
+        c.get_by_text('Утре идва техник.').wait_for()
+        ok('отговорът е при съседа', True)
+
+        # Наемател: вижда, но не гласува
+        a.goto(URL + '/app/neighbors')
+        a.get_by_label('Какъв е: Петя Измислена').select_option('tenant')
+        a.wait_for_timeout(400)
+        rights = c.evaluate("async (id) => { const v = await (await fetch('/api/home/' + id)).json(); return v.votes; }", book)
+        ok('наемателят не гласува', rights is False, rights)
+        a.get_by_label('Какъв е: Петя Измислена').select_option('owner')
+        a.wait_for_timeout(400)
 
         # Известие: service worker го показва
         if ENGINE == 'chromium':
@@ -291,7 +356,7 @@ try:
 
         # Всички екрани във всички размери
         for name, (w, h, font) in SIZES.items():
-            for who_, page, paths in (('съсед', c, ('/home', '/home?t=house', '/home?t=news')), ('домоуправител', a, ('/app/neighbors', '/app/news', '/'))):
+            for who_, page, paths in (('съсед', c, ('/home', '/home?t=house', '/home?t=news')), ('домоуправител', a, ('/app/neighbors', '/app/news', '/app/documents', '/app/issues', '/app/settings'))):
                 page.set_viewport_size({'width': w, 'height': h})
                 for path in paths:
                     page.goto(URL + path)

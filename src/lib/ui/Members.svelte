@@ -3,7 +3,7 @@
 	import { api, type BookRole, type Member } from '../store/remote.ts';
 	import { t } from '../texts/index.ts';
 	import CopyText from './CopyText.svelte';
-	import { dateBg } from './labels.ts';
+	import { dateBg, todayIso } from './labels.ts';
 
 	let { book, canEdit }: { book: string; canEdit: boolean } = $props();
 	let list = $state.raw<Member[]>([]);
@@ -14,8 +14,10 @@
 	let msg = $state('');
 	let err = $state('');
 	const at = $derived(`books/${encodeURIComponent(book)}`);
-	const active = $derived(list.filter((m) => !m.until));
-	const past = $derived(list.filter((m) => m.until));
+	const gone = (m: Member) => !!m.until || (!!m.expires && m.expires < todayIso());
+	const active = $derived(list.filter((m) => !gone(m)));
+	const past = $derived(list.filter(gone));
+	let until = $state('');
 
 	const guard = async (fn: () => Promise<void>) => {
 		err = msg = '';
@@ -28,11 +30,11 @@
 	const add = (e: SubmitEvent) => {
 		e.preventDefault();
 		guard(async () => {
-			const r = await api<{ members: Member[]; link: string | null }>('POST', `${at}/members`, { name, email, role });
+			const r = await api<{ members: Member[]; link: string | null }>('POST', `${at}/members`, { name, email, role, until: until || undefined });
 			list = r.members;
 			if (r.link) show(name, r.link);
 			else msg = t.members.has;
-			name = email = '';
+			name = email = until = '';
 		});
 	};
 	const again = (m: Member) => guard(async () => void show(m.name, (await api<{ link: string }>('POST', `${at}/invite`, { member: m.id })).link));
@@ -47,7 +49,7 @@
 	<ul>
 		{#each active as m (m.id)}
 			<li class="spread">
-				<span><strong>{m.name}</strong> <span class="muted small">{t.members.role[m.role]}, {m.email}, {t.members.since(dateBg(m.since))}{m.pending ? `, ${t.members.pending}` : `, ${m.second ? t.second.member : t.second.none}`}</span></span>
+				<span><strong>{m.name}</strong> <span class="muted small">{t.members.role[m.role]}, {m.email}, {t.members.since(dateBg(m.since))}{m.expires ? ` ${t.members.deputy(dateBg(m.expires))}` : ''}{m.pending ? `, ${t.members.pending}` : `, ${m.second ? t.second.member : t.second.none}`}</span></span>
 				{#if canEdit}<span class="row">{#if m.pending}<button class="btn small" onclick={() => again(m)}>{t.members.again}</button>{/if}<button class="btn small" onclick={() => remove(m)}>{t.members.remove}</button></span>{/if}
 			</li>
 		{/each}
@@ -55,7 +57,7 @@
 	{#if past.length}
 		<details>
 			<summary class="muted small">{t.members.past} ({past.length})</summary>
-			<ul class="small">{#each past as m (m.id)}<li>{m.name}, {t.members.role[m.role].toLowerCase()}, {t.members.since(dateBg(m.since), dateBg(m.until!))}</li>{/each}</ul>
+			<ul class="small">{#each past as m (m.id)}<li>{m.name}, {t.members.role[m.role].toLowerCase()}, {t.members.since(dateBg(m.since), dateBg(m.until ?? m.expires!))}</li>{/each}</ul>
 		</details>
 	{/if}
 	{#if err}<p class="notice err" role="alert">{err}</p>{/if}
@@ -72,6 +74,7 @@
 				<label class="field">{t.login.name}<input bind:value={name} required /></label>
 				<label class="field">{t.login.email}<input type="email" bind:value={email} required /></label>
 				<label class="field">{t.members.as}<select bind:value={role}>{#each Object.entries(t.members.role) as [k, l] (k)}<option value={k}>{l}</option>{/each}</select></label>
+				<label class="field">{t.members.until}<input type="date" bind:value={until} min={todayIso()} /></label>
 			</div>
 			<div><button class="btn">{t.members.add}</button></div>
 		</form>

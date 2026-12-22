@@ -11,6 +11,7 @@
 	import { archive } from '#lib/store/archive.svelte.ts';
 	import { downloadBackup } from '#lib/store/backup.ts';
 	import { store } from '#lib/store/book.svelte.ts';
+	import { dropAll } from '#lib/store/files.ts';
 	import { log } from '#lib/store/log.ts';
 	import { role } from '#lib/store/role.svelte.ts';
 	import { clearCurrentId, deleteBook, isPersisted, requestPersist } from '#lib/store/db.ts';
@@ -147,7 +148,8 @@
 
 	async function backup() {
 		if (!store.rec) return;
-		downloadBackup(store.rec);
+		const missing = await downloadBackup(store.rec);
+		if (missing) err = t.files.notInArchive(missing);
 		await store.markBackup();
 	}
 
@@ -172,6 +174,7 @@
 		await archive.stop(store.rec.id);
 		try {
 			await deleteBook(store.rec.id);
+			await dropAll(store.rec.id);
 		} catch (e) {
 			return void (err = (e as Error).message);
 		}

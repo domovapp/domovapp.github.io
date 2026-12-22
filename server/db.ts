@@ -35,8 +35,14 @@ const MIGRATIONS = [
 	CREATE TABLE settings (k TEXT PRIMARY KEY, v TEXT NOT NULL) STRICT;
 	CREATE TABLE push (endpoint TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users(id), p256dh TEXT NOT NULL, auth TEXT NOT NULL, created TEXT NOT NULL) STRICT;
 	CREATE TABLE outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, target TEXT NOT NULL, subject TEXT NOT NULL, text TEXT NOT NULL, html TEXT, tries INTEGER NOT NULL DEFAULT 0, next INTEGER NOT NULL DEFAULT 0, error TEXT, created TEXT NOT NULL) STRICT;
-	CREATE TABLE sent (k TEXT PRIMARY KEY, at TEXT NOT NULL) STRICT;`
+	CREATE TABLE sent (k TEXT PRIMARY KEY, at TEXT NOT NULL) STRICT;`,
+	// Собственик или наемател; заместник със срок (v0.7).
+	`ALTER TABLE residents ADD COLUMN kind TEXT NOT NULL DEFAULT 'owner';
+	ALTER TABLE members ADD COLUMN expires TEXT;`
 ];
+
+/** Достъпът важи: не е спрян и срокът на заместника не е минал. */
+const NOW_IN = "m.until IS NULL AND (m.expires IS NULL OR m.expires >= date('now', 'localtime'))";
 
 export type Role = 'manager' | 'auditor';
 export interface User {
@@ -62,7 +68,10 @@ export interface Resident {
 	unit: string;
 	user: string;
 	since: string;
+	/** Гласува само собственикът (RG-87). */
+	kind: ResidentKind;
 }
+export type ResidentKind = 'owner' | 'tenant';
 export interface ResidentRow extends Resident {
 	name: string;
 	email: string | null;
@@ -94,6 +103,8 @@ export interface Member {
 	role: Role;
 	since: string;
 	until: string | null;
+	/** Последният ден на заместник. */
+	expires: string | null;
 	/** Поканата още не е приета. */
 	pending: number;
 	/** Включена втора защита. */
@@ -213,6 +224,7 @@ export class Store {
 		this.run('DELETE FROM sessions WHERE expires < ?', Date.now());
 		this.run('DELETE FROM tokens WHERE expires < ?', Date.now());
 		this.run('DELETE FROM unit_codes WHERE expires < ?', Date.now());
+		this.run("UPDATE members SET until = expires WHERE until IS NULL AND expires < date('now', 'localtime')");
 		this.run("DELETE FROM outbox WHERE created < ?", new Date(Date.now() - 7 * 864e5).toISOString());
 		this.run('DELETE FROM log WHERE id <= (SELECT max(id) FROM log) - ?', LOG_KEEP);
 	}
@@ -220,8 +232,8 @@ export class Store {
 	// ── Книги ──
 	books = (user: User) =>
 		this.all<{ id: string; name: string; updated: string; role: Role | null }>(
-			`SELECT b.id, b.name, b.updated, (SELECT role FROM members m WHERE m.book = b.id AND m.user = ?1 AND m.until IS NULL ORDER BY role DESC LIMIT 1) role
-			 FROM books b WHERE b.deleted IS NULL AND (?2 = 1 OR EXISTS (SELECT 1 FROM members m WHERE m.book = b.id AND m.user = ?1 AND m.until IS NULL)) ORDER BY b.updated DESC`,
+			`SELECT b.id, b.name, b.updated, (SELECT role FROM members m WHERE m.book = b.id AND m.user = ?1 AND ${NOW_IN} ORDER BY role DESC LIMIT 1) role
+			 FROM books b WHERE b.deleted IS NULL AND (?2 = 1 OR EXISTS (SELECT 1 FROM members m WHERE m.book = b.id AND m.user = ?1 AND ${NOW_IN})) ORDER BY b.updated DESC`,
 			user.id,
 			user.admin
 		);
@@ -256,23 +268,25 @@ export class Store {
 	remove = (id: string) => this.run('UPDATE books SET deleted = ? WHERE id = ?', now(), id);
 
 	// ── Достъп ──
-	role = (book: string, user: string) => this.one<{ role: Role }>('SELECT role FROM members WHERE book = ? AND user = ? AND until IS NULL ORDER BY role DESC', book, user)?.role;
-	managesAny = (user: string) => !!this.one("SELECT 1 FROM members WHERE user = ? AND role = 'manager' AND until IS NULL", user);
+	role = (book: string, user: string) => this.one<{ role: Role }>(`SELECT role FROM members m WHERE book = ? AND user = ? AND ${NOW_IN} ORDER BY role DESC`, book, user)?.role;
+	managesAny = (user: string) => !!this.one(`SELECT 1 FROM members m WHERE user = ? AND role = 'manager' AND ${NOW_IN}`, user);
 	members = (book: string) =>
-		this.all<Member>('SELECT m.id, m.user, u.name, u.email, m.role, m.since, m.until, u.pass IS NULL pending, u.otp IS NOT NULL second FROM members m JOIN users u ON u.id = m.user WHERE m.book = ? ORDER BY m.until IS NOT NULL, m.id', book);
-	addMember = (book: string, user: string, role: Role) => this.run('INSERT INTO members (book, user, role, since) VALUES (?, ?, ?, ?)', book, user, role, now());
+		this.all<Member>('SELECT m.id, m.user, u.name, u.email, m.role, m.since, m.until, m.expires, u.pass IS NULL pending, u.otp IS NOT NULL second FROM members m JOIN users u ON u.id = m.user WHERE m.book = ? ORDER BY m.until IS NOT NULL, m.id', book);
+	/** expires: последният ден на заместник (RG-88). */
+	addMember = (book: string, user: string, role: Role, expires: string | null = null) => this.run('INSERT INTO members (book, user, role, since, expires) VALUES (?, ?, ?, ?, ?)', book, user, role, now(), expires);
 	endMember = (id: number) => this.run('UPDATE members SET until = ? WHERE id = ? AND until IS NULL', now(), id);
 
 	// ── Съседи ──
 	residentOf = (user: string) => this.all<Resident & { name: string }>('SELECT r.*, b.name FROM residents r JOIN books b ON b.id = r.book WHERE r.user = ? AND r.until IS NULL AND b.deleted IS NULL ORDER BY r.id', user);
 	residents = (book: string) =>
 		this.all<ResidentRow>(
-			`SELECT r.id, r.book, r.unit, r.user, r.since, u.name, u.email, u.phone, (u.noticed IS NOT NULL) active, (SELECT count(*) FROM push p WHERE p.user = u.id) push
+			`SELECT r.id, r.book, r.unit, r.user, r.since, r.kind, u.name, u.email, u.phone, (u.noticed IS NOT NULL) active, (SELECT count(*) FROM push p WHERE p.user = u.id) push
 			 FROM residents r JOIN users u ON u.id = r.user WHERE r.book = ? AND r.until IS NULL ORDER BY r.id`,
 			book
 		);
-	addResident(book: string, unit: string, user: string): void {
-		if (!this.one('SELECT 1 FROM residents WHERE book = ? AND unit = ? AND user = ? AND until IS NULL', book, unit, user)) this.run('INSERT INTO residents (book, unit, user, since) VALUES (?, ?, ?, ?)', book, unit, user, now());
+	setKind = (book: string, id: number, kind: ResidentKind) => this.run('UPDATE residents SET kind = ? WHERE id = ? AND book = ? AND until IS NULL', kind, id, book).changes === 1;
+	addResident(book: string, unit: string, user: string, kind: ResidentKind = 'owner'): void {
+		if (!this.one('SELECT 1 FROM residents WHERE book = ? AND unit = ? AND user = ? AND until IS NULL', book, unit, user)) this.run('INSERT INTO residents (book, unit, user, since, kind) VALUES (?, ?, ?, ?, ?)', book, unit, user, now(), kind);
 	}
 	endResident = (book: string, id: number) => this.run('UPDATE residents SET until = ? WHERE id = ? AND book = ? AND until IS NULL', now(), id, book).changes === 1;
 	/** Нов код за имотите на една бележка. Старите им кодове спират. */

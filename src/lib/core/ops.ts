@@ -5,16 +5,21 @@
  */
 import { addMonths, lastDayOf, monthOf, todayIso } from './months.ts';
 import { isIban, isPrefix, withCodes } from './paycode.ts';
+import { isRef, MAX_FILES } from './files.ts';
 import { voteId, voters } from './polls.ts';
 import type {
 	Book,
 	Building,
 	Category,
 	Charge,
+	Doc,
+	DocKind,
 	Entrance,
 	Expense,
 	Holder,
 	Income,
+	Issue,
+	IssueState,
 	Month,
 	Movement,
 	OwnerChange,
@@ -28,13 +33,13 @@ import type {
 	Vote
 } from './types.ts';
 
-export type Coll = 'buildings' | 'entrances' | 'units' | 'categories' | 'expenses' | 'payments' | 'transfers' | 'incomes' | 'ownerChanges' | 'movements' | 'posts' | 'polls' | 'votes' | 'rulings';
+export type Coll = 'buildings' | 'entrances' | 'units' | 'categories' | 'expenses' | 'payments' | 'transfers' | 'incomes' | 'ownerChanges' | 'movements' | 'posts' | 'polls' | 'votes' | 'rulings' | 'docs' | 'issues';
 type RecordOf<C extends Coll> = Book[C][number];
 
 export type Op =
 	| { t: 'init'; settings: Settings }
 	| { t: 'settings'; settings: Partial<Settings> }
-	| { t: 'put'; c: Coll; r: Building | Entrance | Unit | Category | Expense | Payment | Transfer | Income | OwnerChange | Movement | Post | Poll | Vote | Ruling }
+	| { t: 'put'; c: Coll; r: Building | Entrance | Unit | Category | Expense | Payment | Transfer | Income | OwnerChange | Movement | Post | Poll | Vote | Ruling | Doc | Issue }
 	| { t: 'del'; c: Coll; id: string; reason?: string }
 	| { t: 'reverse'; id: string; reason: string; at: string }
 	| { t: 'close'; month: Month; at: string; charges: Charge[] }
@@ -60,9 +65,10 @@ export interface Entry {
  * 5: кой поема дела на тези, които не плащат; дял за касата в приключен месец.
  * 6: други приходи, ред в месечния отчет.
  * 7: движения по банката, кодове за плащане, цвят на сградата.
- * 8: обяви, допитвания, гласове, решения. Чете и старите.
+ * 8: обяви, допитвания, гласове, решения.
+ * 9: документи и сигнали с файлове. Чете и старите.
  */
-export const FORMAT_VERSION = 8;
+export const FORMAT_VERSION = 9;
 
 /** Ако не е избрано друго, парите са у домоуправителя. */
 export const DEFAULT_HOLDER: Holder = { id: 'main', name: 'Домоуправител' };
@@ -94,6 +100,8 @@ export function emptyBook(settings: Settings): Book {
 		polls: [],
 		votes: [],
 		rulings: [],
+		docs: [],
+		issues: [],
 		payCodes: {}
 	};
 }
@@ -331,10 +339,35 @@ function checkRecord(book: Book, c: Coll, rec: object, existing: object | undefi
 	return null;
 }
 
+export const DOC_KINDS: DocKind[] = ['protocol', 'contract', 'invoice', 'rules', 'passport', 'insurance', 'letter', 'other'];
+export const ISSUE_STATES: IssueState[] = ['new', 'work', 'done'];
 const clean = (s?: string) => (s ?? '').trim();
 /** Обяви, допитвания, гласове и решения (RG-73…RG-76). */
 function checkSocial(book: Book, c: Coll, rec: object, existing: object | undefined, today = todayIso()): string | null {
-	if (c === 'posts') return clean((rec as Post).title) ? null : 'Напишете заглавие.';
+	if (c === 'posts') {
+		const p = rec as Post;
+		if (!clean(p.title)) return 'Напишете заглавие.';
+		return p.urgent && !p.until ? 'Напишете до кога важи спешната обява.' : null;
+	}
+	if (c === 'docs' || c === 'issues') {
+		const files = (rec as Doc | Issue).files;
+		if (!clean((rec as Doc | Issue).title)) return 'Напишете заглавие.';
+		if (!Array.isArray(files) || files.length > MAX_FILES || !files.every(isRef)) return `Файловете са до ${MAX_FILES} и до 20 MB всеки.`;
+	}
+	if (c === 'docs') {
+		const d = rec as Doc;
+		if (!DOC_KINDS.includes(d.kind)) return 'Изберете вид на документа.';
+		if (d.until && d.until < d.date) return 'Срокът е преди датата на документа.';
+		const was = existing as Doc | undefined;
+		// Изтрито по-късно решение или сметка не пречи на документа.
+		if (d.ruling && d.ruling !== was?.ruling && !book.rulings.some((r) => r.id === d.ruling)) return 'Няма такова решение.';
+		if (d.expense && d.expense !== was?.expense && !book.expenses.some((e) => e.id === d.expense)) return 'Няма такава сметка.';
+	}
+	if (c === 'issues') {
+		const i = rec as Issue;
+		if (!ISSUE_STATES.includes(i.state) || !Array.isArray(i.steps) || !i.steps.every((x) => ISSUE_STATES.includes(x.state))) return 'Състоянието е невалидно.';
+		if (i.unitId && !book.units.some((u) => u.id === i.unitId)) return 'Няма такъв имот.';
+	}
 	if (c === 'polls') {
 		const p = rec as Poll;
 		const was = existing as Poll | undefined;

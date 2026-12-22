@@ -19,6 +19,7 @@
 		email: string | null;
 		phone: string | null;
 		since: string;
+		kind: 'owner' | 'tenant';
 		active: boolean;
 		push: boolean;
 		user: string;
@@ -61,6 +62,11 @@
 		confirm(f.removeAsk(r.name)) &&
 		guard(async () => {
 			await api('POST', `${at}/unresident`, { resident: r.id });
+			await load();
+		});
+	const setKind = (r: Row, kind: string) =>
+		guard(async () => {
+			await api('POST', `${at}/residentkind`, { resident: r.id, kind });
 			await load();
 		});
 	const mine = (u: Unit) =>
@@ -123,13 +129,14 @@
 			<h2>{f.count(active.size, book.units.length)}</h2>
 			<div class="tbl-wrap">
 				<table class="tbl">
-					<thead><tr><th>{f.unit}</th><th>{f.person}</th><th>{f.how}</th><th>{f.news}</th><th></th></tr></thead>
+					<thead><tr><th>{f.unit}</th><th>{f.person}</th><th>{f.as}</th><th>{f.how}</th><th>{f.news}</th><th></th></tr></thead>
 					<tbody>
 						{#each book.units as u (u.id)}
 							{#each byUnit.get(u.id) ?? [] as r (r.id)}
 								<tr>
 									<td><strong>{unitLabel(book, u)}</strong></td>
 									<td>{r.name}<br /><span class="muted small">{r.active ? `${f.status.active} ${t.members.since(dateBg(r.since))}` : f.status.invited}</span></td>
+									<td>{#if canEdit}<select class="inp" value={r.kind} onchange={(e) => setKind(r, e.currentTarget.value)} aria-label="{f.as}: {r.name}">{#each ['owner', 'tenant'] as const as k (k)}<option value={k}>{f.kind[k]}</option>{/each}</select>{:else}{f.kind[r.kind]}{/if}</td>
 									<td>{[r.phone?.replace(/^359/, '0'), r.email].filter(Boolean).join(', ')}</td>
 									<td>{r.push ? f.gets.push : r.email && mail ? f.gets.mail : f.gets.none}</td>
 									<td class="r">{#if canEdit}<button class="btn small" onclick={() => remove(r)}>{f.remove}</button>{/if}</td>
@@ -137,7 +144,7 @@
 							{:else}
 								<tr class="empty">
 									<td><strong>{unitLabel(book, u)}</strong></td>
-									<td colspan="3" class="muted">{u.contact?.email ? f.status.email : f.status.none}</td>
+									<td colspan="4" class="muted">{u.contact?.email ? f.status.email : f.status.none}</td>
 									<td class="r">{#if canEdit && !session.me?.resident}<button class="btn small" onclick={() => mine(u)}>{f.mine}</button>{/if}</td>
 								</tr>
 							{/each}
@@ -145,6 +152,7 @@
 					</tbody>
 				</table>
 			</div>
+			<p class="muted small">{f.kindHint}</p>
 		</section>
 
 		{#if canEdit}

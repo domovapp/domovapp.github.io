@@ -2,6 +2,11 @@
 export const say = {
 	badRequest: 'Заявката не е разбрана. Обновете страницата и опитайте пак.',
 	tooBig: 'Файлът е твърде голям.',
+	badFile: 'Този вид файл не се приема. Може PDF, снимка, Word, Excel или обикновен текст.',
+	noFile: 'Файлът го няма на сървъра.',
+	badUntil: 'Срокът на заместника трябва да е от днес нататък.',
+	tooMany: 'Днес вече има много сигнали от вас. Опитайте утре или се обадете на домоуправителя.',
+	ownersVote: 'Гласува собственикът на имота.',
 	needLogin: 'Влезте в профила си.',
 	forbidden: 'Нямате достъп до това.',
 	readOnly: 'Имате право само да гледате.',
@@ -37,6 +42,7 @@ export const say = {
 	notManagers: 'Домоуправител и Администратор не могат да изтрият профила си оттук. Първо предайте управлението.',
 	unitName: (no: string) => `Имот ${no}`,
 	gone: 'Изтрит профил',
+	issueLog: (title: string, unit: string) => `Сигнал „${title}“: имот ${unit}`,
 	voted: (title: string, unit: string) => `Глас по „${title}“: имот ${unit}`,
 	mail: {
 		badHost: 'Проверете адреса и порта на пощенския сървър.',
@@ -66,6 +72,12 @@ export const say = {
 		last: (title: string) => `Още не сте гласували: ${title}`,
 		lastText: (until: string) => `Допитването е до ${until}. Гласът ви още липсва.`,
 		ruling: (no: number, title: string) => `Решение № ${no}: ${title}`,
+		urgent: (title: string) => `Спешно: ${title}`,
+		doc: (title: string) => `Нов документ: ${title}`,
+		docBody: 'Можете да го видите в „Входът“.',
+		issue: (title: string, unit: string) => `Сигнал от имот ${unit}: ${title}`,
+		issueBody: 'Отворете го, за да отговорите.',
+		issueState: { new: 'Сигналът ви е приет', work: 'Работи се по сигнала ви', done: 'Оправено е' },
 		test: { title: 'Пощата на сградата работи', text: 'Това е пробен имейл от Domovapp. Оттук нататък съседите могат да влизат с имейл и да получават новините.' }
 	},
 	log: {
@@ -99,7 +111,7 @@ export const say = {
 		replaced: (name: string) => `Книгата „${name}“ е заменена от архив. Старата е запазена в папката с архиви.`,
 		deleted: (name: string) => `Изтрита книга „${name}“`,
 		refused: (text: string, why: string) => `${text} — отказано: ${why}`,
-		member: (who: string, role: string) => `Даден достъп на ${who}: ${role}`,
+		member: (who: string, role: string, until?: string) => `Даден достъп на ${who}: ${role}${until ? `, до ${until}` : ''}`,
 		unmember: (who: string) => `Спрян достъп на ${who}`,
 		backup: (file: string) => `Архив на базата: ${file}`,
 		backupFailed: (why: string) => `Архивът на базата не успя: ${why}`,

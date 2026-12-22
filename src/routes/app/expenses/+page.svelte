@@ -3,12 +3,15 @@
 	import { cashShare, chargesForMonth, checks, hasFund, unpaidExpenses } from '#lib/core/ledger.ts';
 	import { formatEur, parseEur } from '#lib/core/money.ts';
 	import { addMonths, lastDayOf, monthLabel, monthOf } from '#lib/core/months.ts';
-	import { holderOrFirst, holdersOf, isClosed, newId } from '#lib/core/ops.ts';
+	import { holderOrFirst, holdersOf, isClosed, newId, type Op } from '#lib/core/ops.ts';
 	import { CATEGORY_RULE, categoryAt, changeCategory, diff, firstOpenMonth } from '#lib/core/timeline.ts';
-	import type { Category, Expense, Scope } from '#lib/core/types.ts';
+	import type { Category, Doc, Expense, Scope } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
+	import { addFile } from '#lib/store/files.ts';
 	import { t } from '#lib/texts/index.ts';
 	import CategoryForm from '#lib/ui/CategoryForm.svelte';
+	import FileLinks from '#lib/ui/FileLinks.svelte';
+	import FilePicker from '#lib/ui/FilePicker.svelte';
 	import { dateBg, floorsText, KIND, kindsIn, METHOD, todayIso } from '#lib/ui/labels.ts';
 
 	const book = $derived(store.book!);
@@ -39,6 +42,8 @@
 	let neighbor = $state('');
 	let holder = $state('');
 	let doc = $state('');
+	let receipt = $state.raw<File[]>([]);
+	const papers = (x: Expense) => book.docs.filter((d) => d.expense === x.id);
 	/** По кое решение е (RG-76). */
 	let decision = $state('');
 	/** Кога е платена (RG-40). Предлага днес, а за минал месец — последния му ден. */
@@ -82,8 +87,21 @@
 		const h = holders.length > 1 && !unpaid ? holder || holders[0].id : undefined;
 		const paid: Expense['paid'] = paidFrom === 'fund' ? { from: 'fund', holder: h } : { from: 'cash', holder: h, refundTo: paidFrom === 'neighbor' ? neighbor : undefined };
 		const r: Expense = { id: newId('x'), month, categoryId, amount: cents, scope: scopes.find((s) => s.key === scopeKey)!.scope, period: period.trim() || undefined, note: note.trim() || undefined, doc: doc.trim() || undefined, decision: decision || undefined, ...(unpaid ? { unpaid: true } : { paidOn: paidOn || suggested }), paid };
-		const res = await store.run([{ op: { t: 'put', c: 'expenses', r }, text: `Сметка ${monthLabel(month)}: ${catName.get(categoryId)} ${formatEur(cents)} — ${paidText(r)}${r.doc ? `, бележка № ${r.doc}` : ''}` }]);
+		const items: Array<{ op: Op; text: string }> = [{ op: { t: 'put', c: 'expenses', r }, text: `Сметка ${monthLabel(month)}: ${catName.get(categoryId)} ${formatEur(cents)} — ${paidText(r)}${r.doc ? `, бележка № ${r.doc}` : ''}` }];
+		// Снимката на бележката става документ към сметката (RG-83).
+		if (receipt.length) {
+			try {
+				const files: Doc['files'] = [];
+				for (const f of receipt) files.push(await addFile(store.rec!.id, f));
+				const title = t.docs.receiptName(catName.get(categoryId)!, monthLabel(month));
+				items.push({ op: { t: 'put', c: 'docs', r: { id: newId('d'), date: r.paidOn ?? todayIso(), kind: 'invoice', title, files, expense: r.id } }, text: t.docs.log.add(t.docs.kinds.invoice, title) });
+			} catch (x) {
+				return (err = (x as Error).message);
+			}
+		}
+		const res = await store.run(items);
 		if (res) return (err = res);
+		receipt = [];
 		msg = unpaid ? `Добавено в „Чака плащане“: ${catName.get(categoryId)} ${formatEur(cents)}` : paidFrom === 'neighbor' ? `Добавено. Върнете ${formatEur(cents)} на съседа от имот ${unitNo(neighbor)} от касата.` : `Добавено: ${catName.get(categoryId)} ${formatEur(cents)}`;
 		amount = period = note = doc = paidOn = decision = '';
 		unpaid = false;
@@ -225,7 +243,7 @@
 								<td>{x.period ?? ''}</td>
 								<td>{scopes.length > 1 ? scopeLabel(x.scope) : ''}</td>
 								<td>{#if x.unpaid}<span class="badge owes">{paidText(x)}</span>{:else}{paidText(x)}{#if x.paidOn}<br /><small class="muted">{dateBg(x.paidOn)}</small>{/if}{/if}</td>
-								<td class="muted">{[x.doc ? `№ ${x.doc}` : '', x.note ?? '', x.decision ? t.news.byDecision(book.rulings.find((r) => r.id === x.decision)?.no) : ''].filter(Boolean).join(' · ')}</td>
+								<td class="muted">{[x.doc ? `№ ${x.doc}` : '', x.note ?? '', x.decision ? t.news.byDecision(book.rulings.find((r) => r.id === x.decision)?.no) : ''].filter(Boolean).join(' · ')}{#each papers(x) as d (d.id)}<FileLinks book={store.rec!.id} files={d.files} title={d.title} />{/each}</td>
 								<td class="r">{formatEur(x.amount)}</td>
 								<td>{#if !closed}<button class="btn small" onclick={() => remove(x)}>Изтрий</button>{:else if x.paidOn && !isClosed(book, monthOf(x.paidOn))}<button class="btn small" onclick={() => unpay(x)}>Не е платена</button>{/if}</td>
 							</tr>
@@ -266,6 +284,7 @@
 					<label class="field">Бележка<input bind:value={note} /></label>
 					{#if book.rulings.length}<label class="field">{t.news.byRuling}<select bind:value={decision}><option value="">{t.news.noRuling}</option>{#each [...book.rulings].sort((p, q) => q.no - p.no) as r (r.id)}<option value={r.id}>№ {r.no}, {r.title}</option>{/each}</select></label>{/if}
 				</div>
+				<div class="field">{t.docs.receipt}<FilePicker bind:files={receipt} max={3} /></div>
 				<label class="check"><input type="checkbox" bind:checked={unpaid} /> {paidFrom === 'neighbor' ? 'Още не са му върнати' : 'Още не е платена'}</label>
 				{#if unpaid}<p class="muted small">Сумата се дели между имотите за {monthLabel(month)}, но касата не намалява, докато не я отбележите като платена.</p>{/if}
 				{#if paidFrom === 'fund'}<p class="muted small">Плаща се от събраното във фонда и не се дели пак между имотите. Ако фондът не стига, изберете „Касата“.</p>{/if}

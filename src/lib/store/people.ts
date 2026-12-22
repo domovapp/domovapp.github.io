@@ -1,16 +1,17 @@
 /**
  * Лични данни (RG-41): имена, телефони и имейли стоят отделно от историята.
  * Историята само се допълва и нищо в нея не се трие, а контакт трябва да може да изчезне наистина.
- * Ключът е имотът, за бивш собственик — записът за смяната, а за основанието и името от банката — движението.
+ * Ключът е имотът, за бивш собственик — записът за смяната, за основанието и името от банката — движението,
+ * а за текста на сигнал — сигналът.
  */
 import type { Entry, Op } from '../core/ops.ts';
-import type { Book, Movement, OwnerChange, Unit } from '../core/types.ts';
+import type { Book, Issue, Movement, OwnerChange, Unit } from '../core/types.ts';
 
 export interface Person {
 	name?: string;
 	phone?: string;
 	email?: string;
-	/** Основание на превод (RG-69). */
+	/** Основание на превод (RG-69) или текстът на сигнал (RG-84). */
 	note?: string;
 }
 export type People = Record<string, Person>;
@@ -30,7 +31,7 @@ function detachOp(op: Op, people: People): Op {
 		if (c) people[id] = c;
 		else delete people[id];
 	};
-	if (op.t === 'del' && (op.c === 'units' || op.c === 'ownerChanges' || op.c === 'movements')) delete people[op.id];
+	if (op.t === 'del' && (op.c === 'units' || op.c === 'ownerChanges' || op.c === 'movements' || op.c === 'issues')) delete people[op.id];
 	if (op.t !== 'put') return op;
 	if (op.c === 'units') {
 		const { contact, ...r } = op.r as Unit;
@@ -45,6 +46,11 @@ function detachOp(op: Op, people: People): Op {
 	if (op.c === 'movements') {
 		const { text, name, ...r } = op.r as Movement;
 		set(r.id, { name, note: text });
+		return { ...op, r };
+	}
+	if (op.c === 'issues') {
+		const { text, ...r } = op.r as Issue;
+		set(r.id, { note: text });
 		return { ...op, r };
 	}
 	return op;
@@ -68,6 +74,7 @@ export function attach(book: Book | null, people: People = {}): Book | null {
 		...book,
 		units: book.units.map((u) => (people[u.id] ? { ...u, contact: people[u.id] } : u)),
 		ownerChanges: book.ownerChanges.map((o) => (people[o.id]?.name ? { ...o, formerName: people[o.id].name } : o)),
-		movements: book.movements.map((m) => (people[m.id] ? { ...m, name: people[m.id].name, text: people[m.id].note } : m))
+		movements: book.movements.map((m) => (people[m.id] ? { ...m, name: people[m.id].name, text: people[m.id].note } : m)),
+		issues: book.issues.map((i) => (people[i.id]?.note ? { ...i, text: people[i.id].note } : i))
 	};
 }

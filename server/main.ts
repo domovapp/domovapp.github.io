@@ -49,6 +49,7 @@ function nightly(force = false) {
 		store.sweep();
 		// След 3 ч. през нощта; ако тогава сървърът е бил спрян — при следващото пускане.
 		if (hasBackupToday(backups) || (!force && new Date().getHours() < 3)) return;
+		app.keepFiles(extra, keep);
 		store.log('archive', say.log.backup(backup(store, backups, keep, extra)));
 	} catch (e) {
 		console.error('Архивът на базата не успя:', e);

@@ -3,8 +3,9 @@
  * тук, приключеният месец се смята тук, а времето и човекът се записват от сървъра.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
+import { fileKey, MAX_FILE, usedFiles } from '../src/lib/core/files.ts';
 import { unlock } from '../src/lib/core/fix.ts';
 import { chargesForMonth, summarize } from '../src/lib/core/ledger.ts';
 import { todayIso } from '../src/lib/core/months.ts';
@@ -13,6 +14,7 @@ import type { Book, OwnerChange } from '../src/lib/core/types.ts';
 import { attach, detach, extract, type People } from '../src/lib/store/people.ts';
 import { checkPassword, hashPassword, Limiter, MIN_PASSWORD, otpSecret, otpStep, otpUri, setupCode } from './auth.ts';
 import { newId, Store, type Role, type User } from './db.ts';
+import { FileOut, Files } from './files.ts';
 import { residents } from './residents.ts';
 import { say } from './texts.ts';
 
@@ -39,7 +41,7 @@ const SESSION_DAYS = 30;
 const RESIDENT_DAYS = 180;
 const INVITE_DAYS = 14;
 const COOKIE = 'dv';
-const COLLS = new Set(['buildings', 'entrances', 'units', 'categories', 'expenses', 'payments', 'transfers', 'incomes', 'ownerChanges', 'movements', 'posts', 'polls', 'votes', 'rulings']);
+const COLLS = new Set(['buildings', 'entrances', 'units', 'categories', 'expenses', 'payments', 'transfers', 'incomes', 'ownerChanges', 'movements', 'posts', 'polls', 'votes', 'rulings', 'docs', 'issues']);
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 const HEADERS = {
 	'X-Content-Type-Options': 'nosniff',
@@ -83,6 +85,7 @@ function readOp(v: unknown): Op {
 
 export function createApp(o: Options) {
 	const store = new Store(o.data);
+	const vault = new Files(o.data);
 	const byLogin = new Limiter(5, 15);
 	const byIp = new Limiter(30, 15);
 	/** Книгите, изчислени от историята. Ключът е и по rev, за да не остарее. */
@@ -123,6 +126,8 @@ export function createApp(o: Options) {
 		key: string;
 		ip: string;
 		body: Record<string, unknown>;
+		/** Качен файл. */
+		raw: Buffer;
 		query: URLSearchParams;
 	}
 	const need = (c: Ctx): User => {
@@ -205,17 +210,18 @@ export function createApp(o: Options) {
 	}
 
 	/** Записва операции от името на съсед: проверени са вече, а версията на книгата расте. */
-	function append(id: string, user: User, items: Array<{ op: Op; text: string }>) {
+	function append(id: string, user: User, asked: Array<{ op: Op; text: string }>) {
 		const { row, book: start, n } = bookNow(id);
+		const { items, people } = detach(asked, JSON.parse(row.people));
 		const at = new Date().toISOString();
 		const book = items.reduce((b, x) => apply(b, x.op), start);
 		store.tx(() => {
 			store.addEntries(id, items.map((x, i) => ({ n: n + i + 1, at, text: x.text, op: x.op })), user.id);
-			store.touch(id, row.name, JSON.parse(row.people), at);
+			store.touch(id, row.name, people, at);
 		});
 		cache.set(id, { rev: row.rev + 1, book, n: n + items.length });
 	}
-	const social = residents({ store, url: o.url, fail: (s, m) => new Fail(s, m), need: (c) => need(c as Ctx), needAdmin: (c) => needAdmin(c as Ctx), access: (c, b, w) => access(c as Ctx, b, w), bookNow, append, enter: (c, u) => enter(c as Ctx, u), second: (c, u) => second(c as Ctx, u), note: (c, ...a) => note(c as Ctx, ...a), members: (id) => members(id) });
+	const social = residents({ store, vault, url: o.url, fail: (s, m) => new Fail(s, m), need: (c) => need(c as Ctx), needAdmin: (c) => needAdmin(c as Ctx), access: (c, b, w) => access(c as Ctx, b, w), bookNow, append, enter: (c, u) => enter(c as Ctx, u), second: (c, u) => second(c as Ctx, u), note: (c, ...a) => note(c as Ctx, ...a), members: (id) => members(id) });
 
 	type Handler = (c: Ctx, id: string, sub: string) => unknown | Promise<unknown>;
 	const routes: Record<string, Handler> = {
@@ -361,8 +367,8 @@ export function createApp(o: Options) {
 				if (old) store.retire(id);
 				store.addBook(id, h.name, h.people);
 				store.addEntries(id, h.entries, null);
-				for (const m of team) store.addMember(id, m.user, m.role);
-				for (const r of people) store.addResident(id, r.unit, r.user);
+				for (const m of team) store.addMember(id, m.user, m.role, m.expires);
+				for (const r of people) store.addResident(id, r.unit, r.user, r.kind);
 				if (!team.some((m) => m.user === u.id)) store.addMember(id, u.id, 'manager');
 			});
 			cache.delete(id);
@@ -383,10 +389,13 @@ export function createApp(o: Options) {
 			const { user } = access(c, id, true);
 			const admin = c.body.admin === true && !!user.admin;
 			const { row, book: start, n } = bookNow(id);
-			// Гласовете на съседите не пречат на домоуправителя: пропуснатото му се връща заедно с неговото.
+			// Пропуснатото му се връща заедно с неговото.
 			const missed = c.body.rev !== row.rev && Number.isInteger(c.body.n) ? store.entries(id, Number(c.body.n)) : [];
-			if (c.body.rev !== row.rev && !(missed.length && missed.every((e) => e.op.t === 'put' && e.op.c === 'votes'))) throw new Fail(409, say.conflict);
 			if (!Array.isArray(c.body.items) || !c.body.items.length || c.body.items.length > 5000) throw new Fail(400, say.badRequest);
+			const touches = new Set(c.body.items.map((x) => (isObj(x) && isObj(x.op) ? String(isObj(x.op.r) ? x.op.r.id : x.op.id) : '')));
+			// Гласовете и новите сигнали на съседите не пречат, освен ако записът е по същия сигнал.
+			const harmless = (e: Entry) => e.op.t === 'put' && (e.op.c === 'votes' || (e.op.c === 'issues' && !touches.has(e.op.r.id)));
+			if (c.body.rev !== row.rev && !(missed.length && missed.every(harmless))) throw new Fail(409, say.conflict);
 			const at = new Date().toISOString();
 			const today = todayIso();
 			const asked = c.body.items.map((x: unknown) => ({ op: readOp(isObj(x) ? x.op : null), text: str(isObj(x) ? x.text : '', 2000) }));
@@ -422,7 +431,28 @@ export function createApp(o: Options) {
 			});
 			cache.set(id, { rev: row.rev + 1, book, n: n + added.length });
 			social.announce(id, start, added.map((e) => e.op));
+			// Файл, който вече не е към нищо, се трие наистина.
+			const still = usedFiles(book);
+			vault.drop(id, [...usedFiles(start).keys()].filter((k) => !still.has(k)));
 			return { rev: row.rev + 1, name: book.settings.name, updatedAt: at, people, added: [...missed, ...added.map((e) => ({ ...e, who: user.name }))] };
+		},
+		/** Файловете: качват се преди записа, който ги ползва; ненужните се махат през нощта. */
+		'POST books/:id/files': (c, id) => {
+			access(c, id, true);
+			const ref = vault.put(id, c.raw, str(c.query.get('ext'), 5));
+			if (!ref) throw new Fail(415, say.badFile);
+			return ref;
+		},
+		'GET books/:id/files': (c, id) => {
+			access(c, id);
+			return vault.list(id);
+		},
+		'GET books/:id/file': (c, id) => {
+			access(c, id);
+			const key = str(c.query.get('f'));
+			const path = vault.path(id, key);
+			if (!path) throw new Fail(404, say.noFile);
+			return new FileOut(path, key.split('.')[1], str(c.query.get('n'), 120) || key);
 		},
 		'DELETE books/:id': (c, id) => {
 			needAdmin(c);
@@ -443,11 +473,13 @@ export function createApp(o: Options) {
 			access(c, id, true);
 			const role: Role = c.body.role === 'auditor' ? 'auditor' : 'manager';
 			const email = emailOf(c.body.email);
+			const expires = str(c.body.until, 10) || null;
+			if (expires && (!/^\d{4}-\d\d-\d\d$/.test(expires) || expires < todayIso())) throw new Fail(400, say.badUntil);
 			let u = store.userByEmail(email);
 			if (u && store.role(id, u.id)) throw new Fail(409, say.already);
 			u ??= store.addUser(email, nameOf(c.body.name), null);
-			store.addMember(id, u.id, role);
-			note(c, 'role', say.log.member(email, say.role[role]), id);
+			store.addMember(id, u.id, role, expires);
+			note(c, 'role', say.log.member(email, say.role[role], expires?.split('-').reverse().join('.')), id);
 			return { members: members(id), link: u.pass ? null : link(store.addToken(u.id, INVITE_DAYS)) };
 		},
 		/** Нова връзка за покана, която още не е приета. */
@@ -462,7 +494,8 @@ export function createApp(o: Options) {
 			const active = store.members(id).filter((x) => !x.until);
 			const m = active.find((x) => x.id === c.body.member);
 			if (!m) throw new Fail(404, say.notFound);
-			if (m.role === 'manager' && active.filter((x) => x.role === 'manager').length === 1) throw new Fail(409, say.lastManager);
+			// Заместник със срок не стига: след срока книгата би останала без човек.
+			if (m.role === 'manager' && !m.expires && active.filter((x) => x.role === 'manager' && !x.expires).length === 1) throw new Fail(409, say.lastManager);
 			store.endMember(m.id);
 			note(c, 'role', say.log.unmember(m.email ?? m.name), id);
 			return { members: members(id) };
@@ -495,9 +528,10 @@ export function createApp(o: Options) {
 		return { format: 'domovapp', version: FORMAT_VERSION, exportedAt: new Date().toISOString(), book: { id, name: row.name, entries: store.entries(id).map(({ who: _, ...e }) => e), people: JSON.parse(row.people) } };
 	}
 
-	async function readBody(req: IncomingMessage, max: number): Promise<Record<string, unknown>> {
-		// Чужда страница не може да прати application/json без разрешение, което не даваме.
-		if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new Fail(415, say.badRequest);
+	/** Чужда страница не може да прати тези видове съдържание без разрешение, което не даваме. */
+	async function readRaw(req: IncomingMessage, max: number, type: string): Promise<Buffer> {
+		if ((req.headers['content-type'] ?? '').split(';')[0].trim() !== type) throw new Fail(415, say.badRequest);
+		if (Number(req.headers['content-length'] ?? 0) > max) throw new Fail(413, say.tooBig);
 		const parts: Buffer[] = [];
 		let size = 0;
 		for await (const p of req as AsyncIterable<Buffer>) {
@@ -505,8 +539,12 @@ export function createApp(o: Options) {
 			if (size > max) throw new Fail(413, say.tooBig);
 			parts.push(p);
 		}
+		return Buffer.concat(parts);
+	}
+	async function readBody(req: IncomingMessage, max: number): Promise<Record<string, unknown>> {
+		const raw = await readRaw(req, max, 'application/json');
 		try {
-			const v: unknown = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}');
+			const v: unknown = JSON.parse(raw.toString('utf8') || '{}');
 			if (isObj(v)) return v;
 		} catch {
 			// пада към грешката отдолу
@@ -538,6 +576,22 @@ export function createApp(o: Options) {
 		res.end(req.method === 'HEAD' ? undefined : readFileSync(file));
 	}
 
+	function sendFile(res: ServerResponse, f: FileOut) {
+		const info = statSync(f.path);
+		// В PDF и снимки няма код на страница, а останалото само се сваля.
+		const { 'Content-Security-Policy': _, ...rest } = HEADERS;
+		res.writeHead(200, {
+			...rest,
+			'Content-Type': f.type,
+			'Content-Length': info.size,
+			'Content-Disposition': `${f.inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name).replace(/['()*]/g, (x) => `%${x.charCodeAt(0).toString(16)}`)}`,
+			// При PDF строга политика спира четеца на браузъра.
+			'Content-Security-Policy': f.type === 'application/pdf' ? "frame-ancestors 'none'" : "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'",
+			'Cache-Control': 'private, max-age=3600'
+		});
+		createReadStream(f.path).on('error', () => res.destroy()).pipe(res);
+	}
+
 	const server = createServer(async (req, res) => {
 		const send = (status: number, v: unknown) => {
 			if (res.headersSent) return void res.end();
@@ -565,14 +619,20 @@ export function createApp(o: Options) {
 			const key = /(?:^|;\s*)dv=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';
 			const s = key ? store.session(key) : undefined;
 			const ip = (o.proxy && String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)?.trim()) || req.socket.remoteAddress || '';
-			c = { req, res, key, ip, user: s ?? null, body: {}, query };
+			c = { req, res, key, ip, user: s ?? null, body: {}, raw: Buffer.alloc(0), query };
 			// Който ползва приложението, не излиза сам след месец.
 			if (s && s.expires - Date.now() < (days(s) - 1) * 864e5) {
 				store.extend(key, days(s));
 				cookie(c, key, days(s));
 			}
-			if (req.method === 'POST') c.body = await readBody(req, a === 'books' && !id ? 60_000_000 : 3_000_000);
-			send(200, await run(c, id, sub));
+			if (req.method === 'POST' && sub === 'files') {
+				// Без профил не се приема нищо голямо.
+				need(c);
+				c.raw = await readRaw(req, a === 'books' ? MAX_FILE : social.MAX_PHOTO, 'application/octet-stream');
+			} else if (req.method === 'POST') c.body = await readBody(req, a === 'books' && !id ? 60_000_000 : 3_000_000);
+			const out = await run(c, id, sub);
+			if (out instanceof FileOut) sendFile(res, out);
+			else send(200, out);
 		} catch (e) {
 			if (e instanceof Fail) return send(e.status, { error: e.message });
 			console.error(e);
@@ -604,6 +664,11 @@ export function createApp(o: Options) {
 			return true;
 		},
 		archiveOf,
+		/** За нощния архив: ненужните файлове се махат, новите се копират на второто място. */
+		keepFiles(extra?: string, keep = 30) {
+			for (const id of store.bookIds()) vault.sweep(id, new Set(usedFiles(bookNow(id).book).keys()));
+			if (extra) vault.copyTo(extra, keep);
+		},
 		tick: social.tick,
 		settle: social.settle
 	};

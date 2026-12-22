@@ -14,6 +14,9 @@
 	import { t } from '#lib/texts/index.ts';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
 	import Brand from '#lib/ui/Brand.svelte';
+	import FileLinks from '#lib/ui/FileLinks.svelte';
+	import IssueSteps from '#lib/ui/IssueSteps.svelte';
+	import ReportIssue from '#lib/ui/ReportIssue.svelte';
 	import Facade from '#lib/ui/Facade.svelte';
 	import { dateBg, unitLabel } from '#lib/ui/labels.ts';
 	import Me, { type Info } from '#lib/ui/Me.svelte';
@@ -79,6 +82,7 @@
 	const states = $derived(new Map((v?.facade ?? []).filter((u) => u.status).map((u) => [u.id, { status: u.status } as Account])));
 	const unknown = $derived(new Set((v?.facade ?? []).filter((u) => !u.status).map((u) => u.id)));
 	const mine = $derived(units[0]?.id ?? null);
+	const urgent = $derived((v?.posts ?? []).filter((p) => p.urgent));
 	const waiting = $derived((v?.polls ?? []).filter((p) => p.state === 'open' && p.mine.some((m) => !m.choice)).length);
 
 	const now = monthOf(new Date());
@@ -124,6 +128,7 @@
 		{#if books.length > 1}<select class="inp" value={id} onchange={(e) => guard(() => show(e.currentTarget.value))} aria-label={h.tabs.house}>{#each books as b (b.id)}<option value={b.id}>{b.name}</option>{/each}</select>{/if}
 		{#if profile}<Me bind:info />{/if}
 
+		{#each urgent as x (x.id)}<div class="alarm" role="alert"><strong>{n.urgentBadge}: {x.title}</strong>{#if x.text}<p class="txt">{x.text}</p>{/if}</div>{/each}
 		<nav aria-label="Domovapp">
 			{#each ['account', 'house', 'news'] as const as x (x)}
 				<button class={[tab === x && 'on']} aria-current={tab === x ? 'page' : undefined} onclick={() => go(x)}>{h.tabs[x]}{#if x === 'news' && waiting}<span class="count">{waiting}</span>{/if}</button>
@@ -146,6 +151,12 @@
 				{#if v.fund !== null}<section class="card"><p class="muted small">{h.inFund}</p><p class="big num">{formatEur(v.fund)}</p></section>{/if}
 			</div>
 			<section class="card stack"><Facade book={house!} accounts={states} {unknown} selected={mine} /><p class="muted small center">{h.facade}</p></section>
+			{#if v.docs.length}
+				<section class="card stack">
+					<h2>{h.docs}</h2>
+					{#each v.docs as d (d.id)}<div class="ruling stack"><div><strong>{d.title}</strong> <span class="muted small">{t.docs.kinds[d.kind]}, {dateBg(d.date)}</span></div><FileLinks book={id} files={d.files} title={d.title} root="home" /></div>{/each}
+				</section>
+			{/if}
 			{#if report}
 				<section class="stack">
 					<div class="spread">
@@ -169,6 +180,7 @@
 								<div class="choices">{#each CHOICES as c (c)}<button class={['btn', c, m.choice === c && 'on']} aria-pressed={m.choice === c} onclick={() => vote(x.poll.id, m.unitId, c)}>{n.sign[c]} {n.choice[c]}</button>{/each}</div>
 							</div>
 						{/each}
+						{#if !v.votes}<p class="small">{h.ownerVotes}</p>{/if}
 						<p class="muted small">{n.voted(x.voted, x.total)}. {h.resultLater} {x.mine.some((m) => m.choice) ? h.changed : ''}</p>
 					{:else if x.count}
 						<PollResult count={x.count} ideal={x.ideal} total={x.total} />
@@ -177,7 +189,8 @@
 					<p class="muted small">{n.notAssembly}</p>
 				</article>
 			{/each}
-			{#each v.posts as x (x.id)}
+			<ReportIssue book={id} {units} label={(u) => unitLabel(v!.book, u)} ondone={(x) => (v = x)} />
+			{#each v.posts.filter((p) => !p.urgent) as x (x.id)}
 				<article class="card stack"><div class="spread"><h2>{x.title}</h2><span class="muted small">{dateBg(x.date)}</span></div>{#if x.text}<p class="txt">{x.text}</p>{/if}</article>
 			{/each}
 			{#if v.rulings.length}
@@ -187,6 +200,15 @@
 				</section>
 			{/if}
 			{#if !v.polls.length && !v.posts.length && !v.rulings.length}<p class="muted">{n.empty.posts}</p>{/if}
+			{#each v.issues as x (x.id)}
+				<article class="card stack">
+					<div class="spread"><h2>{x.title}</h2><span class={['badge', x.state === 'done' && 'grey']}>{t.issues.state[x.state]}</span></div>
+					<p class="muted small">{dateBg(x.date)}{x.mine ? `, ${t.issues.mine}` : ''}</p>
+					{#if x.text}<p class="txt">{x.text}</p>{/if}
+					<FileLinks book={id} files={x.files} title={x.title} root="home" />
+					<IssueSteps steps={x.steps} />
+				</article>
+			{/each}
 			{#if v.book.settings.group}<div><a class="btn" href={v.book.settings.group} target="_blank" rel="noopener noreferrer">{h.group}</a></div>{/if}
 		{/if}
 	{:else if SERVER && info && !books.length}
@@ -234,6 +256,15 @@
 	}
 	.txt {
 		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	.alarm {
+		display: grid;
+		gap: 6px;
+		padding: 14px 16px;
+		border: 2px solid var(--accent);
+		border-radius: var(--radius-md);
+		background: #fff4e5;
 		overflow-wrap: anywhere;
 	}
 	.ask {

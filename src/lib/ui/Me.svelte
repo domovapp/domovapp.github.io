@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { api } from '../store/remote.ts';
 	import { session } from '../store/session.svelte.ts';
 	import { t } from '../texts/index.ts';
-	import { pushOff, pushOn, pushState, type PushState } from './push.ts';
+	import PushToggle from './PushToggle.svelte';
 
 	/** Профилът на съседа: как влиза, какви новини получава, изтриване. */
 	export interface Info {
@@ -15,13 +14,11 @@
 	}
 	let { info = $bindable() }: { info: Info } = $props();
 	const m = t.home.me;
-	let push = $state<PushState | ''>('');
 	let email = $state('');
 	let pin = $state('');
 	let phone = $state('');
 	let err = $state('');
 	let msg = $state('');
-	onMount(async () => (push = await pushState().catch(() => 'none' as const)));
 
 	const go = async (fn: () => Promise<string | void>) => {
 		err = msg = '';
@@ -31,11 +28,6 @@
 			err = (e as Error).message;
 		}
 	};
-	const toggle = () =>
-		go(async () => {
-			push = push === 'on' ? await pushOff() : await pushOn(info.push);
-			return push === 'on' ? m.pushDone : '';
-		});
 	const wantMail = (on: boolean) =>
 		go(async () => {
 			await api('POST', 'me/mail', { on });
@@ -72,8 +64,7 @@
 	<p class="small">{session.me?.name}{info.phone ? `, ${info.phone.replace(/^359/, '0')}` : ''}{info.email ? `, ${info.email}` : ''}</p>
 	{#if err}<p class="notice err" role="alert">{err}</p>{:else if msg}<p class="notice" role="status">{msg}</p>{/if}
 
-	{#if push === 'on' || push === 'off'}<div class="spread"><span>{m.push}</span><button class={['btn', 'small', push === 'off' && 'primary']} onclick={toggle}>{push === 'on' ? m.pushOff : m.pushOn}</button></div>
-	{:else if push}<p class="muted small">{push === 'ios' ? m.pushIos : push === 'denied' ? m.pushDenied : m.pushNo}</p>{/if}
+	<PushToggle key={info.push} />
 	{#if info.email}<label class="check"><input type="checkbox" checked={info.mail} onchange={(e) => wantMail(e.currentTarget.checked)} /> {m.mail}</label>
 	{:else if info.mailWorks}
 		<form class="row" onsubmit={addEmail}><input class="inp" type="email" bind:value={email} placeholder={m.email} aria-label={m.email} autocomplete="email" required /><button class="btn small">{m.add}</button></form>

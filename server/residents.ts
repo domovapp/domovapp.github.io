@@ -2,16 +2,18 @@
  * Съседите (RG-77…RG-81): вход без парола, техните екрани, покани, бележки с код, поща и известия.
  * Всичко, което съседът получава, минава през residentView() и съдържа само неговите имоти.
  */
+import { fileKey, IMAGES, isRef } from '../src/lib/core/files.ts';
 import { addMonths, isMonth, monthOf, todayIso } from '../src/lib/core/months.ts';
 import { unitLabels } from '../src/lib/core/names.ts';
-import { check, type Op } from '../src/lib/core/ops.ts';
+import { check, newId, type Op } from '../src/lib/core/ops.ts';
 import { pollState, tally, voteId } from '../src/lib/core/polls.ts';
 import { monthReport } from '../src/lib/core/report.ts';
 import { residentView } from '../src/lib/core/resident.ts';
-import type { Book, Choice, Poll, Post, Ruling } from '../src/lib/core/types.ts';
-import type { People } from '../src/lib/store/people.ts';
+import type { Book, Choice, Doc, Issue, Poll, Post, Ruling } from '../src/lib/core/types.ts';
+import { attach, type People } from '../src/lib/store/people.ts';
 import { checkPassword, hashPassword, Limiter, setupCode } from './auth.ts';
-import type { BookRow, Role, Store, User } from './db.ts';
+import type { BookRow, ResidentKind, Role, Store, User } from './db.ts';
+import { FileOut, type Files } from './files.ts';
 import { letter, sendMail, type MailSettings } from './mail.ts';
 import { isSubscription, newKeys, sendPush, type Keys } from './push.ts';
 import { say } from './texts.ts';
@@ -20,11 +22,13 @@ export interface Ctx {
 	user: User | null;
 	ip: string;
 	body: Record<string, unknown>;
+	raw: Buffer;
 	query: URLSearchParams;
 }
 /** Общото с app.ts. */
 export interface Kit {
 	store: Store;
+	vault: Files;
 	/** Адресът отвън, ако е зададен при пускането. */
 	url?: string;
 	fail: (status: number, message: string) => Error;
@@ -47,6 +51,10 @@ const CODE_USES = 5;
 const PIN_FAILS = 10;
 const LINK_MINUTES = 30;
 const INVITE_MINUTES = 14 * 24 * 60;
+/** Снимка от съсед: приложението я смалява, затова повече не трябва. */
+const MAX_PHOTO = 6 * 1024 * 1024;
+const PHOTOS = 3;
+const ISSUES_A_DAY = 10;
 
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 /** „0888 123 456“, „+359 888 123456“ и „00359…“ са един и същ телефон. */
@@ -56,14 +64,16 @@ export function phoneOf(v: unknown): string {
 }
 const EASY = /^(\d)\1+$/;
 const badPin = (p: string) => !/^\d{4,8}$/.test(p) || EASY.test(p) || '01234567890'.includes(p) || '09876543210'.includes(p);
+const kindOf = (v: unknown): ResidentKind => (v === 'tenant' ? 'tenant' : 'owner');
 const isEmail = (e: string) => /^[^\s<>@,;"\\]+@[^\s<>@,;"\\]+\.[^\s<>@,;"\\]+$/.test(e);
 const codeOf = (v: unknown) => str(v, 40).toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export function residents(k: Kit) {
-	const { store, fail } = k;
+	const { store, vault, fail } = k;
 	const byPhone = new Limiter(5, 15);
 	const byCode = new Limiter(20, 15);
 	const byMail = new Limiter(4, 30);
+	const byUpload = new Limiter(30, 24 * 60);
 	const slow = (l: Limiter, key: string) => {
 		const w = l.wait(key);
 		if (w) throw fail(429, say.wait(w));
@@ -110,16 +120,31 @@ export function residents(k: Kit) {
 
 	// ── Известия ──
 	const pending = new Set<Promise<void>>();
+	interface News {
+		title: string;
+		body: string;
+		mail: string;
+		button: string;
+		path: string;
+		tag: string;
+		urgent?: boolean;
+	}
 	/** Новина до съседите на една книга: на телефона, а който иска — и по имейл. */
-	function tell(bookId: string, x: { title: string; body: string; mail: string; button: string; path: string; tag: string }, only?: (unit: string) => boolean) {
+	function tell(bookId: string, x: News, only?: (r: { unit: string; kind: ResidentKind }) => boolean) {
+		send(bookId, x, store.residents(bookId).filter((r) => !only || only(r)).map((r) => r.user));
+	}
+	function send(bookId: string, x: News, ids: string[]) {
 		const row = store.book(bookId);
 		if (!row) return;
 		const users = new Map<string, User>();
-		for (const r of store.residents(bookId)) if (!only || only(r.unit)) users.set(r.user, store.user(r.user)!);
+		for (const id of ids) {
+			const u = store.user(id);
+			if (u) users.set(id, u);
+		}
 		const link = home() ? `${home()}${x.path}` : undefined;
 		for (const u of users.values()) {
 			for (const s of store.subscriptions(u.id)) {
-				const job = sendPush(keys(), s, { title: x.title, body: x.body, url: x.path, tag: x.tag }, home()?.startsWith('https:') ? home()! : 'https://domovapp.github.io')
+				const job = sendPush(keys(), s, { title: x.title, body: x.body, url: x.path, tag: x.tag }, home()?.startsWith('https:') ? home()! : 'https://domovapp.github.io', x.urgent)
 					.then((ok) => void (ok || store.unsubscribe(s.endpoint)))
 					.catch((e: Error) => store.log('error', say.log.pushFailed(e.message)))
 					.finally(() => pending.delete(job));
@@ -137,11 +162,22 @@ export function residents(k: Kit) {
 			const isNew = (l: Array<{ id: string }>) => !l.some((x) => x.id === op.r.id);
 			if (op.c === 'posts' && isNew(before.posts)) {
 				const p = op.r as Post;
-				tell(bookId, { title: p.title, body: (p.text ?? '').slice(0, 140), mail: p.text || p.title, button: say.letter.open, path: '/home?t=news', tag: p.id });
+				tell(bookId, { title: p.urgent ? say.letter.urgent(p.title) : p.title, body: (p.text ?? '').slice(0, 140), mail: p.text || p.title, button: say.letter.open, path: '/home?t=news', tag: p.id, urgent: p.urgent });
 			}
 			if (op.c === 'polls' && isNew(before.polls)) {
 				const p = op.r as Poll;
-				tell(bookId, { title: say.letter.poll(p.title), body: say.letter.pollBody(dateBg(p.until)), mail: `${p.text ? `${p.text}\n\n` : ''}${say.letter.pollBody(dateBg(p.until))}`, button: say.letter.vote, path: '/home?t=news', tag: p.id });
+				tell(bookId, { title: say.letter.poll(p.title), body: say.letter.pollBody(dateBg(p.until)), mail: `${p.text ? `${p.text}\n\n` : ''}${say.letter.pollBody(dateBg(p.until))}`, button: say.letter.vote, path: '/home?t=news', tag: p.id }, (r) => r.kind === 'owner');
+			}
+			if (op.c === 'docs') {
+				const d = op.r as Doc;
+				if (d.shared && !before.docs.find((x) => x.id === d.id)?.shared) tell(bookId, { title: say.letter.doc(d.title), body: say.letter.docBody, mail: say.letter.docBody, button: say.letter.open, path: '/home?t=house', tag: d.id });
+			}
+			if (op.c === 'issues') {
+				// Отговорът е само за подалия сигнала.
+				const i = op.r as Issue;
+				const was = before.issues.find((x) => x.id === i.id);
+				const step = i.steps.at(-1);
+				if (i.from && was && step && i.steps.length > was.steps.length) send(bookId, { title: `${say.letter.issueState[step.state]}: ${i.title}`, body: (step.text ?? '').slice(0, 140), mail: step.text || i.title, button: say.letter.open, path: '/home?t=news', tag: i.id }, [i.from]);
 			}
 			if (op.c === 'rulings' && isNew(before.rulings)) {
 				const r = op.r as Ruling;
@@ -159,17 +195,22 @@ export function residents(k: Kit) {
 			for (const p of book.polls) {
 				if (pollState(p, today) !== 'open' || p.date === today || (p.until !== today && p.until !== tomorrow) || !store.once(`remind|${id}|${p.id}`)) continue;
 				const missing = new Set(tally(book, p).missing.map((u) => u.id));
-				tell(id, { title: say.letter.last(p.title), body: say.letter.pollBody(dateBg(p.until)), mail: say.letter.lastText(dateBg(p.until)), button: say.letter.vote, path: '/home?t=news', tag: p.id }, (u) => missing.has(u));
+				tell(id, { title: say.letter.last(p.title), body: say.letter.pollBody(dateBg(p.until)), mail: say.letter.lastText(dateBg(p.until)), button: say.letter.vote, path: '/home?t=news', tag: p.id }, (r) => r.kind === 'owner' && missing.has(r.unit));
 			}
 		}
 	}
 
 	// ── Кой какво има ──
-	const mine = (c: Ctx, book: string): { user: User; units: string[] } => {
+	const mine = (c: Ctx, book: string): { user: User; units: string[]; owned: string[] } => {
 		const user = k.need(c);
-		const units = store.residentOf(user.id).filter((r) => r.book === book).map((r) => r.unit);
-		if (!units.length) throw fail(404, say.bookGone);
-		return { user, units };
+		const list = store.residentOf(user.id).filter((r) => r.book === book);
+		if (!list.length) throw fail(404, say.bookGone);
+		return { user, units: list.map((r) => r.unit), owned: list.filter((r) => r.kind === 'owner').map((r) => r.unit) };
+	};
+	/** Всичко, което съседът вижда. Текстът на сигналите е при личните данни, затова се връща само за тях. */
+	const view = (m: ReturnType<typeof mine>, id: string) => {
+		const { row, book } = k.bookNow(id);
+		return residentView({ ...book, issues: attach(book, JSON.parse(row.people) as People)!.issues }, m.units, todayIso(), m.owned, m.user.id);
 	};
 	/** Кодът от бележката: имотите му, ако още е валиден. */
 	const byNote = (c: Ctx) => {
@@ -185,12 +226,17 @@ export function residents(k: Kit) {
 		}
 		return { code, id: found.book, book: book!, units, numbers: unitLabels(book!, units) };
 	};
+	/** Спирачка за сигналите: по брой за деня, за да не се напълни дискът. */
+	const tooMany = (u: User, id: string) => {
+		const today = todayIso();
+		if (k.bookNow(id).book.issues.filter((i) => i.from === u.id && i.date === today).length >= ISSUES_A_DAY) throw fail(429, say.tooMany);
+	};
 	/** ПИН не стига за човек, който вижда данните на всички: той влиза с имейл и парола. */
 	const strong = (u: User) => {
 		if (u.admin || store.managesAny(u.id)) throw fail(403, say.managerLogin);
 	};
 	const join = (c: Ctx, u: User, n: { id: string; units: string[]; numbers: string }) => {
-		for (const unit of n.units) store.addResident(n.id, unit, u.id);
+		for (const unit of n.units) store.addResident(n.id, unit, u.id, kindOf(c.body.kind));
 		k.note(c, 'role', say.log.resident(n.numbers), n.id, false, u);
 	};
 
@@ -215,14 +261,14 @@ export function residents(k: Kit) {
 			const key = str(c.body.token);
 			const u = store.entry(key);
 			if (!u) throw fail(410, say.badLink);
-			const data = JSON.parse(u.data) as { email?: string; book?: string; units?: string[] };
+			const data = JSON.parse(u.data) as { email?: string; book?: string; units?: string[]; kind?: ResidentKind };
 			// Нов имейл се потвърждава само от самия човек: сгрешен адрес не дава профила му на друг.
 			if (data.email && c.user?.id !== u.id) throw fail(403, say.sameDevice);
 			if (!data.email && !k.second(c, u)) return { second: true };
 			store.tx(() => {
 				store.useToken(key);
 				if (data.email && !store.userByEmail(data.email)) store.setEmail(u.id, data.email);
-				if (data.book && store.book(data.book)) for (const unit of data.units ?? []) store.addResident(data.book, unit, u.id);
+				if (data.book && store.book(data.book)) for (const unit of data.units ?? []) store.addResident(data.book, unit, u.id, kindOf(data.kind));
 			});
 			k.note(c, 'role', say.log.login, undefined, false, u);
 			return k.enter(c, store.user(u.id)!);
@@ -271,7 +317,7 @@ export function residents(k: Kit) {
 				byMail.fail(email);
 				const u = store.userByEmail(email) ?? store.addUser(email, name, null);
 				store.usedUnitCode(n.code);
-				mailNow(email, n.book.settings.name, { ...say.letter.enter, url: `${url}/login#v-${store.addEntry(u.id, LINK_MINUTES, { book: n.id, units: n.units })}` });
+				mailNow(email, n.book.settings.name, { ...say.letter.enter, url: `${url}/login#v-${store.addEntry(u.id, LINK_MINUTES, { book: n.id, units: n.units, kind: kindOf(c.body.kind) })}` });
 				return { sent: true };
 			}
 			const phone = phoneOf(c.body.phone);
@@ -307,8 +353,43 @@ export function residents(k: Kit) {
 			return { books: [...books].map(([id, name]) => ({ id, name })), noticed: !!u.noticed, mail: !!u.mail, email: u.email, phone: u.phone, push: keys().pub, mailWorks: !!mailSettings() && !!home() };
 		},
 		'GET home/:id': (c, id) => {
-			const { units } = mine(c, id);
-			return residentView(k.bookNow(id).book, units, todayIso());
+			return view(mine(c, id), id);
+		},
+		/** Файл само от споделен документ, от споделен сигнал или от собствен сигнал. */
+		'GET home/:id/file': (c, id) => {
+			const v = view(mine(c, id), id);
+			const key = str(c.query.get('f'));
+			const allowed = [...v.docs, ...v.issues].some((x) => x.files.some((f) => fileKey(f) === key));
+			const path = allowed ? vault.path(id, key) : null;
+			if (!path) throw fail(404, say.noFile);
+			return new FileOut(path, key.split('.')[1], str(c.query.get('n'), 120) || key);
+		},
+		'POST home/:id/files': (c, id) => {
+			const m = mine(c, id);
+			tooMany(m.user, id);
+			slow(byUpload, m.user.id);
+			byUpload.fail(m.user.id);
+			const ext = str(c.query.get('ext'), 5);
+			const ref = IMAGES.includes(ext) ? vault.put(id, c.raw, ext) : null;
+			if (!ref) throw fail(415, say.badFile);
+			return ref;
+		},
+		/** Сигнал за повреда: вижда го само домоуправителят, докато не реши да го покаже на всички. */
+		'POST home/:id/issue': (c, id) => {
+			const m = mine(c, id);
+			tooMany(m.user, id);
+			const files = Array.isArray(c.body.files) ? c.body.files.slice(0, PHOTOS) : [];
+			if (!files.every((f) => isRef(f) && vault.path(id, fileKey(f)))) throw fail(400, say.noFile);
+			const { book } = k.bookNow(id);
+			const unitId = m.units.includes(str(c.body.unit, 100)) ? str(c.body.unit, 100) : m.units[0];
+			const r: Issue = { id: newId('i'), date: todayIso(), title: str(c.body.title), text: str(c.body.text, 2000) || undefined, unitId, from: m.user.id, files: files.map(({ id, ext, size }) => ({ id, ext, size })), state: 'new', steps: [] };
+			const op: Op = { t: 'put', c: 'issues', r };
+			const err = check(book, op, todayIso());
+			if (err) throw fail(409, err);
+			const unit = unitLabels(book, [unitId]);
+			k.append(id, m.user, [{ op, text: say.issueLog(r.title, unit) }]);
+			send(id, { title: say.letter.issue(r.title, unit), body: say.letter.issueBody, mail: `${r.text ? `${r.text}\n\n` : ''}${say.letter.issueBody}`, button: say.letter.open, path: '/app/issues', tag: r.id }, store.members(id).filter((x) => x.role === 'manager' && !x.until && (!x.expires || x.expires >= todayIso())).map((x) => x.user));
+			return view(m, id);
 		},
 		'GET home/:id/report': (c, id) => {
 			mine(c, id);
@@ -318,16 +399,18 @@ export function residents(k: Kit) {
 			return monthReport(book, isMonth(m) && m >= book.settings.startMonth && m <= monthOf(todayIso()) ? m : last < book.settings.startMonth ? book.settings.startMonth : last);
 		},
 		'POST home/:id/vote': (c, id) => {
-			const { user, units } = mine(c, id);
+			const m = mine(c, id);
+			const { user, units } = m;
 			const { book } = k.bookNow(id);
 			const poll = book.polls.find((p) => p.id === c.body.poll);
 			const unitId = str(c.body.unit, 100);
 			if (!poll || !units.includes(unitId)) throw fail(404, say.notFound);
+			if (!m.owned.includes(unitId)) throw fail(403, say.ownersVote);
 			const op: Op = { t: 'put', c: 'votes', r: { id: voteId(poll.id, unitId), pollId: poll.id, unitId, choice: c.body.choice as Choice, date: todayIso() } };
 			const err = check(book, op, todayIso());
 			if (err) throw fail(409, err);
 			k.append(id, user, [{ op, text: say.voted(poll.title, unitLabels(book, [unitId])) }]);
-			return residentView(k.bookNow(id).book, units, todayIso());
+			return view(m, id);
 		},
 		'POST me/:id': async (c, what) => {
 			const u = k.need(c);
@@ -431,6 +514,11 @@ export function residents(k: Kit) {
 			k.note(c, 'role', say.log.unresident(k.bookNow(id).book.units.find((u) => u.id === r.unit)?.number ?? ''), id);
 			return {};
 		},
+		'POST books/:id/residentkind': (c, id) => {
+			k.access(c, id, true);
+			if (!store.setKind(id, Number(c.body.resident), kindOf(c.body.kind))) throw fail(404, say.notFound);
+			return {};
+		},
 		/** Домоуправителят също е съсед: свързва се със своя имот. */
 		'POST books/:id/mine': (c, id) => {
 			const { user } = k.access(c, id, true);
@@ -470,6 +558,7 @@ export function residents(k: Kit) {
 
 	return {
 		routes,
+		MAX_PHOTO,
 		mailWorks: () => !!mailSettings() && !!home(),
 		announce,
 		flush,

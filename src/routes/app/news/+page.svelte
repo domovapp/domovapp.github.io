@@ -8,6 +8,7 @@
 	import { SERVER } from '#lib/store/remote.ts';
 	import { t } from '#lib/texts/index.ts';
 	import { dateBg, kindsIn, todayIso, unitLabel } from '#lib/ui/labels.ts';
+	import PollBoard from '#lib/ui/PollBoard.svelte';
 	import PollResult from '#lib/ui/PollResult.svelte';
 	import PollSheet from '#lib/ui/PollSheet.svelte';
 	import { printNode } from '#lib/ui/print.ts';
@@ -36,6 +37,7 @@
 	let until = $state('');
 	let amount = $state('');
 	let everyone = $state(false);
+	let urgent = $state(false);
 	let kind = $state<DecisionKind>('assembly');
 	let date = $state(today);
 	let no = $state(1);
@@ -43,7 +45,7 @@
 	const inDays = (d: number) => todayIso(new Date(Date.now() + d * 864e5));
 	function open(f: typeof form, p?: Poll) {
 		err = msg = title = text = amount = '';
-		everyone = false;
+		everyone = urgent = false;
 		until = f === 'poll' ? inDays(7) : '';
 		kind = p ? 'poll' : 'assembly';
 		date = today;
@@ -59,8 +61,8 @@
 		err = '';
 		let done = false;
 		if (form === 'post') {
-			const r: Post = { id: newId('o'), date: today, title: title.trim(), text: text.trim() || undefined, until: until || undefined };
-			done = await run({ t: 'put', c: 'posts', r }, n.log.post(r.title));
+			const r: Post = { id: newId('o'), date: today, title: title.trim(), text: text.trim() || undefined, until: until || undefined, urgent: urgent || undefined };
+			done = await run({ t: 'put', c: 'posts', r }, n.log.post(r.title, urgent));
 		} else if (form === 'poll') {
 			let sum: number | undefined;
 			try {
@@ -112,9 +114,12 @@
 	};
 
 	let printing = $state<Poll | null>(null);
+	/** Протокол или лист за таблото. */
+	let board = $state(false);
 	let sheet = $state<HTMLElement>();
-	async function print(p: Poll) {
+	async function print(p: Poll, forBoard = false) {
 		printing = p;
+		board = forBoard;
 		await tick();
 		if (sheet) printNode(sheet);
 		printing = null;
@@ -149,7 +154,11 @@
 			{/if}
 			<label class="field">{form === 'post' ? n.postTitle : form === 'poll' ? n.question : n.what}<input bind:value={title} maxlength="200" placeholder={form === 'post' ? n.postHint : form === 'poll' ? n.questionHint : ''} required /></label>
 			<label class="field">{form === 'poll' ? n.details : n.text}<textarea rows="4" bind:value={text} maxlength="4000"></textarea></label>
-			{#if form === 'post'}<label class="field narrow">{n.showUntil}<input type="date" bind:value={until} min={today} /></label>{/if}
+			{#if form === 'post'}
+				<label class="check"><input type="checkbox" bind:checked={urgent} onchange={() => urgent && !until && (until = today)} /> {n.urgent}</label>
+				<label class="field narrow">{urgent ? n.urgentUntil : n.showUntil}<input type="date" bind:value={until} min={today} required={urgent} /></label>
+				{#if urgent}<p class="muted small">{n.urgentHint}</p>{/if}
+			{/if}
 			{#if form === 'poll'}
 				<div class="fields">
 					<label class="field">{n.until}<input type="date" bind:value={until} min={today} required /></label>
@@ -203,6 +212,7 @@
 				<div class="row">
 					<button class="btn small" onclick={() => sharePoll(p)}>{n.share}</button>
 					<button class="btn small" onclick={() => print(p)}>{n.sheet}</button>
+					{#if st === 'open'}<button class="btn small" onclick={() => print(p, true)}>{n.sheetBoard}</button>{/if}
 					{#if canEdit && st !== 'stopped' && !ruling}
 						<button class="btn small" onclick={() => open('ruling', p)}>{n.toRuling}</button>
 						<button class="btn small" onclick={() => { moving = p.id; longer = p.until < today ? inDays(7) : p.until; }}>{n.extend}</button>
@@ -217,9 +227,9 @@
 		<h2>{n.posts}</h2>
 		{#each posts as p (p.id)}
 			<article class="card stack">
-				<div class="spread"><h3>{p.title}</h3><span class="muted small">{dateBg(p.date)}{p.until ? `, ${n.openUntil(dateBg(p.until))}` : ''}</span></div>
+				<div class="spread"><h3>{#if p.urgent}<span class="badge urgent">{n.urgentBadge}</span>{' '}{/if}{p.title}</h3><span class="muted small">{dateBg(p.date)}{p.until ? `, ${n.openUntil(dateBg(p.until))}` : ''}</span></div>
 				{#if p.text}<p class="txt">{p.text}</p>{/if}
-				<div class="row"><button class="btn small" onclick={() => share(n.sharePost(p.title, p.text))}>{n.share}</button>{#if canEdit}<button class="btn small" onclick={() => delPost(p)}>{n.remove}</button>{/if}</div>
+				<div class="row"><button class="btn small" onclick={() => share(n.sharePost(p.title, p.text, p.urgent))}>{n.share}</button>{#if canEdit}<button class="btn small" onclick={() => delPost(p)}>{n.remove}</button>{/if}</div>
 			</article>
 		{:else}<p class="muted">{n.empty.posts}</p>{/each}
 	</section>
@@ -245,7 +255,7 @@
 		</form>
 	{/if}
 </div>
-{#if printing}<div hidden><div bind:this={sheet}><PollSheet {book} poll={printing} /></div></div>{/if}
+{#if printing}<div hidden><div bind:this={sheet}>{#if board}<PollBoard {book} poll={printing} />{:else}<PollSheet {book} poll={printing} />{/if}</div></div>{/if}
 
 <style>
 	h2 {
@@ -260,6 +270,10 @@
 		margin: 0;
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
+	}
+	.urgent {
+		background: var(--accent);
+		color: #13212b;
 	}
 	.narrow {
 		max-width: 260px;

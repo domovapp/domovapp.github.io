@@ -8,7 +8,7 @@ import { pollState, tally, voters, type PollState } from './polls.ts';
 import { unitLabel } from './names.ts';
 import { groupOf } from './report.ts';
 import type { Cents } from './money.ts';
-import type { Book, Charge, Choice, Poll, Post, Ruling, Settings, Unit } from './types.ts';
+import type { Book, Charge, Choice, Doc, Issue, Poll, Post, Ruling, Settings, Unit } from './types.ts';
 
 export interface PollView {
 	poll: Poll;
@@ -34,6 +34,12 @@ export interface ResidentView {
 	posts: Post[];
 	polls: PollView[];
 	rulings: Ruling[];
+	/** Само споделените, без вътрешната бележка и сметката. */
+	docs: Doc[];
+	/** Моите и споделените с всички. */
+	issues: Array<Omit<Issue, 'from'> & { mine: boolean }>;
+	/** Гласува ли този човек: наемателят вижда допитванията, но гласува собственикът (RG-87). */
+	votes: boolean;
 }
 
 function publicSettings(s: Settings): Settings {
@@ -67,9 +73,10 @@ export function pollView(book: Book, poll: Poll, mine: Set<string>, today: strin
 	};
 }
 
-/** unitIds: имотите на този съсед. */
-export function residentView(book: Book, unitIds: string[], today: string): ResidentView {
+/** unitIds: имотите на този съсед; owned: тези, на които е собственик; userId: профилът му. */
+export function residentView(book: Book, unitIds: string[], today: string, owned = unitIds, userId?: string): ResidentView {
 	const mine = new Set(unitIds.filter((id) => book.units.some((u) => u.id === id)));
+	const voting = new Set(owned.filter((id) => mine.has(id)));
 	const charges = chargesNow(book);
 	const all = accounts(book, charges);
 	const own = <T extends { unitId: string }>(list: T[]) => list.filter((x) => mine.has(x.unitId));
@@ -97,8 +104,11 @@ export function residentView(book: Book, unitIds: string[], today: string): Resi
 		facade: book.units.map((u) => ({ id: u.id, entranceId: u.entranceId, number: u.number, floor: u.floor, ...(book.settings.showDebts || mine.has(u.id) ? { status: all.get(u.id)!.status } : {}) })),
 		cash: cashOnHand(book),
 		fund: hasFund(book) ? fundState(book, all).inHand : null,
-		posts: byDate(book.posts.filter((p) => !p.until || p.until >= today)),
-		polls: byDate(book.polls).map((p) => pollView(book, p, mine, today)),
-		rulings: byDate(book.rulings)
+		posts: byDate(book.posts.filter((p) => !p.until || p.until >= today)).sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent)),
+		polls: byDate(book.polls).map((p) => pollView(book, p, voting, today)),
+		rulings: byDate(book.rulings),
+		docs: byDate(book.docs.filter((d) => d.shared)).map(({ note: _, expense: __, ...d }) => d),
+		issues: byDate(book.issues.filter((i) => i.shared || (!!userId && i.from === userId))).map(({ from, ...i }) => ({ ...i, mine: !!userId && from === userId })),
+		votes: voting.size > 0
 	};
 }

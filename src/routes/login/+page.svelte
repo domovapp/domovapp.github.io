@@ -28,6 +28,8 @@
 	let phone = $state('');
 	let pin = $state('');
 	let byMail = $state(false);
+	/** Гласува само собственикът (RG-87). */
+	let kind = $state<'owner' | 'tenant'>('owner');
 	let sent = $state('');
 	let err = $state('');
 	let busy = $state(false);
@@ -110,7 +112,7 @@
 				setup: { code, name, email, password },
 				login: { email, password, otp },
 				phone: { phone, pin, otp },
-				claim: session.me ? { code } : byMail ? { code, name, email } : { code, name, phone, pin }
+				claim: session.me ? { code, kind } : byMail ? { code, name, email, kind } : { code, name, phone, pin, kind }
 			}[mode];
 			const r = await api<Answer>('POST', mode === 'phone' ? 'pin' : mode, body).finally(() => (otp = ''));
 			if (r.sent) {
@@ -159,6 +161,9 @@
 				{:else if mode === 'claim' && !session.me}
 					<label class="field">{l.yourName}<input bind:value={name} autocomplete="name" maxlength="100" /></label>
 				{/if}
+				{#if mode === 'claim'}
+					<fieldset><legend>{l.iAm}</legend>{#each ['owner', 'tenant'] as const as k (k)}<label class="check"><input type="radio" name="kind" value={k} bind:group={kind} /> {l[k]}</label>{/each}</fieldset>
+				{/if}
 				{#if mode === 'claim' && session.me}
 					<!-- вече е влязъл: само добавя имота -->
 				{:else if mode === 'phone' || (mode === 'claim' && !byMail)}
@@ -203,6 +208,18 @@
 		color: var(--primary);
 		text-decoration: underline;
 		cursor: pointer;
+	}
+	fieldset {
+		display: grid;
+		gap: 6px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	legend {
+		padding: 0;
+		font-size: 0.875rem;
+		color: var(--muted);
 	}
 	.ways {
 		display: flex;

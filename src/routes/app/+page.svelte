@@ -37,6 +37,9 @@
 	const holders = $derived(holdersOf(book.settings));
 	const annual = $derived(annualSummary(book, new Date().getFullYear(), todayIso()));
 	const unpaid = $derived(unpaidExpenses(book));
+	const fresh = $derived(book.issues.filter((i) => i.state === 'new').length);
+	/** Договор или застраховка, които изтичат до месец. */
+	const ending = $derived(book.docs.filter((d) => d.until && d.until >= todayIso() && d.until <= todayIso(new Date(Date.now() + 30 * 864e5))));
 	const polls = $derived(book.polls.filter((p) => pollState(p, todayIso()) === 'open').length);
 	const moves = $derived(payOn(book) ? waiting(book).length : 0);
 	const formerOpen = $derived(s.former.filter((f) => f.balance !== 0));
@@ -52,6 +55,8 @@
 	</section>
 {/if}
 
+{#if fresh}<p class="notice warn"><a href={resolve('/app/issues')}>{t.issues.dash(fresh)}</a></p>{/if}
+{#each ending as d (d.id)}<p class="notice warn"><a href={resolve('/app/documents')}>{t.docs.ending(d.title, dateBg(d.until!))}</a></p>{/each}
 {#if polls}<p class="notice"><a href={resolve('/app/news')}>{t.news.dash(polls)}</a></p>{/if}
 {#if moves}<p class="notice"><a href={resolve('/app/bank')}>{t.pay.dash(moves)}</a></p>{/if}
 

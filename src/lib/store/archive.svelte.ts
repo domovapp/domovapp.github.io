@@ -3,8 +3,11 @@
  * Работи в Chrome и Edge на компютър (File System Access). Другаде остава напомнянето.
  * Изборът на папка е отделно от книгата: не е част от архива и не пречи на записа.
  */
-import { backupFileName, backupText } from './backup.ts';
+import { usedFiles } from '../core/files.ts';
+import { replay } from '../core/ops.ts';
+import { backupFileName, backupText, FILES_DIR } from './backup.ts';
 import { listBooks, type StoredBook } from './db.ts';
+import { fileBlob } from './files.ts';
 import { log } from './log.ts';
 import { SERVER } from './remote.ts';
 
@@ -116,6 +119,21 @@ class Archive {
 		return this.busy;
 	}
 
+	/** Новите файлове отиват в подпапка faylove. Старите не се пипат: името е отпечатък на съдържанието. */
+	private async copyFiles(folder: Folder, book: StoredBook): Promise<void> {
+		const used = [...usedFiles(replay(book.entries)!).keys()];
+		if (!used.length) return;
+		const dir = await folder.getDirectoryHandle(FILES_DIR, { create: true });
+		for (const k of used) {
+			if (await dir.getFileHandle(k).then((f) => f.getFile(), () => null).then((f) => !!f?.size)) continue;
+			const blob = await fileBlob(book.id, k);
+			if (!blob) continue;
+			const out = await (await dir.getFileHandle(k, { create: true })).createWritable();
+			await out.write(blob);
+			await out.close();
+		}
+	}
+
 	private async flush(): Promise<void> {
 		while (this.pending && this.rec) {
 			const book = this.pending;
@@ -128,6 +146,7 @@ class Archive {
 				await out.write(text);
 				await out.close();
 				if ((await file.getFile()).size !== text.size) throw new Error('size');
+				await this.copyFiles(rec.folder, book);
 				const next = { ...rec, lastAt: new Date().toISOString(), entries: book.entries.length };
 				await tx('readwrite', (s) => s.put(next));
 				if (this.rec === rec) this.rec = next;

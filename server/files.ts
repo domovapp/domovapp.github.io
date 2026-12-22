@@ -1,0 +1,92 @@
+/** Файловете към документи и сигнали: папка files/<книга>/<отпечатък>.<вид>, извън базата (RG-82). */
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileKey, isRef, matches, TYPES } from '../src/lib/core/files.ts';
+import type { FileRef } from '../src/lib/core/types.ts';
+
+const NAME = /^[0-9a-f]{64}\.[a-z]{3,4}$/;
+const DAY = 864e5;
+
+/** Отговор с файл, а не с JSON. */
+export class FileOut {
+	path: string;
+	type: string;
+	name: string;
+	/** Снимка и PDF се отварят в браузъра, останалото се сваля. */
+	inline: boolean;
+	constructor(path: string, ext: string, name: string) {
+		this.path = path;
+		this.type = TYPES[ext];
+		this.name = name;
+		this.inline = ['pdf', 'jpg', 'png', 'webp'].includes(ext);
+	}
+}
+
+export class Files {
+	private root: string;
+	constructor(data: string) {
+		this.root = join(data, 'files');
+	}
+	private dir = (book: string) => {
+		if (!/^[\w-]{3,60}$/.test(book)) throw new Error('book');
+		return join(this.root, book);
+	};
+	/** Записва съдържанието и връща отпечатъка му; null — видът не е приет или не отговаря на съдържанието. */
+	put(book: string, bytes: Buffer, ext: string): FileRef | null {
+		if (!Object.hasOwn(TYPES, ext) || !matches(bytes, ext)) return null;
+		const ref = { id: createHash('sha256').update(bytes).digest('hex'), ext, size: bytes.length };
+		if (!isRef(ref)) return null;
+		const dir = this.dir(book);
+		mkdirSync(dir, { recursive: true, mode: 0o700 });
+		const file = join(dir, fileKey(ref));
+		if (!existsSync(file)) {
+			writeFileSync(`${file}.part`, bytes, { mode: 0o600 });
+			renameSync(`${file}.part`, file);
+		} else utimesSync(file, new Date(), new Date());
+		return ref;
+	}
+	path(book: string, key: string): string | null {
+		if (!NAME.test(key)) return null;
+		const file = join(this.dir(book), key);
+		return existsSync(file) ? file : null;
+	}
+	list = (book: string): string[] => (existsSync(this.dir(book)) ? readdirSync(this.dir(book)).filter((f) => NAME.test(f)) : []);
+	drop(book: string, keys: Iterable<string>): void {
+		for (const k of keys) if (NAME.test(k)) rmSync(join(this.dir(book), k), { force: true });
+	}
+	/** Маха каченото, което никой не записа: затворен прозорец, отказан запис. */
+	sweep(book: string, used: Set<string>, now = Date.now()): number {
+		let n = 0;
+		for (const f of this.list(book)) {
+			if (used.has(f) || now - statSync(join(this.dir(book), f)).mtimeMs < DAY) continue;
+			this.drop(book, [f]);
+			n++;
+		}
+		return n;
+	}
+	/**
+	 * Копие на второто място за архиви: само новите. Изтритото тук там чака още keep дни
+	 * с добавка .gone, за да може да се върне заедно с базата от същия ден.
+	 */
+	copyTo(extra: string, keep: number, now = Date.now()): void {
+		if (!existsSync(this.root)) return;
+		for (const book of readdirSync(this.root)) {
+			if (!/^[\w-]{3,60}$/.test(book)) continue;
+			const to = join(extra, 'files', book);
+			mkdirSync(to, { recursive: true });
+			const here = new Set(this.list(book));
+			for (const f of here) {
+				if (existsSync(join(to, f))) continue;
+				copyFileSync(join(this.root, book, f), join(to, `${f}.part`));
+				renameSync(join(to, `${f}.part`), join(to, f));
+			}
+			for (const f of readdirSync(to)) {
+				if (NAME.test(f) && !here.has(f)) {
+					renameSync(join(to, f), join(to, `${f}.gone`));
+					utimesSync(join(to, `${f}.gone`), new Date(now), new Date(now));
+				} else if (f.endsWith('.gone') && now - statSync(join(to, f)).mtimeMs > keep * DAY) rmSync(join(to, f));
+			}
+		}
+	}
+}

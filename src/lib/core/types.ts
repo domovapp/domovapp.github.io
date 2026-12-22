@@ -342,6 +342,55 @@ export interface Post {
 	text?: string;
 	/** След тази дата вече не е важна. */
 	until?: string;
+	/** Авария: стои най-отгоре при съседите до края на срока (RG-86). */
+	urgent?: boolean;
+}
+
+/** Файл към запис: отпечатък на съдържанието, вид и големина. Самият файл стои отделно (RG-82). */
+export interface FileRef {
+	id: string;
+	ext: string;
+	size: number;
+}
+
+export type DocKind = 'protocol' | 'contract' | 'invoice' | 'rules' | 'passport' | 'insurance' | 'letter' | 'other';
+
+/** Документ на сградата (RG-83): протокол, договор, фактура, правилник. */
+export interface Doc {
+	id: string;
+	date: string;
+	kind: DocKind;
+	title: string;
+	note?: string;
+	files: FileRef[];
+	/** До кога важи договор или застраховка. */
+	until?: string;
+	/** Решението и сметката, към които е. */
+	ruling?: string;
+	expense?: string;
+	/** Вижда се от съседите с профил. */
+	shared?: boolean;
+}
+
+export type IssueState = 'new' | 'work' | 'done';
+
+/** Сигнал за повреда (RG-84). */
+export interface Issue {
+	id: string;
+	date: string;
+	title: string;
+	/** Писано от съсед, затова стои извън историята, при личните данни (RG-41). */
+	text?: string;
+	/** Имотът, от който е подаден. */
+	unitId?: string;
+	/** Профилът на съседа в Domovapp Server — за да му се отговори. */
+	from?: string;
+	files: FileRef[];
+	state: IssueState;
+	/** Какво е станало: всяка промяна с дата и отговор. */
+	steps: Array<{ date: string; state: IssueState; text?: string }>;
+	/** Вижда се от всички съседи, а не само от подалия го. */
+	shared?: boolean;
 }
 
 export type Choice = 'yes' | 'no' | 'abstain';
@@ -412,6 +461,8 @@ export interface Book {
 	polls: Poll[];
 	votes: Vote[];
 	rulings: Ruling[];
+	docs: Doc[];
+	issues: Issue[];
 	/** Кодът за плащане на всеки имот (RG-68). Не се записва: идва от историята. */
 	payCodes: Record<string, string>;
 }

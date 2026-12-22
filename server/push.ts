@@ -53,10 +53,10 @@ export function vapid(keys: Keys, endpoint: string, subject: string, now = Date.
 }
 
 /** true — прието; false — телефонът вече не приема известия и абонаментът се маха. */
-export async function sendPush(keys: Keys, to: Subscription, message: { title: string; body: string; url: string; tag: string }, subject: string): Promise<boolean> {
+export async function sendPush(keys: Keys, to: Subscription, message: { title: string; body: string; url: string; tag: string }, subject: string, urgent = false): Promise<boolean> {
 	const r = await fetch(to.endpoint, {
 		method: 'POST',
-		headers: { Authorization: vapid(keys, to.endpoint, subject), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(3 * 86400), Urgency: 'normal' },
+		headers: { Authorization: vapid(keys, to.endpoint, subject), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(3 * 86400), Urgency: urgent ? 'high' : 'normal' },
 		body: new Uint8Array(encrypt(JSON.stringify(message), to)),
 		redirect: 'error',
 		signal: AbortSignal.timeout(15_000)

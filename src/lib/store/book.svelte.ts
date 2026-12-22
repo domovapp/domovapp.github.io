@@ -5,6 +5,7 @@ import { todayIso } from '../core/months.ts';
 import { apply, check, replay, type Entry, type Op } from '../core/ops.ts';
 import type { Book } from '../core/types.ts';
 import { archive } from './archive.svelte.ts';
+import { dropUnused } from './files.ts';
 import { log } from './log.ts';
 import { attach, detach, extract } from './people.ts';
 import { ApiError, remote, SERVER } from './remote.ts';
@@ -87,7 +88,11 @@ class BookStore {
 		}
 		const name = book?.settings.name ?? this.rec.name;
 		const failed = await this.save({ ...this.rec, name, entries: [...this.rec.entries, ...added], people, updatedAt: at });
-		if (!failed) archive.write(this.rec);
+		if (!failed) {
+			archive.write(this.rec);
+			// Изтрит документ: и файлът му изчезва наистина.
+			if (added.some((e) => e.op.t === 'del' || (e.op.t === 'put' && (e.op.c === 'docs' || e.op.c === 'issues')))) dropUnused(this.rec.id, replay(this.rec.entries)!).catch(() => undefined);
+		}
 		return failed;
 	}
 

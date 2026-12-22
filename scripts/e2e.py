@@ -7,6 +7,7 @@
 
 Всяка стъпка е случай, който веднъж е бил грешка. Данните са измислени.
 """
+import os
 import sys
 from pathlib import Path
 
@@ -517,6 +518,79 @@ with sync_playwright() as p:
     s = a.evaluate(DB)
     ok('RG-57: книгата е създадена, контактът е извън историята', s['settings']['name'] == 'През AI' and [x.get('email') for x in s['people'].values()] == ['p@example.com'] and 'Контактов' not in s['raw'], s['people'])
 
+    # Документи с файлове в браузъра и архив .zip (RG-82, RG-83, RG-85)
+    pdf = {'name': 'Иванов договор.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.4 proba'}
+    a.goto(URL + '/app/documents')
+    a.get_by_role('button', name='+ Документ').click()
+    a.get_by_label('Вид').select_option('contract')
+    a.get_by_label('Заглавие').fill('Договор за асансьора')
+    a.get_by_label('Важи до').fill('2027-01-20')
+    a.locator('form input[type=file]').set_input_files({'name': 'x.pdf', 'mimeType': 'application/pdf', 'buffer': b'<html>'})
+    a.get_by_role('button', name='Запази', exact=True).click()
+    ok('RG-82: файл с чуждо съдържание не минава', a.get_by_role('alert').inner_text().startswith('„x.pdf“'), a.get_by_role('alert').inner_text())
+    a.get_by_role('button', name='Махни: x.pdf').click()
+    a.locator('form input[type=file]').set_input_files([pdf, {'name': 'snimka.png', 'mimeType': 'image/png', 'buffer': a.screenshot()}])
+    a.get_by_role('button', name='Запази', exact=True).click()
+    a.locator('article .files img').wait_for()
+    s = a.evaluate(DB)
+    ok('RG-82: снимката е смалена, името на файла го няма в историята', 'Иванов' not in s['raw'] and '"ext":"jpg"' in s['raw'], s['raw'][-400:])
+    shot(a, '17-dokumenti')
+    a.goto(URL + '/app')
+    ok('таблото напомня за изтичащ договор', a.get_by_text('„Договор за асансьора“ изтича на').wait_for() is None)
+    a.goto(URL + '/app/settings')
+    with a.expect_download() as d:
+        a.get_by_role('button', name='Изтегли архив').last.click()
+    import tempfile
+    import zipfile
+    arch = os.path.join(tempfile.mkdtemp(), d.value.suggested_filename)
+    d.value.save_as(arch)
+    names = zipfile.ZipFile(arch).namelist()
+    ok('RG-85: архивът е .zip с двата файла', d.value.suggested_filename.endswith('.zip') and len(names) == 3 and 'arhiv.json' in names, names)
+    files = 'async () => (await indexedDB.databases()).some(d => d.name === "domovapp-files") ? await new Promise(r => { const q = indexedDB.open("domovapp-files"); q.onsuccess = () => { const g = q.result.transaction("files").objectStore("files").getAllKeys(); g.onsuccess = () => { q.result.close(); r(g.result.length); }; }; }) : 0'
+    ok('файловете са отделно от книгата', a.evaluate(files) == 2, a.evaluate(files))
+    a.evaluate('() => new Promise(r => { const q = indexedDB.deleteDatabase("domovapp-files"); q.onsuccess = () => r(1); })')
+    a.goto(URL + '/app/documents')
+    a.get_by_text('Липсват 2 файла').wait_for()
+    a.locator('.notice input[type=file]').set_input_files(arch)
+    a.get_by_text('Върнати файлове: 2').wait_for()
+    a.locator('article .files img').wait_for()
+    ok('RG-85: липсващите файлове се връщат от архива', a.locator('article .files img').count() == 1 and a.get_by_text('Липсват').count() == 0)
+    a.goto(URL + '/')
+    a.locator('input[type=file]').first.set_input_files(arch)
+    a.get_by_text('2 файла', exact=False).wait_for()
+    a.get_by_role('button', name='Замени и отвори').click()
+    a.wait_for_url('**/app')
+    a.goto(URL + '/app/documents')
+    a.locator('article .files img').wait_for()
+    a.get_by_role('button', name='Изтрий').click()
+    a.get_by_text('Още няма документи').wait_for()
+    a.wait_for_timeout(300)
+    ok('RG-83: с документа изчезват и файловете', a.evaluate(files) == 0, a.evaluate(files))
+
+    # Сигнал и отговор
+    a.goto(URL + '/app/issues')
+    a.get_by_role('button', name='+ Сигнал').click()
+    a.get_by_label('Какво не е наред').fill('Не свети на етаж 1')
+    a.get_by_role('button', name='Запази', exact=True).click()
+    a.get_by_role('button', name='В работа').click()
+    a.get_by_label('Отговор').fill('Поръчана е крушка')
+    a.locator('article form button.primary').click()
+    a.locator('ol').get_by_text('Поръчана е крушка').wait_for()
+    a.get_by_role('button', name='Оправено').click()
+    a.locator('article form button.primary').click()
+    a.get_by_text('Оправени (1)').wait_for()
+    ok('RG-84: сигналът минава през „В работа“ до „Оправено“', a.get_by_text('Няма отворени сигнали').count() == 1)
+
+    # Снимка на бележката към сметка
+    a.goto(URL + '/app/expenses')
+    add = a.locator('form.add')
+    add.get_by_label('Категория').select_option(index=1)
+    add.get_by_label('Сума (€)').fill('5')
+    add.locator('input[type=file]').set_input_files({'name': 'b.png', 'mimeType': 'image/png', 'buffer': a.screenshot()})
+    add.get_by_role('button', name='Добави сметката').click()
+    a.locator('table .files img').wait_for()
+    ok('снимката на бележката е до сметката', True)
+
     # Допитване без профили на съседите: гласовете се вписват, има протокол и решение (RG-74…76)
     a.goto(URL + '/app/news')
     a.get_by_role('button', name='+ Допитване').click()
@@ -543,7 +617,7 @@ with sync_playwright() as p:
     a.goto(URL + '/app')
     a.wait_for_timeout(300)
     look.get_by_role('button', name='Таблица').click()
-    for r in ('/import', '/import/ai', '/import/other', '/import/excel', '/app/units', '/new', '/app', '/app/payments', '/app/settings', '/app/expenses', '/app/report', '/app/report?unit=x', '/app/table', '/app/table?v=units', '/app/table?v=records', '/app/news', '/demo'):
+    for r in ('/import', '/import/ai', '/import/other', '/import/excel', '/app/units', '/new', '/app', '/app/payments', '/app/settings', '/app/expenses', '/app/report', '/app/report?unit=x', '/app/table', '/app/table?v=units', '/app/table?v=records', '/app/news', '/app/documents', '/app/issues', '/demo'):
         a.goto(URL + r)
         a.wait_for_timeout(300)
         w = a.evaluate('document.documentElement.scrollWidth')

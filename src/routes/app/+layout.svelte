@@ -43,6 +43,8 @@
 	] as const;
 	const rest = [
 		{ href: '/app/bank', label: t.pay.tab },
+		{ href: '/app/documents', label: t.docs.tab },
+		{ href: '/app/issues', label: t.issues.tab },
 		{ href: '/app/neighbors', label: t.folk.tab },
 		{ href: '/app/report', label: 'Отчети' },
 		{ href: '/app/table', label: 'Таблица' },
@@ -66,7 +68,7 @@
 	}
 	async function backup() {
 		if (!store.rec) return;
-		downloadBackup(store.rec);
+		await downloadBackup(store.rec);
 		await store.markBackup();
 	}
 </script>

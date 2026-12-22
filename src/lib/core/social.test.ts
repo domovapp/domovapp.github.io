@@ -5,6 +5,7 @@ import { apply, check, type Op } from './ops.ts';
 import { nextRuling, pollState, tally, voteId, voters } from './polls.ts';
 import { residentView } from './resident.ts';
 import { newUnit } from './setup.ts';
+import { extOf, fileKey, fileName, isRef, matches, usedFiles } from './files.ts';
 import type { Book, Choice, Poll } from './types.ts';
 
 const TODAY = '2026-12-22';
@@ -101,5 +102,45 @@ describe('какво вижда съседът (RG-79)', () => {
 		const v = residentView(secret(), ['няма'], TODAY);
 		expect(v.book.units).toEqual([]);
 		expect(v.accounts).toEqual([]);
+	});
+});
+
+describe('документи, сигнали и спешни обяви (RG-82…RG-86)', () => {
+	const f = { id: 'a'.repeat(64), ext: 'pdf', size: 100 };
+	const doc = { id: 'd1', date: TODAY, kind: 'contract' as const, title: 'Договор за асансьора', files: [f] };
+	it('проверява вида, файловете и връзките; изтрито решение не пречи на документа', () => {
+		const put = (r: object): Op => ({ t: 'put', c: 'docs', r: { ...doc, ...r } });
+		expect(check(start(), put({ title: ' ' }), TODAY)).toBe('Напишете заглавие.');
+		expect(check(start(), put({ kind: 'друго' }), TODAY)).toBe('Изберете вид на документа.');
+		expect(check(start(), put({ files: [{ ...f, ext: 'html' }] }), TODAY)).toContain('Файловете са до');
+		expect(check(start(), put({ until: '2026-01-01' }), TODAY)).toBe('Срокът е преди датата на документа.');
+		expect(check(start(), put({ ruling: 'r9' }), TODAY)).toBe('Няма такова решение.');
+		let b = run(start(), { t: 'put', c: 'rulings', r: { id: 'r1', no: 1, date: TODAY, kind: 'assembly', title: 'Смяна' } }, put({ ruling: 'r1' }));
+		b = run(b, { t: 'del', c: 'rulings', id: 'r1', reason: 'грешка' }, put({ ruling: 'r1', shared: true }));
+		expect([...usedFiles(b).keys()]).toEqual([fileKey(f)]);
+	});
+	it('съседът вижда споделените документи и своите сигнали, без кой ги е подал', () => {
+		const issue = (id: string, x: object): Op => ({ t: 'put', c: 'issues', r: { id, date: TODAY, title: 'Тече', files: [], state: 'new', steps: [], ...x } });
+		const b = run(start(), { t: 'put', c: 'docs', r: { ...doc, shared: true, note: 'вътрешно', expense: undefined } }, { t: 'put', c: 'docs', r: { ...doc, id: 'd2' } }, issue('i1', { from: 'u1' }), issue('i2', { from: 'u2' }), issue('i3', { from: 'u2', shared: true }));
+		const v = residentView(b, [b.units[0].id], TODAY, [], 'u1');
+		expect(v.docs.map((d) => d.id)).toEqual(['d1']);
+		expect(v.issues.map((i) => [i.id, i.mine])).toEqual([['i1', true], ['i3', false]]);
+		expect(JSON.stringify(v)).not.toMatch(/вътрешно|"from":"u/);
+		expect(v.votes).toBe(false);
+		expect(v.polls[0].mine).toEqual([]);
+	});
+	it('спешната обява иска срок и излиза първа', () => {
+		const post = (id: string, x: object): Op => ({ t: 'put', c: 'posts', r: { id, date: TODAY, title: id, ...x } });
+		expect(check(start(), post('p', { urgent: true }), TODAY)).toContain('до кога');
+		const b = run(start(), post('p1', { urgent: true, until: TODAY }), post('p2', {}));
+		expect(residentView(b, [b.units[0].id], TODAY).posts.map((p) => p.id)).toEqual(['p1', 'p2']);
+	});
+	it('файловете се познават по съдържанието, а името за сваляне е от заглавието', () => {
+		expect([extOf('Снимка.JPEG'), extOf('без'), extOf('a.tar.gz')]).toEqual(['jpg', '', 'gz']);
+		expect(matches(new TextEncoder().encode('%PDF-1'), 'pdf')).toBe(true);
+		expect(matches(new TextEncoder().encode('<html>'), 'pdf')).toBe(false);
+		expect(matches(new Uint8Array([65, 0, 66]), 'txt')).toBe(false);
+		expect(isRef({ ...f, size: 21 * 1024 * 1024 })).toBe(false);
+		expect(fileName('Договор № 5 / „Асансьори“ ...', f, 1)).toBe('Договор 5 Асансьори-2.pdf');
 	});
 });

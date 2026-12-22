@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { readBackup, type ParsedBackup } from '#lib/store/backup.ts';
 	import { getBook, listBooks, saveBook, setCurrentId, type StoredBook } from '#lib/store/db.ts';
+	import { restoreFiles } from '#lib/store/files.ts';
 	import { log } from '#lib/store/log.ts';
 	import { SERVER } from '#lib/store/remote.ts';
 	import { session } from '#lib/store/session.svelte.ts';
@@ -15,7 +16,7 @@
 	let books = $state<StoredBook[]>([]);
 	let ready = $state(false);
 	let error = $state('');
-	let pending = $state<ParsedBackup | null>(null);
+	let pending = $state.raw<ParsedBackup | null>(null);
 	let replaces = $state(false);
 
 	onMount(async () => {
@@ -48,6 +49,7 @@
 		if (!pending) return;
 		try {
 			await saveBook({ id: pending.id, name: pending.name, entries: pending.entries, people: pending.people, updatedAt: new Date().toISOString(), lastBackup: pending.exportedAt, backupEntries: pending.entries.length });
+			if (pending.wanted.size) await restoreFiles(pending.id, pending.files, pending.wanted);
 		} catch (e) {
 			return void (error = (e as Error).message);
 		}
@@ -69,7 +71,7 @@
 			<div class="row">
 				<a class="btn primary" href={resolve('/new')}>Нова етажна собственост</a>
 				<a class="btn" href={resolve('/import')}>Внеси данни</a>
-				<label class="btn">Отвори архив<input type="file" accept=".json,application/json" onchange={pick} hidden /></label>
+				<label class="btn">Отвори архив<input type="file" accept=".json,.zip,application/json,application/zip" onchange={pick} hidden /></label>
 			</div>
 		</div>
 		<img src={asset('brand/photo-entrance.webp')} alt="" width="520" height="347" />
@@ -84,7 +86,7 @@
 		<section class="card stack">
 			<h2>Възстановяване от архив</h2>
 			<p>
-				„{pending.name}“, архив от {dateBg(pending.exportedAt)}: {pending.units} имота, {pending.expenses} разхода, {pending.payments} плащания.
+				„{pending.name}“, архив от {dateBg(pending.exportedAt)}: {pending.units} имота, {pending.expenses} разхода, {pending.payments} плащания{pending.wanted.size ? `, ${t.files.inArchive(pending.files.length, pending.wanted.size)}` : ''}.
 			</p>
 			{#if replaces}<p class="notice warn">{t.place.replaces}</p>{/if}
 			<div class="row"><button class="btn primary" onclick={restore}>{replaces ? 'Замени и отвори' : 'Възстанови и отвори'}</button><button class="btn" onclick={() => (pending = null)}>Отказ</button></div>

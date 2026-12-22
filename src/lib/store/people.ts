@@ -1,15 +1,17 @@
 /**
  * Лични данни (RG-41): имена, телефони и имейли стоят отделно от историята.
  * Историята само се допълва и нищо в нея не се трие, а контакт трябва да може да изчезне наистина.
- * Ключът е имотът, а за бивш собственик — записът за смяната.
+ * Ключът е имотът, за бивш собственик — записът за смяната, а за основанието и името от банката — движението.
  */
 import type { Entry, Op } from '../core/ops.ts';
-import type { Book, OwnerChange, Unit } from '../core/types.ts';
+import type { Book, Movement, OwnerChange, Unit } from '../core/types.ts';
 
 export interface Person {
 	name?: string;
 	phone?: string;
 	email?: string;
+	/** Основание на превод (RG-69). */
+	note?: string;
 }
 export type People = Record<string, Person>;
 
@@ -17,7 +19,7 @@ type Item = { op: Op; text: string };
 
 function clean(p: Person | undefined): Person | undefined {
 	const out: Person = {};
-	for (const k of ['name', 'phone', 'email'] as const) if (p?.[k]?.trim()) out[k] = p[k]!.trim();
+	for (const k of ['name', 'phone', 'email', 'note'] as const) if (p?.[k]?.trim()) out[k] = p[k]!.trim();
 	return Object.keys(out).length ? out : undefined;
 }
 
@@ -28,7 +30,7 @@ function detachOp(op: Op, people: People): Op {
 		if (c) people[id] = c;
 		else delete people[id];
 	};
-	if (op.t === 'del' && (op.c === 'units' || op.c === 'ownerChanges')) delete people[op.id];
+	if (op.t === 'del' && (op.c === 'units' || op.c === 'ownerChanges' || op.c === 'movements')) delete people[op.id];
 	if (op.t !== 'put') return op;
 	if (op.c === 'units') {
 		const { contact, ...r } = op.r as Unit;
@@ -38,6 +40,11 @@ function detachOp(op: Op, people: People): Op {
 	if (op.c === 'ownerChanges') {
 		const { formerName, ...r } = op.r as OwnerChange;
 		set(r.id, { name: formerName });
+		return { ...op, r };
+	}
+	if (op.c === 'movements') {
+		const { text, name, ...r } = op.r as Movement;
+		set(r.id, { name, note: text });
 		return { ...op, r };
 	}
 	return op;
@@ -60,6 +67,7 @@ export function attach(book: Book | null, people: People = {}): Book | null {
 	return {
 		...book,
 		units: book.units.map((u) => (people[u.id] ? { ...u, contact: people[u.id] } : u)),
-		ownerChanges: book.ownerChanges.map((o) => (people[o.id]?.name ? { ...o, formerName: people[o.id].name } : o))
+		ownerChanges: book.ownerChanges.map((o) => (people[o.id]?.name ? { ...o, formerName: people[o.id].name } : o)),
+		movements: book.movements.map((m) => (people[m.id] ? { ...m, name: people[m.id].name, text: people[m.id].note } : m))
 	};
 }

@@ -4,6 +4,7 @@
  * Така историята е пълна (RG-17), а синхронизацията по-късно е проста.
  */
 import { addMonths, lastDayOf, monthOf, todayIso } from './months.ts';
+import { isIban, isPrefix, withCodes } from './paycode.ts';
 import type {
 	Book,
 	Building,
@@ -14,6 +15,7 @@ import type {
 	Holder,
 	Income,
 	Month,
+	Movement,
 	OwnerChange,
 	Payment,
 	Settings,
@@ -21,13 +23,13 @@ import type {
 	Unit
 } from './types.ts';
 
-export type Coll = 'buildings' | 'entrances' | 'units' | 'categories' | 'expenses' | 'payments' | 'transfers' | 'incomes' | 'ownerChanges';
+export type Coll = 'buildings' | 'entrances' | 'units' | 'categories' | 'expenses' | 'payments' | 'transfers' | 'incomes' | 'ownerChanges' | 'movements';
 type RecordOf<C extends Coll> = Book[C][number];
 
 export type Op =
 	| { t: 'init'; settings: Settings }
 	| { t: 'settings'; settings: Partial<Settings> }
-	| { t: 'put'; c: Coll; r: Building | Entrance | Unit | Category | Expense | Payment | Transfer | Income | OwnerChange }
+	| { t: 'put'; c: Coll; r: Building | Entrance | Unit | Category | Expense | Payment | Transfer | Income | OwnerChange | Movement }
 	| { t: 'del'; c: Coll; id: string; reason?: string }
 	| { t: 'reverse'; id: string; reason: string; at: string }
 	| { t: 'close'; month: Month; at: string; charges: Charge[] }
@@ -51,9 +53,10 @@ export interface Entry {
  * 4: промени „от месец“, дата на разхода и неплатени сметки, вноска „за година“,
  *    контактите са извън историята.
  * 5: кой поема дела на тези, които не плащат; дял за касата в приключен месец.
- * 6: други приходи, ред в месечния отчет. Чете и старите.
+ * 6: други приходи, ред в месечния отчет.
+ * 7: движения по банката, кодове за плащане, цвят на сградата. Чете и старите.
  */
-export const FORMAT_VERSION = 6;
+export const FORMAT_VERSION = 7;
 
 /** Ако не е избрано друго, парите са у домоуправителя. */
 export const DEFAULT_HOLDER: Holder = { id: 'main', name: 'Домоуправител' };
@@ -79,7 +82,9 @@ export function emptyBook(settings: Settings): Book {
 		transfers: [],
 		incomes: [],
 		ownerChanges: [],
-		closures: []
+		closures: [],
+		movements: [],
+		payCodes: {}
 	};
 }
 
@@ -136,6 +141,7 @@ export function check(book: Book | null, op: Op, today?: string): string | null 
 		if (op.t === 'del' && (op.c === 'transfers' || op.c === 'incomes' || op.c === 'ownerChanges') && !op.reason) return 'Нужна е причина.';
 		if (op.t === 'del' && op.c === 'ownerChanges' && (existing as OwnerChange).settled)
 			return 'Сметката на бившия собственик е уредена. Смяната не може да се изтрие.';
+		if (op.t === 'del' && op.c === 'movements' && bankUse(book, op.id)) return 'Движението вече е записано. Първо махнете записа.';
 		if (op.t === 'del' && op.c === 'units') {
 			if (book.payments.some((p) => p.unitId === op.id)) return 'Имотът има плащания и не може да се изтрие.';
 			if (book.ownerChanges.some((o) => o.unitId === op.id)) return 'Имотът има записана смяна на собственика.';
@@ -186,11 +192,21 @@ export function check(book: Book | null, op: Op, today?: string): string | null 
 			)
 				return LOCKED;
 		}
+		const pay = op.settings.pay;
+		if (pay) {
+			if (!isPrefix(pay.prefix)) return 'Началото на кода за плащане е невалидно.';
+			if (book.settings.pay && book.settings.pay.prefix !== pay.prefix) return 'Кодовете за плащане не се сменят: съседите вече ги ползват.';
+			if (pay.on && !(op.settings.holders ?? holdersOf(book.settings)).some((h) => h.bank)) return 'Въведете банковата сметка на входа.';
+		}
 		if (op.settings.fund && (op.settings.fund.amount < 0 || (op.settings.fund.opening ?? 0) < 0)) return 'Сумата за фонда не може да е отрицателна.';
 		if (op.settings.holders) {
 			const next = op.settings.holders;
 			if (!next.length) return 'Трябва да има поне един човек, у когото са парите.';
 			if (next.some((h) => !h.name.trim())) return 'Въведете име.';
+			for (const h of next) {
+				if (h.bank && !isIban(h.bank.iban)) return `„${h.name}“: IBAN номерът не е верен.`;
+				if (h.bank && !h.bank.title.trim()) return `„${h.name}“: въведете титуляря на сметката.`;
+			}
 			const ids = new Set(next.map((h) => h.id));
 			const used = usedHolders(book);
 			for (const h of holdersOf(book.settings)) {
@@ -217,6 +233,29 @@ function checkRecord(book: Book, c: Coll, rec: object, existing: object | undefi
 	const hasUnit = (id: string) => book.units.some((u) => u.id === id);
 	if (c === 'units' && book.closures.length) {
 		if ((rec as Unit).opening !== ((existing as Unit | undefined)?.opening ?? 0)) return LOCKED;
+	}
+	if (c === 'movements') {
+		const m = rec as Movement;
+		if (!holdersOf(book.settings).some((h) => h.id === m.holder && h.bank)) return 'Няма такава банкова сметка.';
+		if (!Number.isInteger(m.amount) || !m.amount) return 'Сумата на движението е невалидна.';
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(m.date)) return 'Датата на движението е невалидна.';
+		if (m.ignored !== undefined && !m.ignored.trim()) return 'Нужна е причина.';
+		const was = existing as Movement | undefined;
+		if (was && (was.amount !== m.amount || was.date !== m.date || was.holder !== m.holder)) return 'Движението от банката не се променя.';
+		if (m.ignored && bankUse(book, m.id)) return 'Движението вече е записано. Първо махнете записа.';
+	}
+	const bank = (rec as { bank?: string }).bank;
+	if (bank && (c === 'payments' || c === 'expenses' || c === 'incomes' || c === 'transfers') && (existing as { bank?: string } | undefined)?.bank !== bank) {
+		const m = book.movements.find((x) => x.id === bank);
+		if (!m) return 'Движението от банката го няма.';
+		if (m.ignored) return 'Движението е отбелязано, че не е за входа.';
+		const amount = (rec as { amount: number }).amount;
+		const used = bankUse(book, bank);
+		// Един превод може да е за няколко имота; всичко друго е точно едно към едно.
+		const paid = book.payments.reduce((s, p) => s + (p.bank === bank && !p.reversed ? p.amount : 0), 0);
+		if (c === 'payments' ? used > paid || paid + amount > m.amount : used || amount !== Math.abs(m.amount)) return 'Движението от банката вече е записано.';
+		if (c === 'incomes' && m.amount < 0) return 'Парите са излезли от сметката, а не влезли.';
+		if (c === 'expenses' && m.amount > 0) return 'Парите са влезли в сметката, а не излезли.';
 	}
 	if (c === 'payments') {
 		const p = rec as Payment;
@@ -279,8 +318,16 @@ function checkRecord(book: Book, c: Coll, rec: object, existing: object | undefi
 function onlyPays(before: Expense, after: Expense): boolean {
 	// Платеното от фонда не се дели между имотите (RG-49), затова смяната му променя дяловете.
 	if (!!before.unpaid === !!after.unpaid || before.paid.from !== after.paid.from) return false;
-	const rest = (e: Expense) => JSON.stringify({ ...e, unpaid: undefined, paidOn: undefined, doc: undefined, paid: undefined });
+	const rest = (e: Expense) => JSON.stringify({ ...e, unpaid: undefined, paidOn: undefined, doc: undefined, paid: undefined, bank: undefined });
 	return rest(before) === rest(after);
+}
+
+/** Каква част от движението вече е записана като плащане, приход, сметка или прехвърляне. */
+export function bankUse(book: Book, id: string): number {
+	let sum = 0;
+	for (const p of book.payments) if (p.bank === id && !p.reversed) sum += p.amount;
+	for (const l of [book.expenses, book.incomes, book.transfers]) for (const x of l) if (x.bank === id) sum += x.amount;
+	return sum;
 }
 
 /** Държателите, които имат записани пари — тях не може да ги махнем. */
@@ -292,6 +339,7 @@ function usedHolders(book: Book): Set<string> {
 	for (const e of book.expenses) if (e.paid.from !== 'unit') used.add(e.paid.holder ?? first);
 	for (const t of book.transfers) used.add(t.from).add(t.to);
 	for (const i of book.incomes) used.add(i.holder ?? first);
+	for (const m of book.movements) used.add(m.holder);
 	for (const o of book.ownerChanges) if (o.settled) used.add(o.settled.holder ?? first);
 	return used;
 }
@@ -313,12 +361,13 @@ export function apply(book: Book | null, op: Op): Book {
 	if (!book) throw new Error('Няма етажна собственост');
 	switch (op.t) {
 		case 'settings':
-			return { ...book, settings: { ...book.settings, ...op.settings } };
+			return withCodes({ ...book, settings: { ...book.settings, ...op.settings } });
 		case 'put': {
 			const coll = (book[op.c] ?? []) as Array<RecordOf<Coll>>;
 			const i = coll.findIndex((x) => x.id === op.r.id);
 			const next = i === -1 ? [...coll, op.r] : coll.map((x, j) => (j === i ? op.r : x));
-			return { ...book, [op.c]: next };
+			const put = { ...book, [op.c]: next };
+			return op.c === 'units' ? withCodes(put) : put;
 		}
 		case 'del': {
 			const coll = book[op.c] as Array<RecordOf<Coll>>;

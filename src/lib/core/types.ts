@@ -120,6 +120,8 @@ export interface Expense {
 	/** Още не е платена: дели се по имотите, но парите са в касата (RG-40). */
 	unpaid?: boolean;
 	paid: PaidFrom;
+	/** Движението от банката, с което е платена (RG-69). */
+	bank?: string;
 }
 
 export interface Payment {
@@ -138,6 +140,8 @@ export interface Payment {
 	forFund?: boolean;
 	/** За коя година е годишната вноска, ако не е тази на датата (RG-42). */
 	forYear?: number;
+	/** Движението от банката, от което е записано (RG-69). */
+	bank?: string;
 	reversed?: { reason: string; at: string };
 }
 
@@ -154,12 +158,24 @@ export interface Income {
 	holder?: string;
 	doc?: string;
 	note?: string;
+	bank?: string;
 }
 
-/** Човек, у когото физически са парите на входа: домоуправител, касиер (RG-20). */
+/** Чия е банковата сметка. Етажна собственост без сдружение не е юридическо лице и не всяка банка ѝ открива. */
+export type AccountOwner = 'condo' | 'association' | 'person' | 'firm';
+
+export interface BankAccount {
+	iban: string;
+	/** Титулярът, както е в банката — отива в QR кода. */
+	title: string;
+	owner: AccountOwner;
+}
+
+/** Къде са парите на входа: у домоуправителя, у касиера (RG-20) или в банкова сметка (RG-67). */
 export interface Holder {
 	id: string;
 	name: string;
+	bank?: BankAccount;
 }
 
 /** Предаване на пари между държатели, напр. от касиера на домоуправителя (RG-20). */
@@ -170,6 +186,28 @@ export interface Transfer {
 	to: string;
 	amount: Cents;
 	note?: string;
+	bank?: string;
+}
+
+/**
+ * Движение по банковата сметка от извлечение (RG-69). Само по себе си не променя нищо: става плащане,
+ * приход, сметка или прехвърляне, когато запис сочи към него с bank. Докато няма такъв — чака.
+ */
+export interface Movement {
+	/** Отпечатък на движението: второ внасяне на същото извлечение го познава. */
+	id: string;
+	/** Банковата сметка (Holder с bank). */
+	holder: string;
+	date: string;
+	/** + влезли, − излезли. */
+	amount: Cents;
+	/** Отпечатък на чуждата сметка — познава кой е платил и преди, без да пази номера ѝ. */
+	payer?: string;
+	/** Основанието и името са лични данни: стоят извън историята, при контактите (RG-41). */
+	text?: string;
+	name?: string;
+	/** Не е за входа: грешен превод и подобни. Защо. */
+	ignored?: string;
 }
 
 /**
@@ -258,6 +296,18 @@ export interface Settings {
 	onSale?: 'keep' | 'reset';
 	/** Кой поема дела на тези, които не плащат (RG-45). Без стойност — останалите. */
 	shares?: SharesSettings;
+	/** Модул „Плащания по банка“ (RG-67). Без него от модула не се вижда нищо. */
+	pay?: PaySettings;
+}
+
+export interface PaySettings {
+	on: boolean;
+	/** Начало на кодовете за плащане. Дава се веднъж. */
+	prefix: string;
+	/** Точните съвпадения (код и сума) влизат сами; иначе всичко чака домоуправителя. */
+	auto: boolean;
+	/** Посочените колони, запомнени по заглавния ред на извлечението. */
+	columns?: Record<string, string[]>;
 }
 
 /** Вместо имот в Charge.unitId: частта от разхода, която остава за касата (RG-45). */
@@ -298,4 +348,7 @@ export interface Book {
 	incomes: Income[];
 	ownerChanges: OwnerChange[];
 	closures: Closure[];
+	movements: Movement[];
+	/** Кодът за плащане на всеки имот (RG-68). Не се записва: идва от историята. */
+	payCodes: Record<string, string>;
 }

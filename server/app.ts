@@ -8,7 +8,7 @@ import { extname, join, relative, sep } from 'node:path';
 import { unlock } from '../src/lib/core/fix.ts';
 import { chargesForMonth, summarize } from '../src/lib/core/ledger.ts';
 import { todayIso } from '../src/lib/core/months.ts';
-import { apply, check, replay, type Entry, type Op } from '../src/lib/core/ops.ts';
+import { apply, check, FORMAT_VERSION, replay, type Entry, type Op } from '../src/lib/core/ops.ts';
 import type { Book } from '../src/lib/core/types.ts';
 import { attach, detach, extract, type People } from '../src/lib/store/people.ts';
 import { checkPassword, hashPassword, Limiter, MIN_PASSWORD, otpSecret, otpStep, otpUri, setupCode } from './auth.ts';
@@ -37,7 +37,7 @@ class Fail extends Error {
 const SESSION_DAYS = 30;
 const INVITE_DAYS = 14;
 const COOKIE = 'dv';
-const COLLS = new Set(['buildings', 'entrances', 'units', 'categories', 'expenses', 'payments', 'transfers', 'incomes', 'ownerChanges']);
+const COLLS = new Set(['buildings', 'entrances', 'units', 'categories', 'expenses', 'payments', 'transfers', 'incomes', 'ownerChanges', 'movements']);
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 const HEADERS = {
 	'X-Content-Type-Options': 'nosniff',
@@ -460,7 +460,7 @@ export function createApp(o: Options) {
 	/** Същият файл като „Изтегли архив“ в приложението. */
 	function archiveOf(id: string) {
 		const row = store.book(id)!;
-		return { format: 'domovapp', version: 6, exportedAt: new Date().toISOString(), book: { id, name: row.name, entries: store.entries(id).map(({ who: _, ...e }) => e), people: JSON.parse(row.people) } };
+		return { format: 'domovapp', version: FORMAT_VERSION, exportedAt: new Date().toISOString(), book: { id, name: row.name, entries: store.entries(id).map(({ who: _, ...e }) => e), people: JSON.parse(row.people) } };
 	}
 
 	async function readBody(req: IncomingMessage, max: number): Promise<Record<string, unknown>> {

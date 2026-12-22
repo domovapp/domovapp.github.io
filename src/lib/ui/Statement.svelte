@@ -67,18 +67,18 @@
 		border-radius: var(--radius-md);
 		background: #fff;
 		color: var(--ink);
-		font-size: 14px;
+		font-size: 0.875rem;
 		break-inside: avoid;
 	}
 	header {
 		display: flex;
 		justify-content: space-between;
 		gap: 16px;
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	h3 {
 		margin: 12px 0 4px;
-		font-size: 20px;
+		font-size: 1.25rem;
 	}
 	table {
 		width: 100%;
@@ -87,7 +87,7 @@
 	}
 	th {
 		text-align: left;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--primary);
 		border-bottom: 2px solid var(--primary);
 	}
@@ -113,12 +113,12 @@
 	}
 	.total td {
 		font-weight: 700;
-		font-size: 16px;
+		font-size: 1rem;
 		border-top: 2px solid var(--ink);
 	}
 	.foot {
 		margin: 10px 0 0;
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	@media print {
 		.st {

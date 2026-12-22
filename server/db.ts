@@ -17,7 +17,10 @@ const MIGRATIONS = [
 	CREATE TABLE sessions (hash TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users(id), created TEXT NOT NULL, expires INTEGER NOT NULL, agent TEXT) STRICT;
 	CREATE TABLE tokens (hash TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users(id), created TEXT NOT NULL, expires INTEGER NOT NULL) STRICT;
 	CREATE TABLE log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, user TEXT, book TEXT, text TEXT NOT NULL, ip TEXT, admin INTEGER NOT NULL DEFAULT 0) STRICT;
-	CREATE INDEX log_book ON log(book);`
+	CREATE INDEX log_book ON log(book);`,
+	`ALTER TABLE users ADD COLUMN otp TEXT;
+	ALTER TABLE users ADD COLUMN otp_step INTEGER NOT NULL DEFAULT 0;
+	CREATE TABLE codes (hash TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users(id)) STRICT;`
 ];
 
 export type Role = 'manager' | 'auditor';
@@ -27,6 +30,9 @@ export interface User {
 	name: string;
 	pass: string | null;
 	admin: number;
+	/** Ключът на втората защита и последният приет код (RG-66). */
+	otp: string | null;
+	otp_step: number;
 }
 export interface BookRow {
 	id: string;
@@ -45,6 +51,8 @@ export interface Member {
 	until: string | null;
 	/** Поканата още не е приета. */
 	pending: number;
+	/** Включена втора защита. */
+	second: number;
 }
 export interface LogRow {
 	at: string;
@@ -107,6 +115,14 @@ export class Store {
 		return this.user(id)!;
 	}
 	setPassword = (id: string, pass: string) => this.run('UPDATE users SET pass = ? WHERE id = ?', pass, id);
+	setOtp(id: string, secret: string | null, codes: string[] = []): void {
+		this.run('UPDATE users SET otp = ?, otp_step = 0 WHERE id = ?', secret, id);
+		this.run('DELETE FROM codes WHERE user = ?', id);
+		for (const c of codes) this.run('INSERT INTO codes VALUES (?, ?)', hash(id + c), id);
+	}
+	/** Всеки код минава веднъж, дори две заявки да дойдат едновременно. */
+	usedStep = (id: string, step: number) => this.run('UPDATE users SET otp_step = ?1 WHERE id = ?2 AND otp_step < ?1', step, id).changes === 1;
+	useCode = (id: string, code: string) => this.run('DELETE FROM codes WHERE hash = ? AND user = ?', hash(id + code), id).changes === 1;
 	rename = (id: string, name: string) => this.run('UPDATE users SET name = ? WHERE id = ?', name, id);
 
 	// ── Сесии и връзки. В базата е само отпечатъкът, а не самият ключ. ──
@@ -174,7 +190,7 @@ export class Store {
 	role = (book: string, user: string) => this.one<{ role: Role }>('SELECT role FROM members WHERE book = ? AND user = ? AND until IS NULL ORDER BY role DESC', book, user)?.role;
 	managesAny = (user: string) => !!this.one("SELECT 1 FROM members WHERE user = ? AND role = 'manager' AND until IS NULL", user);
 	members = (book: string) =>
-		this.all<Member>('SELECT m.id, m.user, u.name, u.email, m.role, m.since, m.until, u.pass IS NULL pending FROM members m JOIN users u ON u.id = m.user WHERE m.book = ? ORDER BY m.until IS NOT NULL, m.id', book);
+		this.all<Member>('SELECT m.id, m.user, u.name, u.email, m.role, m.since, m.until, u.pass IS NULL pending, u.otp IS NOT NULL second FROM members m JOIN users u ON u.id = m.user WHERE m.book = ? ORDER BY m.until IS NOT NULL, m.id', book);
 	addMember = (book: string, user: string, role: Role) => this.run('INSERT INTO members (book, user, role, since) VALUES (?, ?, ?, ?)', book, user, role, now());
 	endMember = (id: number) => this.run('UPDATE members SET until = ? WHERE id = ? AND until IS NULL', now(), id);
 

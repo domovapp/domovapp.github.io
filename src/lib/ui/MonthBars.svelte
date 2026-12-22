@@ -25,7 +25,7 @@
 <style>
 	h2 {
 		margin: 0 0 14px;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	.bars {
 		list-style: none;
@@ -41,18 +41,18 @@
 		grid-template-columns: subgrid;
 		align-items: center;
 		white-space: nowrap;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.bar {
 		height: 11px;
 		border-radius: 999px;
-		background: var(--aqua-tint);
+		background: var(--tone-tint);
 		overflow: hidden;
 	}
 	.bar span {
 		display: block;
 		height: 100%;
-		background: var(--aqua-line);
+		background: var(--tone-line);
 		border-radius: 999px;
 	}
 	.r {

@@ -324,11 +324,11 @@
 <style>
 	h2 {
 		margin: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	h3 {
 		margin: 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 	}
 	.add {
 		border-top: 1px solid var(--line);

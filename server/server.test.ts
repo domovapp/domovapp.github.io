@@ -9,6 +9,7 @@ import { chargesForMonth } from '../src/lib/core/ledger.ts';
 import { addMonths, monthOf, todayIso } from '../src/lib/core/months.ts';
 import { replay, type Entry, type Op } from '../src/lib/core/ops.ts';
 import { createApp } from './app.ts';
+import { otpAt, otpStep } from './auth.ts';
 import { backup } from './backup.ts';
 import { Store } from './db.ts';
 
@@ -260,5 +261,81 @@ describe('архиви', () => {
 		expect(kinds).not.toContain('подправено');
 		await a.del('log');
 		expect((await a.get('books/es-1/log')).body).toMatchObject([{ text: 'Логът на действията е изчистен', who: 'Техник', admin: 1 }]);
+	});
+});
+
+describe('втора защита (RG-66)', () => {
+	const step = () => Math.floor(Date.now() / 30_000);
+	async function turnOn(b: Browser) {
+		expect((await b.post('otp/start', { password: 'не е тази' })).status).toBe(403);
+		const { key, uri } = (await b.post('otp/start', { password: PASS })).body;
+		expect(uri).toContain(`secret=${key}&issuer=Domovapp`);
+		expect((await b.post('otp/on', { otp: '000000' })).status).toBe(403);
+		const r = await b.post('otp/on', { otp: otpAt(key, step()) });
+		expect(r.status).toBe(200);
+		expect(r.body.user.second).toBe(true);
+		expect(r.body.codes).toHaveLength(8);
+		return { key: key as string, codes: r.body.codes as string[] };
+	}
+
+	it('кодовете са по RFC 6238', () => {
+		// Приложение Б: ключ „12345678901234567890“.
+		const key = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+		for (const [sec, code] of [[59, '287082'], [1111111109, '081804'], [1234567890, '005924'], [2000000000, '279037']] as const) expect(otpAt(key, Math.floor(sec / 30))).toBe(code);
+		const now = 1234567890_000;
+		const at = Math.floor(now / 30_000);
+		expect(otpStep(key, otpAt(key, at - 1), 0, now)).toBe(at - 1);
+		expect(otpStep(key, otpAt(key, at - 2), 0, now)).toBe(0);
+		expect(otpStep(key, otpAt(key, at), at, now)).toBe(0);
+	});
+	it('паролата вече не стига; кодът и резервният код минават по веднъж', async () => {
+		const a = await admin();
+		const other = browser();
+		await other.post('login', { email: 'admin@example.com', password: PASS });
+		const { key, codes } = await turnOn(a);
+		// Другите устройства излизат, това остава.
+		expect((await other.get('books')).status).toBe(401);
+		expect((await a.get('books')).status).toBe(200);
+
+		const b = browser();
+		const login = (otp?: string) => b.post('login', { email: 'admin@example.com', password: PASS, otp });
+		const first = await login();
+		expect(first.body).toEqual({ second: true });
+		expect(first.set).toBeNull();
+		expect((await b.get('books')).status).toBe(401);
+		const code = otpAt(key, step() + 1);
+		expect((await login(code)).body.user.name).toBe('Техник');
+		expect((await login(code)).status).toBe(403);
+		expect((await login(codes[0].toLowerCase())).status).toBe(200);
+		expect((await login(codes[0])).status).toBe(403);
+		expect(app.store.readLog('-').map((l) => l.text)).toContain('Влизане с резервен код');
+		// В базата няма резервен код в явен вид.
+		expect(JSON.stringify(app.store.db.prepare('SELECT * FROM codes').all())).not.toContain(codes[1].replace('-', ''));
+	});
+	it('налучкването на кода спира след пет опита', async () => {
+		const a = await admin();
+		const { key } = await turnOn(a);
+		const b = browser();
+		for (let i = 0; i < 5; i++) expect((await b.post('login', { email: 'admin@example.com', password: PASS, otp: '000000' })).status).toBe(403);
+		expect((await b.post('login', { email: 'admin@example.com', password: PASS, otp: otpAt(key, step() + 1) })).status).toBe(429);
+	});
+	it('връзка за нова парола не я заобикаля; изключва се с парола и код или от сървъра', async () => {
+		const a = await admin();
+		const { key, codes } = await turnOn(a);
+		const token = app.resetLink('admin@example.com')!.split('#')[1];
+		const b = browser();
+		expect((await b.post('join', { token, password: 'нова парола 22' })).body).toEqual({ second: true });
+		expect((await b.post('join', { token, password: 'нова парола 22', otp: codes[2] })).status).toBe(200);
+		expect((await b.post('otp/off', { password: 'нова парола 22' })).status).toBe(403);
+		expect((await b.post('otp/off', { password: 'нова парола 22', otp: otpAt(key, step() + 1) })).body.user.second).toBe(false);
+		expect(app.dropOtp('admin@example.com')).toBe(false);
+	});
+	it('хората с достъп показват кой е с втора защита', async () => {
+		const a = await admin();
+		await withBook(a);
+		await turnOn(a);
+		await invite(a, 'k@example.com', 'auditor');
+		expect((await a.get('books/es-1/members')).body.map((m: { second: boolean }) => m.second)).toEqual([true, false]);
+		expect(app.dropOtp('admin@example.com')).toBe(true);
 	});
 });

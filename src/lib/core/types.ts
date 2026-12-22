@@ -233,9 +233,14 @@ export interface SharesSettings {
 	past?: Array<Past<SharesRule>>;
 }
 
+/** Цветът на сградата (RG-64). Списъкът за избор е в ui/theme.ts. */
+export type Theme = 'aqua' | 'blue' | 'orange' | 'clay' | 'green' | 'pink';
+
 export interface Settings {
 	name: string;
 	address?: string;
+	/** Без избор — „Аква“. */
+	theme?: Theme;
 	/** Първият месец, воден в Domovapp. */
 	startMonth: Month;
 	/** Пари в касата към началото. */

@@ -80,18 +80,18 @@
 		border-radius: var(--radius-md);
 		background: #fff;
 		color: var(--ink);
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.form {
 		margin: 0 0 14px;
-		font-size: 12px;
+		font-size: 0.75rem;
 		text-align: right;
 		color: var(--muted);
 	}
 	h2 {
 		margin: 0 auto 8px;
 		max-width: 26em;
-		font-size: 19px;
+		font-size: 1.1875rem;
 		line-height: 1.25;
 		text-align: center;
 		text-wrap: balance;
@@ -107,7 +107,7 @@
 	}
 	th {
 		text-align: left;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--primary);
 		border-bottom: 2px solid var(--primary);
 	}
@@ -137,7 +137,7 @@
 	.line td {
 		border-top: 0;
 		padding-top: 0;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 	.line td:first-child {
@@ -153,7 +153,7 @@
 	.sign {
 		display: flex;
 		gap: 8px;
-		width: 300px;
+		width: min(300px, 100%);
 		margin: 34px 0 0 auto;
 	}
 	.sign span {

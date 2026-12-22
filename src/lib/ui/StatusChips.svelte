@@ -37,7 +37,7 @@
 		background: #fff;
 		border-radius: 999px;
 		padding: 6px 12px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		cursor: pointer;
 	}
 	.chip.on {

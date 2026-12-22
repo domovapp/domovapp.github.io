@@ -269,7 +269,7 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	.inp.n {
 		width: 62px;

@@ -136,7 +136,7 @@
 <style>
 	h2 {
 		margin: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	p {
 		margin: 0;
@@ -157,12 +157,12 @@
 		margin: 0;
 	}
 	dt {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 	dd {
 		margin: 2px 0 0;
-		font-size: 20px;
+		font-size: 1.25rem;
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}

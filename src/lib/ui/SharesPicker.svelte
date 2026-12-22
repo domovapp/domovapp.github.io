@@ -40,7 +40,7 @@
 	legend {
 		padding: 0;
 		margin-bottom: 6px;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	p {
 		margin: 0;

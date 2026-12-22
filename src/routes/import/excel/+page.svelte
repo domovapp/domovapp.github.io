@@ -90,7 +90,7 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	p {
 		margin: 0;
@@ -99,8 +99,8 @@
 		margin: 8px 0 18px;
 	}
 	.primer {
-		background: var(--aqua-tint);
-		border-color: var(--aqua-line);
+		background: var(--tone-tint);
+		border-color: var(--tone-line);
 	}
 	.gap {
 		margin-top: 6px;

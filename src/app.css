@@ -1,9 +1,16 @@
 /* Domovapp — визуален стил „Аква 2027“ */
 :root {
-	--primary: #0e6e73; /* дълбоко аква: бутони, касата */
-	--aqua: #85ced1; /* Aqua Splash: платено, светнали прозорци */
-	--aqua-line: #4fafb3;
-	--aqua-tint: #e3f4f4;
+	/* Тонът на сградата: сменя се с темата (RG-64). */
+	--primary: #0e6e73; /* бутони, касата, вратата */
+	--tone: #85ced1; /* стените */
+	--tone-line: #4fafb3;
+	--tone-tint: #e3f4f4; /* покривът, бледи фонове */
+	--on-primary: #e2f3f3; /* второстепенен текст върху primary */
+	/* Платено и дължи са еднакви във всички теми. */
+	--paid: #85ced1;
+	--paid-line: #4fafb3;
+	--paid-tint: #e3f4f4;
+	--paid-ink: #0e6e73;
 	--accent: #e36a2e; /* само точки и значки */
 	--due: #b3261e; /* дължи */
 	--due-tint: #fdecea;
@@ -22,6 +29,43 @@
 	color: var(--ink);
 	background: var(--bg);
 	-webkit-font-smoothing: antialiased;
+}
+
+/* Цветовете за 2027: Pantone Aqua Splash (основната) и петте на WGSN. Белият текст върху primary е поне 4,5:1. */
+:root[data-theme='blue'] {
+	--primary: #2747b8;
+	--tone: #94a9ef;
+	--tone-line: #6d86de;
+	--tone-tint: #e8edfd;
+	--on-primary: #e4eafd;
+}
+:root[data-theme='orange'] {
+	--primary: #a9480c;
+	--tone: #f3a877;
+	--tone-line: #de8347;
+	--tone-tint: #fdeee3;
+	--on-primary: #fdeee3;
+}
+:root[data-theme='clay'] {
+	--primary: #7a4c38;
+	--tone: #cfa48b;
+	--tone-line: #b28268;
+	--tone-tint: #f5ebe4;
+	--on-primary: #f5ebe4;
+}
+:root[data-theme='green'] {
+	--primary: #3a6b24;
+	--tone: #a5cc8a;
+	--tone-line: #7eae5e;
+	--tone-tint: #ebf5e4;
+	--on-primary: #ebf5e4;
+}
+:root[data-theme='pink'] {
+	--primary: #a62a68;
+	--tone: #efa3c6;
+	--tone-line: #d977a5;
+	--tone-tint: #fcebf3;
+	--on-primary: #fcebf3;
 }
 
 *,
@@ -86,20 +130,20 @@ a {
 }
 h1.title {
 	margin: 0;
-	font-size: 26px;
+	font-size: 1.625rem;
 	letter-spacing: -0.5px;
 }
 .muted {
 	color: var(--muted);
 }
 .small {
-	font-size: 13px;
+	font-size: 0.8125rem;
 }
 .due {
 	color: var(--due);
 }
 .ok {
-	color: var(--primary);
+	color: var(--paid-ink);
 }
 .btn {
 	display: inline-flex;
@@ -111,13 +155,13 @@ h1.title {
 	color: var(--ink);
 	border-radius: 999px;
 	padding: 9px 16px;
-	font-size: 15px;
+	font-size: 0.9375rem;
 	font-weight: 500;
 	cursor: pointer;
 	text-decoration: none;
 }
 .btn:hover {
-	border-color: var(--aqua-line);
+	border-color: var(--tone-line);
 }
 .btn.primary {
 	background: var(--primary);
@@ -130,7 +174,7 @@ h1.title {
 }
 .btn.small {
 	padding: 5px 11px;
-	font-size: 13px;
+	font-size: 0.8125rem;
 }
 .btn:disabled {
 	opacity: 0.5;
@@ -139,7 +183,7 @@ h1.title {
 .field {
 	display: grid;
 	gap: 5px;
-	font-size: 14px;
+	font-size: 0.875rem;
 	color: var(--muted);
 }
 .field input,
@@ -149,7 +193,7 @@ input.inp,
 select.inp {
 	font: inherit;
 	color: var(--ink);
-	font-size: 15px;
+	font-size: 0.9375rem;
 	border: 1px solid var(--line);
 	border-radius: var(--radius-sm);
 	padding: 9px 11px;
@@ -160,8 +204,8 @@ select.inp {
 .field select:focus,
 input.inp:focus,
 select.inp:focus {
-	outline: 2px solid var(--aqua);
-	border-color: var(--aqua-line);
+	outline: 2px solid var(--tone);
+	border-color: var(--tone-line);
 }
 .fields {
 	display: grid;
@@ -172,12 +216,12 @@ select.inp:focus {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	font-size: 15px;
+	font-size: 0.9375rem;
 }
 table.tbl {
 	width: 100%;
 	border-collapse: collapse;
-	font-size: 14px;
+	font-size: 0.875rem;
 }
 .tbl th {
 	text-align: left;
@@ -210,7 +254,7 @@ table.wide {
 	width: 100%;
 	border-collapse: separate;
 	border-spacing: 0;
-	font-size: 13px;
+	font-size: 0.8125rem;
 	font-variant-numeric: tabular-nums;
 }
 .wide th,
@@ -239,13 +283,13 @@ table.wide {
 }
 .wide tr.cash > th:first-child,
 .wide tr.sel > th:first-child {
-	background: var(--aqua-tint);
+	background: var(--tone-tint);
 }
 .notice {
 	border-radius: var(--radius-md);
 	padding: 12px 14px;
-	font-size: 14px;
-	background: var(--aqua-tint);
+	font-size: 0.875rem;
+	background: var(--tone-tint);
 	color: var(--primary);
 }
 .notice.warn {
@@ -258,12 +302,12 @@ table.wide {
 }
 .badge {
 	display: inline-block;
-	font-size: 12px;
+	font-size: 0.75rem;
 	font-weight: 600;
 	padding: 3px 9px;
 	border-radius: 999px;
-	background: var(--aqua-tint);
-	color: var(--primary);
+	background: var(--paid-tint);
+	color: var(--paid-ink);
 }
 .badge.owes {
 	background: var(--due-tint);

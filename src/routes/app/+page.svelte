@@ -172,19 +172,19 @@
 	}
 	.label {
 		margin: 0 0 6px;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.cash .label,
 	.cash .hint {
-		color: #e2f3f3;
+		color: var(--on-primary);
 	}
 	.cash a {
 		color: #fff;
 	}
 	.cash details {
 		margin-top: 8px;
-		font-size: 14px;
-		color: #e2f3f3;
+		font-size: 0.875rem;
+		color: var(--on-primary);
 	}
 	.cash summary {
 		cursor: pointer;
@@ -203,23 +203,23 @@
 	}
 	.cash details p {
 		margin: 0;
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	.big {
 		margin: 0;
-		font-size: 32px;
+		font-size: 2rem;
 		font-weight: 700;
 		letter-spacing: -1px;
 	}
 	.of {
-		font-size: 16px;
+		font-size: 1rem;
 		font-weight: 500;
 	}
 	.hint,
 	.due,
 	.ok {
 		margin: 6px 0 0;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.due,
 	.ok {
@@ -238,7 +238,7 @@
 	.bar span {
 		display: block;
 		height: 100%;
-		background: var(--primary);
+		background: var(--paid-ink);
 	}
 	.an {
 		margin: 0;
@@ -260,7 +260,7 @@
 	.former {
 		color: inherit;
 		text-decoration: none;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.due {
 		color: var(--due);

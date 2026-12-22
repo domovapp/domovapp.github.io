@@ -1,4 +1,5 @@
 /** Създаване на нова етажна собственост от отговорите в съветника (EF-02). */
+import { evenFloors } from './floors.ts';
 import { newId, type Entry, type Op } from './ops.ts';
 import type { Category, Settings, Unit, UnitKind } from './types.ts';
 
@@ -14,6 +15,8 @@ export interface EntranceInput {
 	floors: number;
 	/** Етажът на първия имот (обикновено 1). */
 	firstFloor: number;
+	/** Имоти на всеки етаж, отдолу нагоре (RG-65). Без него — поравно. */
+	perFloor?: number[];
 	/** Други имоти във входа: гаражи, паркоместа, мазета, магазини — по брой. */
 	extra?: Partial<Record<UnitKind, number>>;
 }
@@ -81,9 +84,9 @@ export function setupOps(input: SetupInput): Array<{ op: Op; text: string }> {
 			const entranceId = newId('e');
 			out.push({ op: { t: 'put', c: 'entrances', r: { id: entranceId, buildingId, name: e.name } }, text: `Вход „${e.name}“` });
 			const count = Math.max(0, e.to - e.from + 1);
-			const perFloor = Math.max(1, Math.ceil(count / Math.max(1, e.floors)));
+			const floors = (e.perFloor ?? evenFloors(count, e.floors)).flatMap((n, i) => Array<number>(Math.max(0, n)).fill(e.firstFloor + i));
 			for (let i = 0; i < count; i++) {
-				const unit = newUnit(entranceId, String(e.from + i), e.firstFloor + Math.floor(i / perFloor));
+				const unit = newUnit(entranceId, String(e.from + i), floors[i] ?? floors.at(-1) ?? e.firstFloor);
 				out.push({ op: { t: 'put', c: 'units', r: unit }, text: `Имот ${unit.number}` });
 			}
 			for (const [kind, letter, floor] of EXTRA) {

@@ -73,15 +73,15 @@
 		border-radius: var(--radius-md);
 		background: #fff;
 		color: var(--ink);
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	header {
 		display: grid;
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	h3 {
 		margin: 12px 0 2px;
-		font-size: 19px;
+		font-size: 1.1875rem;
 	}
 	p {
 		margin: 4px 0;
@@ -103,7 +103,7 @@
 	}
 	.sum td {
 		font-weight: 700;
-		font-size: 17px;
+		font-size: 1.0625rem;
 	}
 	small,
 	.after {

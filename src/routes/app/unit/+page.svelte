@@ -218,7 +218,7 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	.mt {
 		margin-top: 16px;
@@ -231,14 +231,14 @@
 	.plain li {
 		padding: 8px 0;
 		border-top: 1px solid var(--line);
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.due {
 		color: var(--due);
 		font-weight: 600;
 	}
 	.ok {
-		color: var(--primary);
+		color: var(--paid-ink);
 		font-weight: 600;
 	}
 	dl {
@@ -246,7 +246,7 @@
 		grid-template-columns: auto 1fr;
 		gap: 6px 14px;
 		margin: 0;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	dt {
 		color: var(--muted);

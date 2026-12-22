@@ -68,7 +68,7 @@
 		border-radius: var(--radius-md);
 		background: var(--ink);
 		color: #fff;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.update .btn {
 		color: var(--ink);

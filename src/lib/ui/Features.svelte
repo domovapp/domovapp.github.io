@@ -37,11 +37,11 @@
 	}
 	h3 {
 		margin: 0 0 6px;
-		font-size: 16px;
+		font-size: 1rem;
 	}
 	p {
 		margin: 0;
-		font-size: 14px;
+		font-size: 0.875rem;
 		line-height: 1.45;
 		color: var(--muted);
 	}

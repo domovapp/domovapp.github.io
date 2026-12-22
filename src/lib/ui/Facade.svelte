@@ -13,8 +13,10 @@
 		onselect?: (unitId: string) => void;
 		/** Имоти с невнесена годишна вноска след срока — оранжева точка (RG-23). */
 		marked?: Set<string>;
+		/** Само картинка: без знаци и натискане (преглед в съветника). */
+		plain?: boolean;
 	}
-	let { book, accounts, selected = null, filter = 'all', entrance = 'all', onselect, marked }: Props = $props();
+	let { book, accounts, selected = null, filter = 'all', entrance = 'all', onselect, marked, plain = false }: Props = $props();
 
 	const blocks = $derived(
 		book.entrances.filter((e) => entrance === 'all' || e.id === entrance).map((e) => {
@@ -42,14 +44,14 @@
 						<span class="fno" aria-hidden="true">{f.floor}</span>
 						<div class="wins">
 							{#each f.units as u (u.id)}
-								<button
+								{#if plain}<span class="win paid"><span class="no">{u.number}</span></span>{:else}<button
 									class={['win', statusOf(u.id), filter !== 'all' && filter !== statusOf(u.id) && 'dim', selected === u.id && 'sel']}
 									aria-label="Имот {u.number}: {STATUS_TEXT[statusOf(u.id)]}{marked?.has(u.id) ? ', годишната вноска не е внесена' : ''}"
 									aria-pressed={selected === u.id}
 									onclick={() => onselect?.(u.id)}
 								>
 									<span class="no">{u.number}</span><span class="sg" aria-hidden="true">{STATUS_SIGN[statusOf(u.id)]}</span>{#if marked?.has(u.id)}<span class="dot" aria-hidden="true"></span>{/if}
-								</button>
+								</button>{/if}
 							{/each}
 						</div>
 					</div>
@@ -83,22 +85,22 @@
 	}
 	.btitle {
 		margin: 0 0 8px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		font-weight: 600;
 		text-align: center;
 	}
 	.roof {
 		height: 34px;
 		margin: 0 -12px;
-		background: var(--aqua-tint);
+		background: var(--tone);
 		clip-path: polygon(50% 0, 100% 100%, 0 100%);
 	}
 	.facade {
-		border: 3px solid var(--aqua);
+		border: 3px solid var(--tone);
 		border-top: 0;
 		border-radius: 0 0 16px 16px;
 		padding: 14px 14px 0;
-		background: #fff;
+		background: var(--tone-tint);
 	}
 	.floor {
 		display: grid;
@@ -108,13 +110,14 @@
 		margin-bottom: 8px;
 	}
 	.fno {
-		font-size: 11px;
+		font-size: 0.6875rem;
 		color: var(--muted);
 		text-align: center;
 	}
 	.wins {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+		/* auto-fit: етаж с два имота има два широки прозореца, а с пет — пет тесни. */
+		grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
 		gap: 7px;
 	}
 	.win {
@@ -131,15 +134,15 @@
 	}
 	.win .no {
 		font-weight: 600;
-		font-size: 15px;
+		font-size: 0.9375rem;
 	}
 	.win .sg {
 		font-weight: 700;
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	.win.paid {
-		background: var(--aqua);
-		border-color: var(--aqua-line);
+		background: var(--paid);
+		border-color: var(--paid-line);
 	}
 	.win.owes {
 		background: var(--due-tint);
@@ -158,6 +161,29 @@
 		box-shadow:
 			0 0 0 2px #fff,
 			0 0 0 4px var(--ink);
+	}
+	span.win {
+		justify-content: center;
+		cursor: default;
+	}
+	@media (max-width: 480px) {
+		.roof {
+			margin: 0 -8px;
+		}
+		.facade {
+			padding: 12px 10px 0;
+		}
+		.floor {
+			grid-template-columns: 14px 1fr;
+			gap: 6px;
+		}
+		.wins {
+			grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+			gap: 5px;
+		}
+		.win {
+			padding: 0 5px;
+		}
 	}
 	.door {
 		width: 52px;

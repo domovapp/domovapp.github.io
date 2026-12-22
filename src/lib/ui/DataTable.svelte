@@ -95,7 +95,7 @@
 	.long {
 		min-width: 260px;
 		overflow-wrap: anywhere;
-		font-size: 12px;
+		font-size: 0.75rem;
 		color: var(--muted);
 	}
 	.act {

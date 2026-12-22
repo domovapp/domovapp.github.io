@@ -7,13 +7,19 @@
 	import { legalMinimum } from '#lib/core/ledger.ts';
 	import { DEFAULT_CATEGORIES, lawful, LIVING_KINDS, MIN_WAGE, setupOps, toEntries, type BuildingInput } from '#lib/core/setup.ts';
 	import type { SharesRule } from '#lib/core/timeline.ts';
-	import type { Category, FundMethod, Method, Settings, UnitKind } from '#lib/core/types.ts';
+	import type { Book, Category, FundMethod, Method, Settings, Theme, UnitKind } from '#lib/core/types.ts';
 	import { createBook } from '#lib/store/book.svelte.ts';
 	import { SERVER } from '#lib/store/remote.ts';
 	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 	import KindPicker from '#lib/ui/KindPicker.svelte';
 	import SharesPicker from '#lib/ui/SharesPicker.svelte';
+	import Facade from '#lib/ui/Facade.svelte';
+	import FloorsInput from '#lib/ui/FloorsInput.svelte';
+	import ThemePicker from '#lib/ui/ThemePicker.svelte';
+	import { showTheme } from '#lib/ui/theme.ts';
+	import { resizeFloors } from '#lib/core/floors.ts';
+	import { apply } from '#lib/core/ops.ts';
 	import { COLLECT, FUND, METHOD, MONTH_NAMES, parseFloors } from '#lib/ui/labels.ts';
 
 	const EXTRA: Array<[UnitKind, string]> = [['garage', 'Гаражи'], ['parking', 'Паркоместа'], ['storage', 'Мазета'], ['shop', 'Магазини']];
@@ -22,6 +28,9 @@
 	let name = $state('');
 	let address = $state('');
 	let buildings = $state<BuildingInput[]>([{ name: 'Блок 1', entrances: [{ name: 'А', from: 1, to: 20, floors: 5, firstFloor: 1, extra: noExtra() }] }]);
+	let theme = $state<Theme>('aqua');
+	$effect(() => showTheme(theme));
+	$effect(() => () => showTheme());
 	let startMonth = $state(monthOf(new Date()));
 	let openingCash = $state('0');
 	let fundMethod = $state<FundMethod>('off');
@@ -57,6 +66,23 @@
 	/** Видовете, които ще ги има — за да се избере кой какво плаща. */
 	const kinds = $derived<UnitKind[]>(['apartment', ...EXTRA.map(([k]) => k).filter((k) => buildings.some((b) => b.entrances.some((e) => (e.extra?.[k] ?? 0) > 0)))]);
 	const year = $derived(startMonth.slice(0, 4) in MIN_WAGE ? startMonth.slice(0, 4) : Object.keys(MIN_WAGE).sort().at(-1)!);
+
+	/** Картинката под входовете. При стотици имоти я няма, за да не бави писането. */
+	const preview = $derived.by(() => {
+		if (total < 1 || total > 300) return null;
+		let book: Book | null = null;
+		const input = { settings: { name: '', startMonth: '2027-01', openingCash: 0, fund: { method: 'off' as const, amount: 0 }, minWage: {} }, buildings: $state.snapshot(buildings), categories: [] };
+		for (const { op } of setupOps(input)) book = apply(book, op);
+		return book;
+	});
+	type EntranceRow = BuildingInput['entrances'][number];
+	/** Друг брой етажи не изтрива въведеното по етажи; друг номер мести и последния. */
+	function reflow(en: EntranceRow, keepTotal = false) {
+		if (!en.perFloor) return;
+		if (keepTotal) return void (en.perFloor = undefined);
+		en.perFloor = resizeFloors(en.perFloor, en.floors);
+		en.to = en.from + en.perFloor.reduce((s, n) => s + n, 0) - 1;
+	}
 
 	function addEntrance(b: BuildingInput) {
 		const last = b.entrances.at(-1);
@@ -104,6 +130,7 @@
 			settings: {
 				name: name.trim(),
 				address: address.trim() || undefined,
+				theme: theme === 'aqua' ? undefined : theme,
 				startMonth,
 				openingCash: cash,
 				fund: fundMethod === 'off' ? { method: 'off', amount: 0 } : { method: fundMethod, amount, collect, opening: opening || undefined, onlyKinds: $state.snapshot(fundKinds) },
@@ -159,9 +186,9 @@
 								{#each b.entrances as en, ei (ei)}
 									<tr>
 										<td><input class="inp w6" bind:value={en.name} aria-label="Вход" /></td>
-										<td><input class="inp w5" type="number" min="1" bind:value={en.from} aria-label="От номер" /></td>
-										<td><input class="inp w5" type="number" min="1" bind:value={en.to} aria-label="До номер" /></td>
-										<td><input class="inp w4" type="number" min="1" max="60" bind:value={en.floors} aria-label="Етажи" /></td>
+										<td><input class="inp w5" type="number" min="1" bind:value={en.from} oninput={() => reflow(en)} aria-label="От номер" /></td>
+										<td><input class="inp w5" type="number" min="1" bind:value={en.to} oninput={() => reflow(en, true)} aria-label="До номер" /></td>
+										<td><input class="inp w4" type="number" min="1" max="60" bind:value={en.floors} oninput={() => reflow(en)} aria-label="Етажи" /></td>
 										<td><input class="inp w4" type="number" min="-3" max="60" bind:value={en.firstFloor} aria-label="Първи етаж" /></td>
 										{#each EXTRA as [k, l] (k)}<td><input class="inp w4" type="number" min="0" max="200" bind:value={en.extra![k]} aria-label={l} /></td>{/each}
 										<td class="r">{Math.max(0, en.to - en.from + 1) + extras(en)}</td>
@@ -171,10 +198,20 @@
 							</tbody>
 						</table>
 					</div>
+					{#each b.entrances as en, ei (ei)}
+						<FloorsInput label={t.look.perFloor(en.name)} bind:value={en.perFloor} total={Math.max(0, en.to - en.from + 1)} floors={en.floors || 1} first={en.firstFloor} onchange={(n) => (en.to = en.from + n - 1)} />
+					{/each}
 					<div><button type="button" class="btn small" onclick={() => addEntrance(b)}>+ Вход</button></div>
 				</div>
 			{/each}
 			<div class="spread"><button type="button" class="btn small" onclick={addBuilding}>+ Сграда</button><strong>Общо имоти: {total}</strong></div>
+			<p class="muted small">{t.look.perFloorHint}</p>
+			<h3>{t.look.title}</h3>
+			<ThemePicker bind:value={theme} />
+			{#if preview}
+				<h3>{t.look.preview}</h3>
+				<Facade book={preview} accounts={new Map()} plain />
+			{/if}
 		</section>
 
 		<section class="card stack">
@@ -286,11 +323,11 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	h3 {
 		margin: 6px 0 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 	}
 	.bld .tbl th,
 	.bld .tbl td {

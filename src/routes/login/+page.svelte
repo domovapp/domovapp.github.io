@@ -16,6 +16,9 @@
 	let password = $state('');
 	let err = $state('');
 	let busy = $state(false);
+	/** Паролата е вярна, чака се кодът от телефона (RG-66). */
+	let second = $state(false);
+	let otp = $state('');
 	const mode = $derived(token && invited ? 'join' : session.setup ? 'setup' : 'login');
 
 	onMount(async () => {
@@ -37,13 +40,18 @@
 		busy = true;
 		err = '';
 		try {
-			const body = mode === 'join' ? { token, password } : mode === 'setup' ? { code, name, email, password } : { email, password };
-			session.take(await api<{ user: Me }>('POST', mode, body));
-			await goto(resolve('/'));
+			const body = mode === 'join' ? { token, password, otp } : mode === 'setup' ? { code, name, email, password } : { email, password, otp };
+			const r = await api<{ user: Me; second?: boolean }>('POST', mode, body);
+			if (r.second) second = true;
+			else {
+				session.take(r);
+				await goto(resolve('/'));
+			}
 		} catch (x) {
 			err = (x as Error).message;
 		}
-		password = '';
+		if (!second) password = '';
+		otp = '';
 		busy = false;
 	}
 </script>
@@ -57,6 +65,11 @@
 	{:else}
 		<form class="card stack" onsubmit={submit}>
 			<h1 class="title">{mode === 'join' ? t.login.joinTitle(invited!.name) : mode === 'setup' ? t.login.setupTitle : t.login.title}</h1>
+			{#if second}
+				<p class="muted">{t.second.ask}</p>
+				<!-- svelte-ignore a11y_autofocus -->
+				<label class="field">{t.second.code}<input bind:value={otp} autocomplete="one-time-code" autocapitalize="characters" autofocus required /></label>
+			{:else}
 			{#if mode !== 'login'}<p class="muted">{mode === 'join' ? t.login.joinLead : t.login.setupLead}</p>{/if}
 			{#if mode === 'setup'}
 				<label class="field">{t.login.code}<input bind:value={code} autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX" required /></label>
@@ -69,9 +82,10 @@
 				<label class="field">{t.login.email}<input type="email" bind:value={email} autocomplete="username" required /></label>
 			{/if}
 			<label class="field">{mode === 'login' ? t.login.password : t.login.newPassword}<input type="password" bind:value={password} autocomplete={mode === 'login' ? 'current-password' : 'new-password'} minlength={mode === 'login' ? undefined : 10} required /></label>
+			{/if}
 			{#if err || session.error}<p class="notice err" role="alert">{err || session.error}</p>{/if}
-			<div><button class="btn primary" disabled={busy}>{mode === 'join' ? t.login.save : mode === 'setup' ? t.login.create : t.login.enter}</button></div>
-			{#if mode === 'login'}<p class="muted small">{t.login.forgot}</p>{/if}
+			<div class="row"><button class="btn primary" disabled={busy}>{mode === 'join' ? t.login.save : mode === 'setup' ? t.login.create : t.login.enter}</button>{#if second}<button type="button" class="btn" onclick={() => { second = false; password = err = ''; }}>{t.user.cancel}</button>{/if}</div>
+			{#if mode === 'login' && !second}<p class="muted small">{t.login.forgot}</p>{/if}
 		</form>
 	{/if}
 </div>

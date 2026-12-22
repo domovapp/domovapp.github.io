@@ -22,6 +22,8 @@ export interface Me {
 	admin: boolean;
 	/** Може да създава етажни собствености. */
 	manages: boolean;
+	/** Включена втора защита (RG-66). */
+	second: boolean;
 }
 export type BookRole = 'manager' | 'auditor';
 export interface Member {
@@ -32,6 +34,7 @@ export interface Member {
 	since: string;
 	until: string | null;
 	pending: boolean;
+	second: boolean;
 }
 
 /** Къде да отиде човек, който вече не е влязъл. Слага се от src/routes/+layout.svelte. */
@@ -47,7 +50,7 @@ export async function api<T>(method: 'GET' | 'POST' | 'DELETE', path: string, bo
 	}
 	const v = (await r.json().catch(() => ({}))) as T & { error?: string };
 	if (r.ok) return v;
-	if (r.status === 401 && path !== 'login') onExpired();
+	if (r.status === 401 && path !== 'login' && path !== 'join') onExpired();
 	throw new ApiError(r.status, v.error ?? t.login.offline);
 }
 

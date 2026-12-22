@@ -482,7 +482,6 @@ with sync_playwright() as p:
         a.get_by_role('button', name='Изтегли лог файл').click()
     lg = Path(d.value.path()).read_text()
     ok('RG-56: лог файлът се изтегля и е без имена и телефони', d.value.suggested_filename.endswith('.log') and '\tDATA\t' in lg and 'Примеров' not in lg and '0000 000' not in lg, lg[:300])
-    a.once('dialog', lambda d: d.accept())
     a.get_by_role('button', name='Изчисти действията').click()
     a.wait_for_timeout(400)
     txt = a.locator('table.tbl').inner_text()

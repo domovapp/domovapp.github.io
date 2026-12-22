@@ -10,12 +10,19 @@
 	import MonthBars from '#lib/ui/MonthBars.svelte';
 	import StatusChips from '#lib/ui/StatusChips.svelte';
 	import SummaryTable from '#lib/ui/SummaryTable.svelte';
+	import ThemePicker from '#lib/ui/ThemePicker.svelte';
+	import { showTheme } from '#lib/ui/theme.ts';
+	import { t } from '#lib/texts/index.ts';
+	import type { Theme } from '#lib/core/types.ts';
 	import UnitTable from '#lib/ui/UnitTable.svelte';
 	import { summaryTable, tableYears } from '#lib/core/table.ts';
 
 	const s = summarize(book);
 	const year = tableYears(book)[0];
 	let table = $state(false);
+	let theme = $state<Theme>('aqua');
+	$effect(() => showTheme(theme));
+	$effect(() => () => showTheme());
 	let filter = $state<'all' | Status>('all');
 	let selected = $state(book.units.find((u) => s.accounts.get(u.id)?.status === 'owes')?.id ?? book.units[0].id);
 </script>
@@ -55,6 +62,10 @@
 		</div>
 	</div>
 	<section class="card"><MonthBars byMonth={s.byMonth} /></section>
+	<section class="card stack">
+		<h2>{t.look.title}</h2>
+		<ThemePicker bind:value={theme} />
+	</section>
 </div>
 
 <style>
@@ -66,6 +77,10 @@
 	}
 	.grid.one {
 		grid-template-columns: minmax(0, 1fr);
+	}
+	h2 {
+		margin: 0;
+		font-size: 1.125rem;
 	}
 	.two {
 		display: grid;
@@ -79,26 +94,26 @@
 	}
 	.label {
 		margin: 0 0 6px;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.cash .label,
 	.cash .hint {
-		color: #cdeced;
+		color: var(--on-primary);
 	}
 	.big {
 		margin: 0;
-		font-size: 32px;
+		font-size: 2rem;
 		font-weight: 700;
 		letter-spacing: -1px;
 	}
 	.of {
-		font-size: 17px;
+		font-size: 1.0625rem;
 		font-weight: 500;
 	}
 	.hint,
 	.due {
 		margin: 6px 0 0;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.due {
 		font-weight: 600;

@@ -330,7 +330,7 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	.line {
 		border-bottom: 1px dashed var(--line);
@@ -347,7 +347,7 @@
 		font-weight: 600;
 	}
 	.hint .ok {
-		color: var(--primary);
+		color: var(--paid-ink);
 		font-weight: 600;
 	}
 	.plain {
@@ -358,7 +358,7 @@
 	.plain li {
 		padding: 6px 0;
 		border-top: 1px solid var(--line);
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.nw {
 		white-space: nowrap;

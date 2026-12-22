@@ -7,7 +7,7 @@
 	import { monthLabel, monthOf } from '#lib/core/months.ts';
 	import { hasFund, wages } from '#lib/core/ledger.ts';
 	import { changeFund, changeShares, defaultFrom, diff, firstOpenMonth, FUND_RULE, fundAt, SHARES_RULE, sharesAt, type SharesRule } from '#lib/core/timeline.ts';
-	import type { FundMethod, FundSettings, Holder, UnitKind } from '#lib/core/types.ts';
+	import type { FundMethod, FundSettings, Holder, Theme, UnitKind } from '#lib/core/types.ts';
 	import { archive } from '#lib/store/archive.svelte.ts';
 	import { downloadBackup } from '#lib/store/backup.ts';
 	import { store } from '#lib/store/book.svelte.ts';
@@ -21,6 +21,8 @@
 	import Members from '#lib/ui/Members.svelte';
 	import SharesPicker from '#lib/ui/SharesPicker.svelte';
 	import Structure from '#lib/ui/Structure.svelte';
+	import ThemePicker from '#lib/ui/ThemePicker.svelte';
+	import { themeName } from '#lib/ui/theme.ts';
 	import { COLLECT, dateBg, eurInput, FUND, fundHistory, kindsIn, MONTH_NAMES, sharesHistory, sharesText } from '#lib/ui/labels.ts';
 
 	const book = $derived(store.book!);
@@ -84,6 +86,11 @@
 		const res = await store.run([{ op: { t: 'settings', settings: { shares: changeShares($state.snapshot(book.settings.shares), changed, month, book.settings.startMonth) } }, text: `Имоти, които не плащат: ${sharesText(shares)}${since}` }]);
 		if (res) err = res;
 		else msg = `Запазено${since}.`;
+	}
+
+	async function pickTheme(theme: Theme) {
+		err = msg = '';
+		err = (await store.run([{ op: { t: 'settings', settings: { theme } }, text: t.look.log(themeName(theme)) }])) ?? '';
 	}
 
 	let wageYear = $state(String(new Date().getFullYear()));
@@ -245,6 +252,12 @@
 	</form>
 
 	<section class="card stack">
+		<h2>{t.look.title}</h2>
+		<p class="muted small">{t.look.lead}</p>
+		<ThemePicker value={book.settings.theme ?? 'aqua'} onpick={pickTheme} />
+	</section>
+
+	<section class="card stack">
 		<h2>Сгради и входове</h2>
 		<Structure {book} run={(items) => store.run(items)} />
 	</section>
@@ -306,11 +319,11 @@
 <style>
 	h2 {
 		margin: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	h3 {
 		margin: 6px 0 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 	}
 	.narrow {
 		max-width: 260px;

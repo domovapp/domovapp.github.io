@@ -91,15 +91,15 @@
 <style>
 	h2 {
 		margin: 0;
-		font-size: 20px;
+		font-size: 1.25rem;
 	}
 	h3 {
 		margin: 16px 0 6px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 	}
 	.bal {
 		margin: 8px 0 4px;
-		font-size: 36px;
+		font-size: 2.25rem;
 		font-weight: 700;
 		letter-spacing: -1px;
 	}
@@ -107,18 +107,18 @@
 		color: var(--due);
 	}
 	.bal.paid {
-		color: var(--primary);
+		color: var(--paid-ink);
 	}
 	.bal.exempt {
 		color: var(--muted);
 	}
 	.annual {
 		margin: 4px 0;
-		font-size: 14px;
+		font-size: 0.875rem;
 		font-weight: 600;
 	}
 	.annual.paid {
-		color: var(--primary);
+		color: var(--paid-ink);
 	}
 	.annual.pending {
 		color: var(--muted);
@@ -142,7 +142,7 @@
 		justify-content: space-between;
 		gap: 12px;
 		padding: 7px 0;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.rows div {
 		border-top: 1px solid var(--line);
@@ -188,7 +188,7 @@
 	}
 	.how {
 		display: block;
-		font-size: 12px;
+		font-size: 0.75rem;
 		color: #8a98a1;
 	}
 	li.off {

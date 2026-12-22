@@ -11,7 +11,7 @@ import { todayIso } from '../src/lib/core/months.ts';
 import { apply, check, replay, type Entry, type Op } from '../src/lib/core/ops.ts';
 import type { Book } from '../src/lib/core/types.ts';
 import { attach, detach, extract, type People } from '../src/lib/store/people.ts';
-import { checkPassword, hashPassword, Limiter, MIN_PASSWORD, setupCode } from './auth.ts';
+import { checkPassword, hashPassword, Limiter, MIN_PASSWORD, otpSecret, otpStep, otpUri, setupCode } from './auth.ts';
 import { newId, Store, type Role, type User } from './db.ts';
 import { say } from './texts.ts';
 
@@ -85,6 +85,8 @@ export function createApp(o: Options) {
 	const byIp = new Limiter(30, 15);
 	/** Книгите, изчислени от историята. Ключът е и по rev, за да не остарее. */
 	const cache = new Map<string, { rev: number; book: Book; n: number }>();
+	/** Ключове за втора защита, които още не са потвърдени с код. */
+	const pendingOtp = new Map<string, string>();
 	let code = '';
 
 	// ── Файловете на приложението: известни са от началото, затова чужд път не може да се поиска. ──
@@ -145,10 +147,38 @@ export function createApp(o: Options) {
 		cookie(c, store.addSession(user.id, SESSION_DAYS, String(c.req.headers['user-agent'] ?? '')), SESSION_DAYS);
 		return me(user);
 	}
-	const me = (u: User) => ({ user: { id: u.id, name: u.name, email: u.email, admin: !!u.admin, manages: !!u.admin || store.managesAny(u.id) } });
+	const me = (u: User) => ({ user: { id: u.id, name: u.name, email: u.email, admin: !!u.admin, manages: !!u.admin || store.managesAny(u.id), second: !!u.otp } });
+
+	/**
+	 * Втората защита (RG-66). false — човекът трябва първо да напише кода; грешен код се брои като грешна парола.
+	 */
+	function second(c: Ctx, u: User): boolean {
+		if (!u.otp) return true;
+		const code = str(c.body.otp, 40).toUpperCase().replace(/[^A-Z0-9]/g, '');
+		if (!code) return false;
+		const email = u.email ?? '';
+		if (byLogin.wait(email)) throw new Fail(429, say.wait(byLogin.wait(email)));
+		const step = otpStep(u.otp, code, u.otp_step);
+		if (step && store.usedStep(u.id, step)) return true;
+		if (code.length === 8 && store.useCode(u.id, code)) {
+			note(c, 'role', say.log.otpSpare, undefined, false, u);
+			return true;
+		}
+		byLogin.fail(email);
+		byIp.fail(c.ip);
+		note(c, 'refused', say.log.otpFailed(email), undefined, false, u);
+		throw new Fail(403, say.wrongOtp);
+	}
+	async function samePassword(c: Ctx, u: User, field = 'password') {
+		const email = u.email ?? '';
+		if (byLogin.wait(email)) throw new Fail(429, say.wait(byLogin.wait(email)));
+		if (await checkPassword(String(c.body[field] ?? '').slice(0, 200), u.pass)) return;
+		byLogin.fail(email);
+		throw new Fail(403, say.wrongLogin);
+	}
 
 	const link = (key: string) => `/login#${key}`;
-	const members = (id: string) => store.members(id).map((m) => ({ ...m, pending: !!m.pending }));
+	const members = (id: string) => store.members(id).map((m) => ({ ...m, pending: !!m.pending, second: !!m.second }));
 
 	/** Проверява историята от архив или внасяне: чете се цялата и книгата се смята. */
 	function readHistory(v: unknown, people: unknown) {
@@ -209,6 +239,7 @@ export function createApp(o: Options) {
 				note(c, 'refused', say.log.failed(email));
 				throw new Fail(401, say.wrongLogin);
 			}
+			if (!second(c, user!)) return { second: true };
 			byLogin.clear(email);
 			note(c, 'role', say.log.login, undefined, false, user!);
 			return enter(c, user!);
@@ -231,6 +262,8 @@ export function createApp(o: Options) {
 			if (!u) throw new Fail(410, say.badLink);
 			const pass = await hashPassword(passwordOf(c.body.password));
 			if (!store.token(key)) throw new Fail(410, say.badLink);
+			// Връзката за нова парола не заобикаля втората защита.
+			if (!second(c, u)) return { second: true };
 			store.tx(() => {
 				store.useToken(key);
 				store.setPassword(u.id, pass);
@@ -243,17 +276,48 @@ export function createApp(o: Options) {
 		},
 		'POST password': async (c) => {
 			const u = need(c);
-			if (byLogin.wait(u.email ?? '')) throw new Fail(429, say.wait(byLogin.wait(u.email ?? '')));
-			if (!(await checkPassword(String(c.body.old ?? ''), u.pass))) {
-				byLogin.fail(u.email ?? '');
-				throw new Fail(403, say.wrongLogin);
-			}
+			await samePassword(c, u, 'old');
 			const pass = await hashPassword(passwordOf(c.body.password));
 			store.setPassword(u.id, pass);
 			// Другите устройства излизат; това остава.
 			store.endSessions(u.id);
 			note(c, 'role', say.log.password);
 			return enter(c, store.user(u.id)!);
+		},
+
+		/** Втора защита: start дава ключ, on го потвърждава с код, off я маха. */
+		'POST otp/:id': async (c, step) => {
+			const u = need(c);
+			if (step === 'start') {
+				await samePassword(c, u);
+				const key = otpSecret();
+				pendingOtp.set(u.id, key);
+				return { key, uri: otpUri(key, u.email ?? u.name) };
+			}
+			if (step === 'on') {
+				const key = pendingOtp.get(u.id);
+				if (!key) throw new Fail(409, say.otpFirst);
+				const at = otpStep(key, str(c.body.otp, 40).replace(/\D/g, ''));
+				if (!at) throw new Fail(403, say.wrongOtp);
+				const codes = Array.from({ length: 8 }, () => setupCode(8));
+				store.tx(() => {
+					store.setOtp(u.id, key, codes.map((x) => x.replace('-', '')));
+					store.usedStep(u.id, at);
+					store.endSessions(u.id);
+				});
+				pendingOtp.delete(u.id);
+				byLogin.clear(u.email ?? '');
+				note(c, 'role', say.log.otpOn);
+				return { ...enter(c, store.user(u.id)!), codes };
+			}
+			if (step === 'off') {
+				await samePassword(c, u);
+				if (!second(c, u)) throw new Fail(403, say.wrongOtp);
+				store.setOtp(u.id, null);
+				note(c, 'role', say.log.otpOff);
+				return me(store.user(u.id)!);
+			}
+			throw new Fail(404, say.notFound);
 		},
 
 		// ── Книги ──
@@ -495,6 +559,14 @@ export function createApp(o: Options) {
 		resetLink(email: string): string | null {
 			const u = store.userByEmail(email.trim().toLowerCase());
 			return u ? link(store.addToken(u.id, 1)) : null;
+		},
+		/** Изгубен телефон: втората защита се маха само от командния ред на сървъра. */
+		dropOtp(email: string): boolean {
+			const u = store.userByEmail(email.trim().toLowerCase());
+			if (!u?.otp) return false;
+			store.setOtp(u.id, null);
+			store.log('role', say.log.otpReset(u.email ?? u.name), { user: u.id, admin: true });
+			return true;
 		},
 		archiveOf
 	};

@@ -5,9 +5,13 @@
 
 Пуска сървъра сам, с празна временна папка. Данните са измислени.
 """
+import base64
+import hashlib
+import hmac
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -148,6 +152,45 @@ try:
             a.get_by_role('button', name='Изтегли архив').click()
         arch = json.loads(Path(d.value.path()).read_text())
         ok('архивът е като в Personal, без имената на хората с достъп', arch['format'] == 'domovapp' and not any('who' in e for e in arch['book']['entries']))
+
+        # Втора защита: код от приложение на телефона (RG-66)
+        def code(key, step=0):
+            h = hmac.new(base64.b32decode(key), struct.pack('>Q', int(time.time()) // 30 + step), hashlib.sha1).digest()
+            return f"{(struct.unpack('>I', h[h[19] & 15:][:4])[0] & 0x7fffffff) % 10**6:06d}"
+
+        b.goto(URL + '/')
+        ok('домоуправителят се подканя за втора защита', b.get_by_text('Включете втора защита').count() == 1)
+        b.get_by_role('button', name='Включи', exact=True).click()
+        b.get_by_label('Парола', exact=True).fill(PASS)
+        b.get_by_role('button', name='Напред').click()
+        b.get_by_role('img', name='QR код за приложението').wait_for()
+        shot(b, '7-vtora-zashtita')
+        key = b.locator('.key strong').inner_text().replace(' ', '')
+        b.get_by_label('Кодът, който показва').fill(code(key))
+        b.get_by_role('button', name='Включи защитата').click()
+        b.get_by_text('Втората защита е включена').wait_for()
+        spare = b.locator('form ~ *, .card li').all_inner_texts()
+        spare = [x for x in spare if re.fullmatch(r'[A-Z2-9]{4}-[A-Z2-9]{4}', x)]
+        ok('дава осем резервни кода', len(spare) == 8, spare)
+        shot(b, '8-rezervni-kodove')
+        b.get_by_role('button', name='Записах ги').click()
+        ok('подканата изчезва', b.get_by_text('Включете втора защита').count() == 0)
+        b.get_by_role('button', name='Изход').click()
+        b.get_by_label('Имейл').fill('maria@example.com')
+        b.get_by_label('Парола', exact=True).fill(PASS)
+        b.get_by_role('button', name='Влез').click()
+        b.get_by_label('Код от телефона').wait_for()
+        shot(b, '9-kod')
+        b.get_by_label('Код от телефона').fill('000000')
+        b.get_by_role('button', name='Влез').click()
+        b.get_by_text('Кодът не е верен').wait_for()
+        b.get_by_label('Код от телефона').fill(code(key, 1))
+        b.get_by_role('button', name='Влез').click()
+        b.get_by_role('button', name='Отвори', exact=True).wait_for()
+        ok('влиза се само с паролата и кода от телефона', True)
+        a.goto(URL + '/app/settings')
+        a.get_by_text('втора защита ✓').wait_for()
+        ok('вижда се кой е с втора защита', a.get_by_text('без втора защита').count() == 1)
 
         # Спрян достъп
         a.once('dialog', lambda x: x.accept())

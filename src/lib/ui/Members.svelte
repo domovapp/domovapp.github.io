@@ -47,7 +47,7 @@
 	<ul>
 		{#each active as m (m.id)}
 			<li class="spread">
-				<span><strong>{m.name}</strong> <span class="muted small">{t.members.role[m.role]}, {m.email}, {t.members.since(dateBg(m.since))}{m.pending ? `, ${t.members.pending}` : ''}</span></span>
+				<span><strong>{m.name}</strong> <span class="muted small">{t.members.role[m.role]}, {m.email}, {t.members.since(dateBg(m.since))}{m.pending ? `, ${t.members.pending}` : `, ${m.second ? t.second.member : t.second.none}`}</span></span>
 				{#if canEdit}<span class="row">{#if m.pending}<button class="btn small" onclick={() => again(m)}>{t.members.again}</button>{/if}<button class="btn small" onclick={() => remove(m)}>{t.members.remove}</button></span>{/if}
 			</li>
 		{/each}
@@ -81,7 +81,7 @@
 <style>
 	h2 {
 		margin: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	ul {
 		display: grid;

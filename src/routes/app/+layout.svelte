@@ -10,6 +10,7 @@
 	import { log } from '#lib/store/log.ts';
 	import { role } from '#lib/store/role.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
+	import { showTheme } from '#lib/ui/theme.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 
 	let { children } = $props();
@@ -21,6 +22,9 @@
 		);
 		return onOtherTab((id) => store.refresh(id));
 	});
+
+	$effect(() => showTheme(store.book?.settings.theme));
+	$effect(() => () => showTheme());
 
 	/** Докато се записва, второ натискане (двоен клик) не прави нищо. */
 	function guard(e: Event) {
@@ -112,7 +116,7 @@
 		border-radius: 999px;
 		color: var(--ink);
 		text-decoration: none;
-		font-size: 14px;
+		font-size: 0.875rem;
 		font-weight: 500;
 	}
 	nav a.on {

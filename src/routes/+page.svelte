@@ -128,12 +128,12 @@
 	}
 	.hero h1 {
 		margin: 0 0 12px;
-		font-size: 36px;
+		font-size: 2.25rem;
 		line-height: 1.1;
 		letter-spacing: -1px;
 	}
 	.hero p {
-		font-size: 17px;
+		font-size: 1.0625rem;
 		line-height: 1.5;
 		margin: 0 0 20px;
 	}
@@ -144,7 +144,7 @@
 	}
 	h2 {
 		margin: 28px 0 4px;
-		font-size: 20px;
+		font-size: 1.25rem;
 	}
 	.books {
 		list-style: none;
@@ -166,7 +166,7 @@
 			padding: 20px;
 		}
 		.hero h1 {
-			font-size: 28px;
+			font-size: 1.75rem;
 		}
 	}
 </style>

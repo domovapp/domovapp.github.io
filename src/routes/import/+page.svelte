@@ -47,7 +47,7 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	p {
 		margin: 0;
@@ -70,7 +70,7 @@
 		align-content: start;
 	}
 	.ways li:hover {
-		border-color: var(--aqua-line);
+		border-color: var(--tone-line);
 	}
 	.ways h2 a {
 		color: var(--primary);

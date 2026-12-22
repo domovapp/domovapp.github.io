@@ -354,11 +354,11 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	h3 {
 		margin: 4px 0 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 	}
 	p {
 		margin: 0;
@@ -426,7 +426,7 @@
 	}
 	.rules select {
 		padding: 6px 8px;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.prev th {
 		padding: 4px 6px 4px 0;
@@ -434,7 +434,7 @@
 	.prev th select {
 		max-width: 170px;
 		padding: 5px 6px;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 	.prev th select.on {
@@ -448,7 +448,7 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		padding: 5px 8px;
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	.prev .h td {
 		font-weight: 600;

@@ -1,6 +1,7 @@
 /**
  * Пускане: node server/main.ts
  * Нова парола за човек: node server/main.ts parola ime@example.com
+ * Изгубен телефон, маха втората защита: node server/main.ts telefon ime@example.com
  */
 process.env.TZ ||= 'Europe/Sofia';
 import { existsSync, readFileSync } from 'node:fs';
@@ -34,6 +35,13 @@ if (process.argv[2] === 'parola') {
 	console.log(link ? `Връзка за нова парола, важи един ден:\n${home}${link}` : 'Няма човек с такъв имейл.');
 	store.close();
 	process.exit(link ? 0 : 1);
+}
+
+if (process.argv[2] === 'telefon') {
+	const done = app.dropOtp(process.argv[3] ?? '');
+	console.log(done ? 'Втората защита е изключена. Човекът влиза само с паролата и може да я включи пак.' : 'Няма човек с такъв имейл и включена втора защита.');
+	store.close();
+	process.exit(done ? 0 : 1);
 }
 
 function nightly(force = false) {

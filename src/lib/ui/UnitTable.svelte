@@ -121,11 +121,11 @@
 <style>
 	h2 {
 		margin: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	.head p {
 		margin: 4px 0 12px;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 	@media print {
@@ -159,7 +159,7 @@
 		font-weight: 700;
 	}
 	.st.paid {
-		color: var(--primary);
+		color: var(--paid-ink);
 	}
 	.st.owes {
 		color: var(--due);
@@ -169,7 +169,7 @@
 	}
 	.sel th,
 	.sel td {
-		background: var(--aqua-tint);
+		background: var(--tone-tint);
 	}
 	.total th,
 	.total td {

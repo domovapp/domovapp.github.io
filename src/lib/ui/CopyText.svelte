@@ -27,7 +27,7 @@
 		overflow: auto;
 		white-space: pre-wrap;
 		font: inherit;
-		font-size: 14px;
+		font-size: 0.875rem;
 		background: var(--off);
 		border-radius: var(--radius-md);
 	}

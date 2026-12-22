@@ -25,12 +25,12 @@
 		display: grid;
 	}
 	.name {
-		font-size: 20px;
+		font-size: 1.25rem;
 		font-weight: 700;
 		letter-spacing: -0.4px;
 	}
 	.sub {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 </style>

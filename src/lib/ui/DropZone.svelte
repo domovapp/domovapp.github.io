@@ -38,13 +38,13 @@
 		padding: 28px 16px;
 		text-align: center;
 		overflow-wrap: anywhere;
-		border: 2px dashed var(--aqua-line);
+		border: 2px dashed var(--tone-line);
 		border-radius: var(--radius-md);
 		cursor: pointer;
 	}
 	.drop:hover,
 	.drop.over {
-		background: var(--aqua-tint);
+		background: var(--tone-tint);
 	}
 	.drop:focus-within {
 		outline: 3px solid var(--primary);

@@ -1,9 +1,11 @@
 /**
  * Съхранение в браузъра (IndexedDB). Всяка етажна собственост е един запис
  * с целия си дневник на операциите. Нищо не напуска устройството.
+ * В Domovapp Server същите функции питат сървъра (remote.ts).
  */
 import type { Entry } from '../core/ops.ts';
 import type { People } from './people.ts';
+import { remote, SERVER, type BookRole } from './remote.ts';
 
 export interface StoredBook {
 	id: string;
@@ -18,6 +20,8 @@ export interface StoredBook {
 	backupEntries?: number;
 	/** Расте с всеки запис. Така два раздела не си презаписват данните. */
 	rev?: number;
+	/** Какъв е този човек за книгата — само в Domovapp Server. */
+	role?: BookRole;
 }
 
 /** Книгата е променена другаде (друг раздел) след последното зареждане. */
@@ -48,8 +52,8 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
 	});
 }
 
-export const listBooks = () => tx<StoredBook[]>('readonly', (s) => s.getAll() as IDBRequest<StoredBook[]>);
-export const getBook = (id: string) => tx<StoredBook | undefined>('readonly', (s) => s.get(id) as IDBRequest<StoredBook | undefined>);
+export const listBooks = () => SERVER ? remote.list() : tx<StoredBook[]>('readonly', (s) => s.getAll() as IDBRequest<StoredBook[]>);
+export const getBook = (id: string) => SERVER ? remote.get(id) : tx<StoredBook | undefined>('readonly', (s) => s.get(id) as IDBRequest<StoredBook | undefined>);
 
 /**
  * Записва книгата. expected е номерът на версията, върху която е направена промяната:
@@ -57,6 +61,10 @@ export const getBook = (id: string) => tx<StoredBook | undefined>('readonly', (s
  * Без expected заменя каквото има (нова книга, възстановяване от архив).
  */
 export async function saveBook(b: StoredBook, expected?: number): Promise<StoredBook> {
+	if (SERVER) {
+		await remote.create(b, true);
+		return b;
+	}
 	const db = await open();
 	const saved = await new Promise<StoredBook>((resolve, reject) => {
 		const t = db.transaction(STORE, 'readwrite');
@@ -94,12 +102,13 @@ function announce(id: string) {
 
 /** Извиква fn, когато друг раздел запише книга. Връща функция за спиране. */
 export function onOtherTab(fn: (id: string) => void): () => void {
+	if (SERVER) return remote.watch(currentId, fn);
 	if (typeof BroadcastChannel === 'undefined') return () => {};
 	const c = new BroadcastChannel(CHANNEL);
 	c.onmessage = (e) => fn(e.data as string);
 	return () => c.close();
 }
-export const deleteBook = (id: string) => tx('readwrite', (s) => s.delete(id));
+export const deleteBook = (id: string): Promise<unknown> => SERVER ? remote.remove(id) : tx('readwrite', (s) => s.delete(id));
 
 /** Обикновено копие, без прокси обекти — за запис в IndexedDB. */
 function plain<T>(v: T): T {

@@ -8,6 +8,7 @@
 	import type { Occupancy, Unit, UnitKind } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
 	import { role } from '#lib/store/role.svelte.ts';
+	import { t } from '#lib/texts/index.ts';
 	import { KIND, OCCUPANCY, stateChanges, STATUS_SIGN, unitHistory } from '#lib/ui/labels.ts';
 
 	const book = $derived(store.book!);
@@ -201,7 +202,7 @@
 			</fieldset>
 			<details>
 				<summary class="muted small">Контакт (по желание)</summary>
-				<p class="muted small">Пази се само на това устройство и извън историята. Изтриете ли го тук, изчезва наистина.</p>
+				<p class="muted small">{t.place.contacts}</p>
 				<div class="fields mt">
 					<label class="field">Име<input value={editing.contact?.name ?? ''} oninput={(e) => (editing!.contact = { ...editing!.contact, name: (e.currentTarget as HTMLInputElement).value })} /></label>
 					<label class="field">Телефон<input value={editing.contact?.phone ?? ''} oninput={(e) => (editing!.contact = { ...editing!.contact, phone: (e.currentTarget as HTMLInputElement).value })} /></label>

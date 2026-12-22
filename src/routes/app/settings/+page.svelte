@@ -14,7 +14,11 @@
 	import { log } from '#lib/store/log.ts';
 	import { role } from '#lib/store/role.svelte.ts';
 	import { clearCurrentId, deleteBook, isPersisted, requestPersist } from '#lib/store/db.ts';
+	import { SERVER } from '#lib/store/remote.ts';
+	import { session } from '#lib/store/session.svelte.ts';
+	import { t } from '#lib/texts/index.ts';
 	import KindPicker from '#lib/ui/KindPicker.svelte';
+	import Members from '#lib/ui/Members.svelte';
 	import SharesPicker from '#lib/ui/SharesPicker.svelte';
 	import Structure from '#lib/ui/Structure.svelte';
 	import { COLLECT, dateBg, eurInput, FUND, fundHistory, kindsIn, MONTH_NAMES, sharesHistory, sharesText } from '#lib/ui/labels.ts';
@@ -153,10 +157,14 @@
 
 	async function remove() {
 		if (!store.rec) return;
-		const typed = prompt(`Това изтрива „${book.settings.name}“ от този браузър. Изтеглете архив преди това. За потвърждение напишете ИЗТРИЙ`);
+		const typed = prompt(t.place.removeAsk(book.settings.name));
 		if (typed?.trim().toUpperCase() !== 'ИЗТРИЙ') return;
 		await archive.stop(store.rec.id);
-		await deleteBook(store.rec.id);
+		try {
+			await deleteBook(store.rec.id);
+		} catch (e) {
+			return void (err = (e as Error).message);
+		}
 		clearCurrentId();
 		log('book', `Изтрита книга „${book.settings.name}“ от този браузър`);
 		goto(resolve('/'));
@@ -171,15 +179,16 @@
 
 	<section class="card stack">
 		<h2>Архив</h2>
-		<p class="muted">Данните са само в този браузър. Архивът е файл с цялата история. От него всичко се възстановява на това или друго устройство (начален екран, „Отвори архив“). Ако го давате на друг човек, ползвайте архива без имена и телефони.</p>
-		<p class="small">Последно изтеглен архив: {store.rec?.lastBackup ? dateBg(store.rec.lastBackup) : 'няма'}</p>
+		<p class="muted">{t.place.backup}</p>
+		{#if !SERVER}<p class="small">Последно изтеглен архив: {store.rec?.lastBackup ? dateBg(store.rec.lastBackup) : 'няма'}</p>{/if}
 		<div class="row">
 			<button class="btn primary" onclick={backup}>Изтегли архив</button>
 			<button class="btn" onclick={() => store.rec && downloadBackup(store.rec, false)}>Архив без имена и телефони</button>
-			<button class="btn" onclick={persist} disabled={persisted}>{persisted ? 'Постоянното хранилище е включено' : 'Помоли браузъра да пази данните'}</button>
+			{#if !SERVER}<button class="btn" onclick={persist} disabled={persisted}>{persisted ? 'Постоянното хранилище е включено' : 'Помоли браузъра да пази данните'}</button>{/if}
 		</div>
-		<h3>Автоматичен архив в папка</h3>
-		{#if !archive.supported}
+		{#if !SERVER}<h3>Автоматичен архив в папка</h3>{/if}
+		{#if SERVER}<!-- Сървърът прави архив всяка нощ. -->
+		{:else if !archive.supported}
 			<p class="muted small">Има го в Chrome и Edge на компютър. Тук изтегляйте архива сами, а Domovapp ще ви напомня.</p>
 		{:else if archive.state === 'off'}
 			<p class="muted small">След всяка промяна Domovapp записва файла за деня в избрана от вас папка. Ако папката е от Google Drive или OneDrive на компютъра, архивът отива и в облака. Във файла има имена и телефони.</p>
@@ -194,6 +203,8 @@
 			<p class="muted small">За всеки ден остава по един файл. Старите не се трият сами.</p>
 		{/if}
 	</section>
+
+	{#if SERVER && store.rec}<Members book={store.rec.id} canEdit={store.rec.role !== 'auditor'} />{/if}
 
 	<form class="card stack" onsubmit={saveSettings}>
 		<h2>Етажна собственост</h2>
@@ -283,11 +294,13 @@
 		</div>
 	</form>
 
+	{#if !SERVER || session.me?.admin}
 	<section class="card stack">
 		<h2>Изтриване</h2>
-		<p class="muted small">Изтрива етажната собственост само от този браузър. Архивите остават у вас.</p>
-		<div><button class="btn danger" onclick={remove}>Изтрий от този браузър</button></div>
+		<p class="muted small">{t.place.remove}</p>
+		<div><button class="btn danger" onclick={remove}>{t.place.removeButton}</button></div>
 	</section>
+	{/if}
 </div>
 
 <style>

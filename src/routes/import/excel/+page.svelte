@@ -2,6 +2,7 @@
 	import { asset, resolve } from '$app/paths';
 	import { importBook, type ImportResult } from '#lib/import/importer.ts';
 	import { readTemplate } from '#lib/import/ai.ts';
+	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 	import DropZone from '#lib/ui/DropZone.svelte';
 	import ImportReview from '#lib/ui/ImportReview.svelte';
@@ -41,7 +42,7 @@
 <div class="wrap narrow">
 	<header class="spread top"><Brand /><a class="btn" href={resolve('/import')}>Назад</a></header>
 	<h1 class="title">Excel шаблон</h1>
-	<p class="muted">Прехвърлете домовата си книга наведнъж. Файлът се чете само в този браузър и не се изпраща никъде.</p>
+	<p class="muted">Прехвърлете домовата си книга наведнъж. {t.place.nothingLeaves}</p>
 
 	<div class="stack">
 		<section class="card stack primer">

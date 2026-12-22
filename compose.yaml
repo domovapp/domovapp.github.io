@@ -1,0 +1,22 @@
+# Domovapp Server: docker compose up -d
+# После: docker compose logs domovapp — там е кодът за първото влизане.
+services:
+  domovapp:
+    image: ghcr.io/domovapp/domovapp-server:latest
+    # Ако образът не се изтегля, махнете # отпред и Docker ще го направи сам от кода:
+    # build: https://github.com/domovapp/domovapp.github.io.git
+    restart: unless-stopped
+    ports:
+      - '8080:8080'
+    volumes:
+      - domovapp:/data
+      # Второ копие на нощния архив извън сървъра: NAS, външен диск, папка на Google Drive.
+      # - /път/до/папка:/backup
+    environment:
+      TZ: Europe/Sofia
+      # Адресът отвън, когато има такъв. С него входът работи само през https.
+      # PUBLIC_URL: https://vhod.example.com
+      # BACKUP_DIR: /backup
+
+volumes:
+  domovapp:

@@ -8,6 +8,8 @@
 	import { toEntries } from '../core/setup.ts';
 	import type { ImportResult, Issue, Level } from '../import/importer.ts';
 	import { createBook } from '../store/book.svelte.ts';
+	import { SERVER } from '../store/remote.ts';
+	import { t } from '../texts/index.ts';
 	import { STATUS_SIGN, STATUS_TEXT, todayIso } from './labels.ts';
 
 	interface Note {
@@ -66,8 +68,8 @@
 		try {
 			await createBook(newId('es'), view.book.settings.name, toEntries(result.items));
 			goto(resolve('/app'));
-		} catch {
-			error = 'Записът не успя. Браузърът може да е в частен режим или без свободно място.';
+		} catch (e) {
+			error = SERVER ? (e as Error).message : 'Записът не успя. Браузърът може да е в частен режим или без свободно място.';
 			busy = false;
 		}
 	}
@@ -125,7 +127,7 @@
 				</tbody>
 			</table>
 		</div>
-		<p class="muted small">Създава се нова етажна собственост. Другите на това устройство не се променят.</p>
+		<p class="muted small">{t.place.others}</p>
 		{#if error}<p class="notice err" role="alert">{error}</p>{/if}
 		<div class="row"><button class="btn primary" onclick={save} disabled={busy}>Внеси {view.book.units.length} имота</button><a class="btn" href={resolve('/')}>Отказ</a></div>
 	</section>

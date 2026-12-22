@@ -5,6 +5,9 @@
 	import { readBackup, type ParsedBackup } from '#lib/store/backup.ts';
 	import { getBook, listBooks, saveBook, setCurrentId, type StoredBook } from '#lib/store/db.ts';
 	import { log } from '#lib/store/log.ts';
+	import { SERVER } from '#lib/store/remote.ts';
+	import { session } from '#lib/store/session.svelte.ts';
+	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 	import Features from '#lib/ui/Features.svelte';
 	import { dateBg } from '#lib/ui/labels.ts';
@@ -18,8 +21,8 @@
 	onMount(async () => {
 		try {
 			books = (await listBooks()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-		} catch {
-			error = 'Браузърът не позволява запис на данни (напр. частен режим). Отворете страницата в нормален прозорец.';
+		} catch (e) {
+			error = SERVER ? (e as Error).message : 'Браузърът не позволява запис на данни (напр. частен режим). Отворете страницата в нормален прозорец.';
 		}
 		ready = true;
 	});
@@ -43,20 +46,25 @@
 
 	async function restore() {
 		if (!pending) return;
-		await saveBook({ id: pending.id, name: pending.name, entries: pending.entries, people: pending.people, updatedAt: new Date().toISOString(), lastBackup: pending.exportedAt, backupEntries: pending.entries.length });
+		try {
+			await saveBook({ id: pending.id, name: pending.name, entries: pending.entries, people: pending.people, updatedAt: new Date().toISOString(), lastBackup: pending.exportedAt, backupEntries: pending.entries.length });
+		} catch (e) {
+			return void (error = (e as Error).message);
+		}
 		log('book', `Възстановена от архив „${pending.name}“, ${pending.entries.length} записа, архив от ${pending.exportedAt}`);
 		open(pending.id);
 	}
 </script>
 
 <div class="wrap">
-	<header class="spread top"><Brand sub="Домова книга за всеки вход" /><a class="btn" href={resolve('/demo')}>Виж демо</a></header>
+	<header class="spread top"><Brand sub="Домова книга за всеки вход" />{#if !SERVER}<a class="btn" href={resolve('/demo')}>Виж демо</a>{/if}</header>
 
+	{#if !SERVER || session.me?.manages}
 	<section class="hero card">
 		<div class="txt">
 			<h1>Касата и сметките на входа, ясни за всички</h1>
 			<p class="muted">
-				Безплатно приложение с отворен код за етажни собствености, които се управляват сами. Данните остават във вашия браузър. Работи за вход с 3 имота и за комплекс с няколко сгради.
+				{t.place.pitch}
 			</p>
 			<div class="row">
 				<a class="btn primary" href={resolve('/new')}>Нова етажна собственост</a>
@@ -66,6 +74,9 @@
 		</div>
 		<img src={asset('brand/photo-entrance.webp')} alt="" width="520" height="347" />
 	</section>
+	{:else if ready && !books.length}
+		<p class="notice">{t.user.none}</p>
+	{/if}
 
 	{#if error}<p class="notice err">{error}</p>{/if}
 
@@ -75,14 +86,14 @@
 			<p>
 				„{pending.name}“, архив от {dateBg(pending.exportedAt)}: {pending.units} имота, {pending.expenses} разхода, {pending.payments} плащания.
 			</p>
-			{#if replaces}<p class="notice warn">На това устройство вече има тази етажна собственост. Ще бъде заменена с данните от архива.</p>{/if}
+			{#if replaces}<p class="notice warn">{t.place.replaces}</p>{/if}
 			<div class="row"><button class="btn primary" onclick={restore}>{replaces ? 'Замени и отвори' : 'Възстанови и отвори'}</button><button class="btn" onclick={() => (pending = null)}>Отказ</button></div>
 		</section>
 	{/if}
 
 	{#if ready && books.length}
 		<section class="stack">
-			<h2>Вашите етажни собствености на това устройство</h2>
+			<h2>{t.place.mine}</h2>
 			<ul class="books">
 				{#each books as b (b.id)}
 					<li class="card spread">
@@ -94,10 +105,12 @@
 		</section>
 	{/if}
 
-	<section class="stack">
-		<h2>Какво прави Domovapp</h2>
-		<Features />
-	</section>
+	{#if !SERVER}
+		<section class="stack">
+			<h2>Какво прави Domovapp</h2>
+			<Features />
+		</section>
+	{/if}
 
 	<footer class="muted small">Отворен код под лиценз AGPL-3.0. <a href="https://github.com/domovapp/domovapp.github.io">Кодът в GitHub</a></footer>
 </div>

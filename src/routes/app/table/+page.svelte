@@ -6,6 +6,8 @@
 	import { store } from '#lib/store/book.svelte.ts';
 	import { clearLog, log, logRows, logText, readLog, type LogEvent, type LogRow } from '#lib/store/log.ts';
 	import { role } from '#lib/store/role.svelte.ts';
+	import { session } from '#lib/store/session.svelte.ts';
+	import { t } from '#lib/texts/index.ts';
 	import DataTable from '#lib/ui/DataTable.svelte';
 	import FixForm from '#lib/ui/FixForm.svelte';
 	import { saveText, type Grid, type Row } from '#lib/ui/grid.ts';
@@ -71,7 +73,7 @@
 		printNode(el);
 	}
 	async function wipe() {
-		if (!store.rec || !confirm('Да се изчистят ли действията от лога на това устройство? Промените по книгата остават, защото сметките се изчисляват от тях.')) return;
+		if (!store.rec || !confirm(t.place.wipeLog)) return;
 		await clearLog().catch(() => undefined);
 		events = await readLog(store.rec.id);
 	}
@@ -86,10 +88,10 @@
 <div class="stack">
 	<div class="spread">
 		<h1 class="title">Таблица</h1>
-		<div class="row roles" role="group" aria-label="Режим">
+		{#if session.mayAdmin}<div class="row roles" role="group" aria-label="Режим">
 			<button class={['btn', 'small', !role.admin && 'on']} aria-pressed={!role.admin} onclick={() => setRole(false)}>Домоуправител</button>
 			<button class={['btn', 'small', role.admin && 'on']} aria-pressed={role.admin} onclick={() => setRole(true)}>Администратор</button>
-		</div>
+		</div>{/if}
 	</div>
 	{#if role.admin}
 		<p class="notice warn">Режим „Администратор“: пълни права. Поправяте всеки запис, и в приключен месец, без да пишете причина. Старата и новата стойност се записват в лога сами. Режимът важи в цялото приложение, докато не излезете от него или не презаредите страницата.</p>
@@ -137,7 +139,7 @@
 			</p>
 		{:else if view === 'log'}
 			<DataTable bind:this={table} grid={logGrid} sort={{ col: 0, dir: -1 }} />
-			<p class="muted small">Всички промени от началото на книгата и последните 20 000 действия в приложението на това устройство: отворени страници, архиви, файлове, отказани записи и грешки. Логът не се изпраща никъде и не влиза в архива.</p>
+			<p class="muted small">{t.place.log}</p>
 		{/if}
 	</section>
 </div>

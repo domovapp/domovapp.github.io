@@ -6,8 +6,9 @@ import { defineConfig } from 'vite';
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
 
-export default defineConfig({
-	define: { __VERSION__: JSON.stringify(version) },
+export default defineConfig(({ mode }) => ({
+	// --mode server: приложението говори с Domovapp Server, вместо да пази данните в браузъра.
+	define: { __VERSION__: JSON.stringify(version), __SERVER__: JSON.stringify(mode === 'server') },
 	plugins: [
 		sveltekit({
 			compilerOptions: {
@@ -23,5 +24,5 @@ export default defineConfig({
 			paths: { base: (process.env.BASE_PATH ?? '') as '' | `/${string}` }
 		})
 	],
-	test: { include: ['src/**/*.test.ts'] }
-});
+	test: { include: ['src/**/*.test.ts', 'server/**/*.test.ts'] }
+}));

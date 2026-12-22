@@ -9,6 +9,8 @@
 	import type { SharesRule } from '#lib/core/timeline.ts';
 	import type { Category, FundMethod, Method, Settings, UnitKind } from '#lib/core/types.ts';
 	import { createBook } from '#lib/store/book.svelte.ts';
+	import { SERVER } from '#lib/store/remote.ts';
+	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 	import KindPicker from '#lib/ui/KindPicker.svelte';
 	import SharesPicker from '#lib/ui/SharesPicker.svelte';
@@ -117,9 +119,9 @@
 		});
 		try {
 			await createBook(newId('es'), name.trim(), toEntries(items));
-		} catch {
+		} catch (e) {
 			saving = false;
-			return (error = 'Записът не успя. Браузърът може да е в частен режим или без свободно място.');
+			return (error = SERVER ? (e as Error).message : 'Записът не успя. Браузърът може да е в частен режим или без свободно място.');
 		}
 		goto(resolve('/app/units'));
 	}
@@ -130,7 +132,7 @@
 <div class="wrap narrow">
 	<header class="spread top"><Brand /><a class="btn" href={resolve('/')}>Отказ</a></header>
 	<h1 class="title">Нова етажна собственост</h1>
-	<p class="muted">Попълнете основното. Всичко може да се промени и по-късно. Данните остават само в този браузър. Имате данни в Excel или друго приложение? <a href={resolve('/import')}>Внесете ги</a></p>
+	<p class="muted">Попълнете основното. Всичко може да се промени и по-късно. {t.place.stay} Имате данни в Excel или друго приложение? <a href={resolve('/import')}>Внесете ги</a></p>
 
 	<form class="stack" onsubmit={create}>
 		<section class="card stack">

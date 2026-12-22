@@ -6,6 +6,7 @@ export interface EntryDetail {
 	n: number;
 	at: string;
 	by?: 'admin';
+	who?: string;
 	text: string;
 	/** „put expenses x12ab“ */
 	what: string;
@@ -23,7 +24,7 @@ function changed(was: object = {}, now: object = {}): string[] {
 
 export function explain(entries: Entry[]): EntryDetail[] {
 	let book: Book | null = null;
-	return entries.map(({ n, at, by, text, op }) => {
+	return entries.map(({ n, at, by, who, text, op }) => {
 		const before: Book | null = book;
 		const find = (c: string, id: string) => (((before as Record<string, unknown> | null)?.[c] ?? []) as Array<{ id: string }>).find((x) => x.id === id);
 		let what: string = op.t;
@@ -44,6 +45,6 @@ export function explain(entries: Entry[]): EntryDetail[] {
 			changes = [op.t === 'close' ? `charges: ${op.charges.length}` : `reason: ${op.reason}`];
 		}
 		book = apply(book, op);
-		return { n, at, ...(by ? { by } : {}), text, what, changes };
+		return { n, at, ...(by ? { by } : {}), ...(who ? { who } : {}), text, what, changes };
 	});
 }

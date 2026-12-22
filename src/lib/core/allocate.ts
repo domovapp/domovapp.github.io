@@ -1,4 +1,4 @@
-import type { Cents } from './money';
+import type { Cents } from './money.ts';
 
 /**
  * Разпределя сума по тегла по метода на най-големия остатък.

@@ -7,7 +7,9 @@ import type { Book } from '../core/types.ts';
 import { archive } from './archive.svelte.ts';
 import { log } from './log.ts';
 import { attach, detach, extract } from './people.ts';
+import { ApiError, remote, SERVER } from './remote.ts';
 import { role } from './role.svelte.ts';
+import { t } from '../texts/index.ts';
 import { ConflictError, getBook, requestPersist, saveBook, setCurrentId, type StoredBook } from './db.ts';
 
 class BookStore {
@@ -28,7 +30,7 @@ class BookStore {
 		this.loading = false;
 		if (this.rec) {
 			setCurrentId(this.rec.id);
-			log('book', `Отворена книга „${this.rec.name}“, ${this.rec.entries.length} записа`);
+			if (!SERVER) log('book', `Отворена книга „${this.rec.name}“, ${this.rec.entries.length} записа`);
 			archive.load(this.rec);
 		}
 		return !!this.rec;
@@ -67,6 +69,7 @@ class BookStore {
 	async run(items: Array<{ op: Op; text: string }>): Promise<string | null> {
 		if (!this.rec) return 'Няма отворена етажна собственост.';
 		if (this.saving) return 'Изчакайте, предишният запис още не е готов.';
+		if (SERVER) return this.send(items);
 		let book = replay(this.rec.entries);
 		const { items: clean, people } = detach(items, this.rec.people);
 		const at = new Date().toISOString();
@@ -88,15 +91,34 @@ class BookStore {
 		return failed;
 	}
 
+	/** Domovapp Server: сървърът проверява и записва, а тук само се добавя отговорът му. */
+	private async send(items: Array<{ op: Op; text: string }>): Promise<string | null> {
+		const rec = this.rec!;
+		if (rec.role === 'auditor') return t.sync.readOnly;
+		this.saving = true;
+		try {
+			const next = await remote.send(rec, items, role.admin);
+			if (typeof next === 'string') return next;
+			this.rec = next;
+			return null;
+		} catch (e) {
+			// Друг човек е записал преди това: показваме неговото.
+			if (e instanceof ApiError && e.status === 409) this.rec = (await getBook(rec.id).catch(() => undefined)) ?? rec;
+			return (e as Error).message;
+		} finally {
+			this.saving = false;
+		}
+	}
+
 	async markBackup() {
-		if (!this.rec) return;
+		if (!this.rec || SERVER) return;
 		await this.save({ ...this.rec, lastBackup: new Date().toISOString(), backupEntries: this.rec.entries.length });
 	}
 
 	/** Нужно ли е напомняне за архив (EF-12). */
 	needsBackup = $derived.by(() => {
 		const r = this.rec;
-		if (!r || r.entries.length <= 1 || archive.state === 'on') return false;
+		if (SERVER || !r || r.entries.length <= 1 || archive.state === 'on') return false;
 		if (!r.lastBackup) return true;
 		const old = Date.now() - new Date(r.lastBackup).getTime() > 7 * 864e5;
 		return old && (r.backupEntries ?? 0) < r.entries.length;
@@ -109,6 +131,6 @@ export async function createBook(id: string, name: string, entries: Entry[]): Pr
 	const rec: StoredBook = { id, name, ...extract(entries), updatedAt: new Date().toISOString() };
 	await saveBook(rec);
 	setCurrentId(id);
-	log('book', `Създадена книга „${name}“, ${entries.length} записа`);
+	if (!SERVER) log('book', `Създадена книга „${name}“, ${entries.length} записа`);
 	requestPersist();
 }

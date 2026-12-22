@@ -9,14 +9,16 @@
 	import { currentId, onOtherTab } from '#lib/store/db.ts';
 	import { log } from '#lib/store/log.ts';
 	import { role } from '#lib/store/role.svelte.ts';
+	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 
 	let { children } = $props();
 
 	onMount(() => {
-		store.load(currentId()).then((found) => {
-			if (!found) goto(resolve('/'));
-		});
+		store.load(currentId()).then(
+			(found) => void (found || goto(resolve('/'))),
+			() => void goto(resolve('/'))
+		);
 		return onOtherTab((id) => store.refresh(id));
 	});
 
@@ -68,6 +70,7 @@
 				{/each}
 			</nav>
 		</header>
+		{#if store.rec?.role === 'auditor'}<p class="notice bk">{t.sync.readOnly}</p>{/if}
 		{#if role.admin && !active('/app/table')}
 			<div class="notice warn spread bk"><span>Режим „Администратор“: приключените месеци не са заключени за вас.</span><button class="btn small" onclick={leave}>Изход от режима</button></div>
 		{/if}

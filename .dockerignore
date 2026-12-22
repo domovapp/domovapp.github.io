@@ -1,0 +1,9 @@
+.git
+.github
+.svelte-kit
+build
+data
+node_modules
+scripts
+docs
+**/*.test.ts

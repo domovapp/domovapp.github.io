@@ -1,0 +1,501 @@
+/**
+ * Domovapp Server: същото ядро като в браузъра, но решава сървърът. Всяка промяна минава през check()
+ * тук, приключеният месец се смята тук, а времето и човекът се записват от сървъра.
+ */
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { extname, join, relative, sep } from 'node:path';
+import { unlock } from '../src/lib/core/fix.ts';
+import { chargesForMonth, summarize } from '../src/lib/core/ledger.ts';
+import { todayIso } from '../src/lib/core/months.ts';
+import { apply, check, replay, type Entry, type Op } from '../src/lib/core/ops.ts';
+import type { Book } from '../src/lib/core/types.ts';
+import { attach, detach, extract, type People } from '../src/lib/store/people.ts';
+import { checkPassword, hashPassword, Limiter, MIN_PASSWORD, setupCode } from './auth.ts';
+import { newId, Store, type Role, type User } from './db.ts';
+import { say } from './texts.ts';
+
+export interface Options {
+	data: string;
+	/** Папката с готовото приложение (npm run build). */
+	web?: string;
+	version: string;
+	/** Адресът отвън, напр. https://vhod.example.com. Нужен е зад прокси. */
+	url?: string;
+	/** Вярва на X-Forwarded-For за адреса на посетителя. */
+	proxy?: boolean;
+}
+
+class Fail extends Error {
+	status: number;
+	constructor(status: number, message: string) {
+		super(message);
+		this.status = status;
+	}
+}
+
+const SESSION_DAYS = 30;
+const INVITE_DAYS = 14;
+const COOKIE = 'dv';
+const COLLS = new Set(['buildings', 'entrances', 'units', 'categories', 'expenses', 'payments', 'transfers', 'incomes', 'ownerChanges']);
+const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+const HEADERS = {
+	'X-Content-Type-Options': 'nosniff',
+	'Referrer-Policy': 'no-referrer',
+	'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+};
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const emailOf = (v: unknown) => {
+	const e = str(v).toLowerCase();
+	if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Fail(400, say.badEmail);
+	return e;
+};
+const passwordOf = (v: unknown) => {
+	if (typeof v !== 'string' || v.length < MIN_PASSWORD || v.length > 200) throw new Fail(400, say.shortPassword(MIN_PASSWORD));
+	return v;
+};
+const nameOf = (v: unknown) => {
+	const n = str(v, 100);
+	if (!n) throw new Fail(400, say.needName);
+	return n;
+};
+
+/** Само познати операции с познати таблици. Останалото решава check(). */
+function readOp(v: unknown): Op {
+	const bad = () => new Fail(400, say.badRequest);
+	if (!isObj(v)) throw bad();
+	const id = (x: unknown) => typeof x === 'string' && x.length > 0 && x.length < 100;
+	const month = (x: unknown) => typeof x === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(x);
+	const ok =
+		((v.t === 'init' || v.t === 'settings') && isObj(v.settings)) ||
+		(v.t === 'put' && COLLS.has(v.c as string) && isObj(v.r) && id(v.r.id)) ||
+		(v.t === 'del' && COLLS.has(v.c as string) && id(v.id)) ||
+		(v.t === 'reverse' && id(v.id) && typeof v.reason === 'string') ||
+		(v.t === 'reopen' && month(v.month) && typeof v.reason === 'string') ||
+		(v.t === 'close' && month(v.month) && Array.isArray(v.charges));
+	if (!ok) throw bad();
+	return v as unknown as Op;
+}
+
+export function createApp(o: Options) {
+	const store = new Store(o.data);
+	const byLogin = new Limiter(5, 15);
+	const byIp = new Limiter(30, 15);
+	/** Книгите, изчислени от историята. Ключът е и по rev, за да не остарее. */
+	const cache = new Map<string, { rev: number; book: Book; n: number }>();
+	let code = '';
+
+	// ── Файловете на приложението: известни са от началото, затова чужд път не може да се поиска. ──
+	const files = new Map<string, string>();
+	if (o.web) {
+		const walk = (dir: string) => {
+			for (const f of readdirSync(dir, { withFileTypes: true })) {
+				const p = join(dir, f.name);
+				if (f.isDirectory()) walk(p);
+				else files.set(`/${relative(o.web!, p).split(sep).join('/')}`, p);
+			}
+		};
+		walk(o.web);
+	}
+
+	function bookNow(id: string) {
+		const row = store.book(id);
+		if (!row) throw new Fail(404, say.bookGone);
+		let c = cache.get(id);
+		if (!c || c.rev !== row.rev) {
+			const entries = store.entries(id);
+			c = { rev: row.rev, book: replay(entries)!, n: entries.length };
+			cache.set(id, c);
+		}
+		return { row, book: c.book, n: c.n };
+	}
+
+	interface Ctx {
+		req: IncomingMessage;
+		res: ServerResponse;
+		user: User | null;
+		key: string;
+		ip: string;
+		body: Record<string, unknown>;
+	}
+	const need = (c: Ctx): User => {
+		if (!c.user) throw new Fail(401, say.needLogin);
+		return c.user;
+	};
+	const needAdmin = (c: Ctx): User => {
+		const u = need(c);
+		if (!u.admin) throw new Fail(403, say.forbidden);
+		return u;
+	};
+	/** Ролята на човека в книгата. Без достъп отговорът е същият като за книга, която я няма. */
+	function access(c: Ctx, book: string, write = false): { user: User; role: Role } {
+		const user = need(c);
+		const role = store.role(book, user.id) ?? (user.admin ? 'manager' : undefined);
+		if (!role || !store.book(book)) throw new Fail(404, say.bookGone);
+		if (write && role !== 'manager') throw new Fail(403, say.readOnly);
+		return { user, role };
+	}
+	const note = (c: Ctx, kind: string, text: string, book?: string, admin = false, user = c.user) => store.log(kind, text, { user: user?.id, book, ip: c.ip, admin });
+
+	const secure = (req: IncomingMessage) => (o.url ? o.url.startsWith('https:') : !!o.proxy && req.headers['x-forwarded-proto'] === 'https');
+	const cookie = (c: Ctx, value: string, days: number) => c.res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days * 86400}${secure(c.req) ? '; Secure' : ''}`);
+	function enter(c: Ctx, user: User) {
+		cookie(c, store.addSession(user.id, SESSION_DAYS, String(c.req.headers['user-agent'] ?? '')), SESSION_DAYS);
+		return me(user);
+	}
+	const me = (u: User) => ({ user: { id: u.id, name: u.name, email: u.email, admin: !!u.admin, manages: !!u.admin || store.managesAny(u.id) } });
+
+	const link = (key: string) => `/login#${key}`;
+	const members = (id: string) => store.members(id).map((m) => ({ ...m, pending: !!m.pending }));
+
+	/** Проверява историята от архив или внасяне: чете се цялата и книгата се смята. */
+	function readHistory(v: unknown, people: unknown) {
+		if (!Array.isArray(v) || !v.length || v.length > 500_000) throw new Fail(400, say.badBook);
+		const list = v.map((e, i): Entry => {
+			if (!isObj(e)) throw new Fail(400, say.badBook);
+			const at = str(e.at, 40);
+			return { n: i + 1, at: Number.isNaN(Date.parse(at)) ? new Date().toISOString() : at, text: str(e.text, 2000), ...(e.by === 'admin' ? { by: 'admin' as const } : {}), op: readOp(e.op) };
+		});
+		const out = isObj(people) ? { entries: list, people: people as People } : extract(list);
+		try {
+			const book = replay(out.entries);
+			if (!book?.settings.name) throw new Error();
+			summarize(attach(book, out.people)!);
+			return { ...out, name: book.settings.name };
+		} catch {
+			throw new Fail(400, say.badBook);
+		}
+	}
+
+	type Handler = (c: Ctx, id: string, sub: string) => unknown | Promise<unknown>;
+	const routes: Record<string, Handler> = {
+		'GET health': () => ({ ok: true, version: o.version }),
+
+		// ── Вход ──
+		'GET session': (c) => {
+			if (!store.hasUsers()) return { setup: true };
+			return c.user ? me(c.user) : {};
+		},
+		'POST setup': async (c) => {
+			if (store.hasUsers()) throw new Fail(409, say.alreadySetUp);
+			const wait = byIp.wait(c.ip);
+			if (wait) throw new Fail(429, say.wait(wait));
+			if (!code || str(c.body.code).toUpperCase().replace(/[^A-Z0-9]/g, '') !== code.replace(/-/g, '')) {
+				byIp.fail(c.ip);
+				throw new Fail(403, say.wrongCode);
+			}
+			const email = emailOf(c.body.email);
+			const name = nameOf(c.body.name);
+			const pass = await hashPassword(passwordOf(c.body.password));
+			if (store.hasUsers()) throw new Fail(409, say.alreadySetUp);
+			const user = store.addUser(email, name, pass, true);
+			code = '';
+			note(c, 'app', say.log.setup(email), undefined, true, user);
+			return enter(c, user);
+		},
+		'POST login': async (c) => {
+			const email = str(c.body.email).toLowerCase();
+			const wait = Math.max(byLogin.wait(email), byIp.wait(c.ip));
+			if (wait) {
+				note(c, 'refused', say.log.blocked(email));
+				throw new Fail(429, say.wait(wait));
+			}
+			const user = store.userByEmail(email);
+			if (!(await checkPassword(typeof c.body.password === 'string' ? c.body.password.slice(0, 200) : '', user?.pass))) {
+				byLogin.fail(email);
+				byIp.fail(c.ip);
+				note(c, 'refused', say.log.failed(email));
+				throw new Fail(401, say.wrongLogin);
+			}
+			byLogin.clear(email);
+			note(c, 'role', say.log.login, undefined, false, user!);
+			return enter(c, user!);
+		},
+		'POST logout': (c) => {
+			if (c.user) note(c, 'role', say.log.logout);
+			store.endSession(c.key);
+			cookie(c, '', 0);
+			return {};
+		},
+		/** Кой е поканен — преди да си избере парола. */
+		'POST invited': (c) => {
+			const u = store.token(str(c.body.token));
+			if (!u) throw new Fail(410, say.badLink);
+			return { name: u.name, email: u.email };
+		},
+		'POST join': async (c) => {
+			const key = str(c.body.token);
+			const u = store.token(key);
+			if (!u) throw new Fail(410, say.badLink);
+			const pass = await hashPassword(passwordOf(c.body.password));
+			if (!store.token(key)) throw new Fail(410, say.badLink);
+			store.tx(() => {
+				store.useToken(key);
+				store.setPassword(u.id, pass);
+				if (str(c.body.name)) store.rename(u.id, nameOf(c.body.name));
+				store.endSessions(u.id);
+			});
+			byLogin.clear(u.email ?? '');
+			note(c, 'role', say.log.joined, undefined, false, u);
+			return enter(c, store.user(u.id)!);
+		},
+		'POST password': async (c) => {
+			const u = need(c);
+			if (byLogin.wait(u.email ?? '')) throw new Fail(429, say.wait(byLogin.wait(u.email ?? '')));
+			if (!(await checkPassword(String(c.body.old ?? ''), u.pass))) {
+				byLogin.fail(u.email ?? '');
+				throw new Fail(403, say.wrongLogin);
+			}
+			const pass = await hashPassword(passwordOf(c.body.password));
+			store.setPassword(u.id, pass);
+			// Другите устройства излизат; това остава.
+			store.endSessions(u.id);
+			note(c, 'role', say.log.password);
+			return enter(c, store.user(u.id)!);
+		},
+
+		// ── Книги ──
+		'GET books': (c) => store.books(need(c)).map((b) => ({ ...b, role: b.role ?? 'manager' })),
+		'POST books': (c) => {
+			const u = need(c);
+			if (!u.admin && !store.managesAny(u.id)) throw new Fail(403, say.forbidden);
+			const h = readHistory(c.body.entries, c.body.people);
+			const id = /^[\w-]{3,60}$/.test(str(c.body.id)) ? str(c.body.id) : newId('es');
+			const old = store.book(id);
+			if (old) {
+				access(c, id, true);
+				if (c.body.replace !== true) throw new Fail(409, say.exists);
+				const dir = join(o.data, 'backups');
+				mkdirSync(dir, { recursive: true });
+				writeFileSync(join(dir, `${id}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`), JSON.stringify(archiveOf(id)), { mode: 0o600 });
+			} else if (store.taken(id)) store.retire(id);
+			store.tx(() => {
+				const team = old ? store.members(id).filter((m) => !m.until) : [];
+				if (old) store.retire(id);
+				store.addBook(id, h.name, h.people);
+				store.addEntries(id, h.entries, null);
+				for (const m of team) store.addMember(id, m.user, m.role);
+				if (!team.some((m) => m.user === u.id)) store.addMember(id, u.id, 'manager');
+			});
+			cache.delete(id);
+			note(c, 'book', old ? say.log.replaced(h.name) : say.log.created(h.name, h.entries.length), id);
+			return { id };
+		},
+		'GET books/:id': (c, id) => {
+			const { role } = access(c, id);
+			const row = store.book(id)!;
+			note(c, 'book', say.log.opened(row.name), id);
+			return { id, name: row.name, rev: row.rev, updatedAt: row.updated, people: JSON.parse(row.people), entries: store.entries(id), role };
+		},
+		'GET books/:id/rev': (c, id) => {
+			access(c, id);
+			return { rev: store.book(id)!.rev };
+		},
+		'POST books/:id/ops': (c, id) => {
+			const { user } = access(c, id, true);
+			const admin = c.body.admin === true && !!user.admin;
+			const { row, book: start, n } = bookNow(id);
+			if (c.body.rev !== row.rev) throw new Fail(409, say.conflict);
+			if (!Array.isArray(c.body.items) || !c.body.items.length || c.body.items.length > 5000) throw new Fail(400, say.badRequest);
+			const at = new Date().toISOString();
+			const today = todayIso();
+			const asked = c.body.items.map((x: unknown) => ({ op: readOp(isObj(x) ? x.op : null), text: str(isObj(x) ? x.text : '', 2000) }));
+			const { items, people } = detach(asked, JSON.parse(row.people));
+
+			let book = start;
+			const plan: typeof items = [];
+			for (const { op, text } of items) {
+				if (op.t === 'init') throw new Fail(400, say.badRequest);
+				// Времето и дяловете ги дава сървърът, а не браузърът.
+				if (op.t === 'close') plan.push({ op: { ...op, at, charges: chargesForMonth(plan.length ? plan.reduce((b, x) => apply(b, x.op), book) : book, op.month) }, text });
+				else plan.push({ op: op.t === 'reverse' || op.t === 'reopen' ? { ...op, at } : op, text });
+			}
+			const added: Entry[] = [];
+			for (const { op, text } of admin ? unlock(book, plan, at, today) : plan) {
+				const err = check(book, op, today);
+				if (err) {
+					note(c, 'refused', say.log.refused(text, err), id, admin);
+					return { error: err };
+				}
+				book = apply(book, op);
+				added.push({ n: n + added.length + 1, at, text, ...(admin ? { by: 'admin' as const } : {}), op });
+			}
+			store.tx(() => {
+				store.addEntries(id, added, user.id);
+				store.touch(id, book.settings.name, people, at);
+			});
+			cache.set(id, { rev: row.rev + 1, book, n: n + added.length });
+			return { rev: row.rev + 1, name: book.settings.name, updatedAt: at, people, added: added.map((e) => ({ ...e, who: user.name })) };
+		},
+		'DELETE books/:id': (c, id) => {
+			needAdmin(c);
+			const row = store.book(id);
+			if (!row) throw new Fail(404, say.bookGone);
+			store.remove(id);
+			cache.delete(id);
+			note(c, 'book', say.log.deleted(row.name), id, true);
+			return {};
+		},
+
+		// ── Достъп ──
+		'GET books/:id/members': (c, id) => {
+			access(c, id);
+			return members(id);
+		},
+		'POST books/:id/members': (c, id) => {
+			access(c, id, true);
+			const role: Role = c.body.role === 'auditor' ? 'auditor' : 'manager';
+			const email = emailOf(c.body.email);
+			let u = store.userByEmail(email);
+			if (u && store.role(id, u.id)) throw new Fail(409, say.already);
+			u ??= store.addUser(email, nameOf(c.body.name), null);
+			store.addMember(id, u.id, role);
+			note(c, 'role', say.log.member(email, say.role[role]), id);
+			return { members: members(id), link: u.pass ? null : link(store.addToken(u.id, INVITE_DAYS)) };
+		},
+		/** Нова връзка за покана, която още не е приета. */
+		'POST books/:id/invite': (c, id) => {
+			access(c, id, true);
+			const m = store.members(id).find((x) => x.id === c.body.member && !x.until);
+			if (!m || !m.pending) throw new Fail(404, say.notFound);
+			return { link: link(store.addToken(m.user, INVITE_DAYS)) };
+		},
+		'POST books/:id/unmember': (c, id) => {
+			access(c, id, true);
+			const active = store.members(id).filter((x) => !x.until);
+			const m = active.find((x) => x.id === c.body.member);
+			if (!m) throw new Fail(404, say.notFound);
+			if (m.role === 'manager' && active.filter((x) => x.role === 'manager').length === 1) throw new Fail(409, say.lastManager);
+			store.endMember(m.id);
+			note(c, 'role', say.log.unmember(m.email ?? m.name), id);
+			return { members: members(id) };
+		},
+
+		// ── Лог ──
+		'GET books/:id/log': (c, id) => {
+			needAdmin(c);
+			return store.readLog(id);
+		},
+		'POST log': (c) => {
+			const u = need(c);
+			const kind = str(c.body.kind, 20);
+			const book = str(c.body.book, 100);
+			if (['page', 'app', 'file', 'archive', 'role', 'error'].includes(kind)) note(c, kind, str(c.body.text, 2000), book && store.role(book, u.id) ? book : undefined, c.body.admin === true && !!u.admin);
+			return {};
+		},
+		'DELETE log': (c) => {
+			needAdmin(c);
+			store.clearLog();
+			note(c, 'role', say.log.cleared, undefined, true);
+			return {};
+		}
+	};
+
+	/** Същият файл като „Изтегли архив“ в приложението. */
+	function archiveOf(id: string) {
+		const row = store.book(id)!;
+		return { format: 'domovapp', version: 6, exportedAt: new Date().toISOString(), book: { id, name: row.name, entries: store.entries(id).map(({ who: _, ...e }) => e), people: JSON.parse(row.people) } };
+	}
+
+	async function readBody(req: IncomingMessage, max: number): Promise<Record<string, unknown>> {
+		// Чужда страница не може да прати application/json без разрешение, което не даваме.
+		if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new Fail(415, say.badRequest);
+		const parts: Buffer[] = [];
+		let size = 0;
+		for await (const p of req as AsyncIterable<Buffer>) {
+			size += p.length;
+			if (size > max) throw new Fail(413, say.tooBig);
+			parts.push(p);
+		}
+		try {
+			const v: unknown = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}');
+			if (isObj(v)) return v;
+		} catch {
+			// пада към грешката отдолу
+		}
+		throw new Fail(400, say.badRequest);
+	}
+
+	function sameOrigin(req: IncomingMessage): boolean {
+		const origin = req.headers.origin;
+		if (!origin) return true;
+		try {
+			const host = new URL(origin).host;
+			return host === req.headers.host || (!!o.url && host === new URL(o.url).host);
+		} catch {
+			return false;
+		}
+	}
+
+	function serveFile(req: IncomingMessage, res: ServerResponse, path: string) {
+		const clean = path.length > 1 ? path.replace(/\/$/, '') : path;
+		const hit = files.get(clean === '/' ? '/index.html' : clean) ?? files.get(`${clean}.html`);
+		const file = hit ?? files.get('/404.html');
+		if (!file) return void res.writeHead(404, HEADERS).end();
+		const info = statSync(file);
+		const tag = `"${info.size.toString(36)}-${info.mtimeMs.toString(36)}"`;
+		const cache = clean.includes('/immutable/') ? 'public, max-age=31536000, immutable' : 'no-cache';
+		if (hit && req.headers['if-none-match'] === tag) return void res.writeHead(304, { ETag: tag, 'Cache-Control': cache }).end();
+		res.writeHead(hit ? 200 : 404, { ...HEADERS, 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Content-Length': info.size, ETag: tag, 'Cache-Control': cache });
+		res.end(req.method === 'HEAD' ? undefined : readFileSync(file));
+	}
+
+	const server = createServer(async (req, res) => {
+		const send = (status: number, v: unknown) => {
+			if (res.headersSent) return void res.end();
+			res.writeHead(status, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(JSON.stringify(v));
+		};
+		let c: Ctx | undefined;
+		try {
+			let path: string;
+			try {
+				path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+			} catch {
+				throw new Fail(400, say.badRequest);
+			}
+			if (!path.startsWith('/api/')) {
+				if (req.method !== 'GET' && req.method !== 'HEAD') return void res.writeHead(405, HEADERS).end();
+				return serveFile(req, res, path);
+			}
+			const [a, id = '', sub = ''] = path.slice(5).split('/');
+			const run = routes[`${req.method} ${a}${id ? '/:id' : ''}${sub ? `/${sub}` : ''}`];
+			if (!run) throw new Fail(404, say.notFound);
+			if (req.method !== 'GET' && !sameOrigin(req)) throw new Fail(403, say.forbidden);
+			const key = /(?:^|;\s*)dv=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';
+			const s = key ? store.session(key) : undefined;
+			const ip = (o.proxy && String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)?.trim()) || req.socket.remoteAddress || '';
+			c = { req, res, key, ip, user: s ?? null, body: {} };
+			// Който ползва приложението, не излиза сам след месец.
+			if (s && s.expires - Date.now() < (SESSION_DAYS - 1) * 864e5) {
+				store.extend(key, SESSION_DAYS);
+				cookie(c, key, SESSION_DAYS);
+			}
+			if (req.method === 'POST') c.body = await readBody(req, a === 'books' && !id ? 60_000_000 : 3_000_000);
+			send(200, await run(c, id, sub));
+		} catch (e) {
+			if (e instanceof Fail) return send(e.status, { error: e.message });
+			console.error(e);
+			try {
+				store.log('error', `${req.method} ${(req.url ?? '').split('?')[0]}: ${(e as Error).stack ?? e}`, { user: c?.user?.id, ip: c?.ip });
+			} catch {
+				// Базата не пише; грешката е на екрана на сървъра.
+			}
+			send(500, { error: say.broken });
+		}
+	});
+
+	return {
+		server,
+		store,
+		/** Код за първото влизане, докато няма хора. */
+		firstCode: () => (store.hasUsers() ? '' : (code ||= setupCode())),
+		/** Връзка за нова парола — от командния ред на сървъра. */
+		resetLink(email: string): string | null {
+			const u = store.userByEmail(email.trim().toLowerCase());
+			return u ? link(store.addToken(u.id, 1)) : null;
+		},
+		archiveOf
+	};
+}

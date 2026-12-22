@@ -10,6 +10,7 @@
 	import { readFile, readText } from '#lib/import/read.ts';
 	import { bodyStart, categoriesIn, compareBalances, compareDues, fieldsFor, firstMonth, guess, guessExempt, guessMethod, guessPayer, hasBalances, hasExtras, headMonth, isGrid, lastMonth, mapColumns, PAYER, TABLE_KIND, translate, type Payer, type Table, type TableKind, type Translated } from '#lib/import/tables.ts';
 	import type { Cell, Sheet } from '#lib/import/xlsx.ts';
+	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 	import CopyText from '#lib/ui/CopyText.svelte';
 	import DropZone from '#lib/ui/DropZone.svelte';
@@ -160,7 +161,7 @@
 <div class="wrap narrow">
 	<header class="spread top"><Brand /><a class="btn" href={resolve('/import')}>Назад</a></header>
 	<h1 class="title">Друго приложение или моя таблица</h1>
-	<p class="muted">Domovapp разпознава колоните, а вие само проверявате. Файловете се четат в този браузър и не се изпращат никъде.</p>
+	<p class="muted">Domovapp разпознава колоните, а вие само проверявате. {t.place.nothingLeaves}</p>
 
 	<div class="stack">
 		<section class="card stack">

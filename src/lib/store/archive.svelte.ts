@@ -6,6 +6,7 @@
 import { backupFileName, backupText } from './backup.ts';
 import { listBooks, type StoredBook } from './db.ts';
 import { log } from './log.ts';
+import { SERVER } from './remote.ts';
 
 type Permission = 'granted' | 'denied' | 'prompt';
 interface Folder extends FileSystemDirectoryHandle {
@@ -55,7 +56,7 @@ class Archive {
 	readonly folderName = $derived(this.rec?.folder.name ?? '');
 	readonly lastAt = $derived(this.rec?.lastAt);
 	get supported() {
-		return typeof window !== 'undefined' && 'showDirectoryPicker' in window;
+		return !SERVER && typeof window !== 'undefined' && 'showDirectoryPicker' in window;
 	}
 
 	/** При отваряне на книга: има ли папка и позволено ли е да се пише в нея. */

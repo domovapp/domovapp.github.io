@@ -5,15 +5,31 @@
 	import type { LayoutProps } from './$types';
 
 	import { onMount } from 'svelte';
-	import { afterNavigate } from '$app/navigation';
-	import { updated } from '$app/state';
-	import { log, trimLog } from '#lib/store/log.ts';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page, updated } from '$app/state';
+	import { flushLog, log, trimLog } from '#lib/store/log.ts';
+	import { SERVER, whenExpired } from '#lib/store/remote.ts';
+	import { session } from '#lib/store/session.svelte.ts';
+	import { t } from '#lib/texts/index.ts';
 	import { applyUpdate } from '#lib/ui/update.ts';
+	import UserBar from '#lib/ui/UserBar.svelte';
 
 	let { children }: LayoutProps = $props();
 
 	// Технически лог (RG-56): само пътят на страницата, без номера и имена в адреса.
-	onMount(() => {
+	const atLogin = $derived(page.url.pathname.startsWith(resolve('/login')));
+	$effect(() => {
+		if (!SERVER || !session.ready) return;
+		if (!session.me && !atLogin) goto(resolve('/login'));
+		else if (session.me && atLogin && !location.hash) goto(resolve('/'));
+	});
+	onMount(async () => {
+		if (SERVER) {
+			whenExpired(() => session.gone());
+			await session.load();
+			flushLog();
+		}
 		log('app', `Отворено приложение, версия ${__VERSION__}, ${navigator.userAgent}`);
 		trimLog();
 	});
@@ -32,7 +48,12 @@
 {#if updated.current}
 	<p class="update"><span>Има нова версия на Domovapp.</span><button class="btn small" onclick={applyUpdate}>Обнови</button></p>
 {/if}
-{@render children()}
+{#if !session.ready}
+	<p class="wrap muted">{t.login.loading}</p>
+{:else if !SERVER || session.me || atLogin}
+	{#if SERVER && !atLogin}<UserBar />{/if}
+	{@render children()}
+{/if}
 
 <style>
 	.update {

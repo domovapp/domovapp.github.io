@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { asset, resolve } from '$app/paths';
+	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 </script>
 
@@ -8,7 +9,7 @@
 <div class="wrap narrow">
 	<header class="spread top"><Brand /><a class="btn" href={resolve('/')}>Отказ</a></header>
 	<h1 class="title">Откъде идват данните ви?</h1>
-	<p class="muted">Навсякъде първо виждате проверка и преглед. Нищо не се записва, преди да потвърдите, и нищо не излиза от този браузър.</p>
+	<p class="muted">Навсякъде първо виждате проверка и преглед. Нищо не се записва, преди да потвърдите. {t.place.nothingLeaves}</p>
 
 	<ul class="ways">
 		<li class="card">

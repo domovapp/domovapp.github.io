@@ -23,7 +23,7 @@ export function backupText(rec: StoredBook, withPeople = true): string {
 		format: 'domovapp',
 		version: FORMAT_VERSION,
 		exportedAt: new Date().toISOString(),
-		book: { id: rec.id, name: rec.name, entries: rec.entries, people: withPeople ? rec.people : {} }
+		book: { id: rec.id, name: rec.name, entries: rec.entries.map(({ who: _, ...e }) => e), people: withPeople ? rec.people : {} }
 	};
 	return JSON.stringify(data, null, 1);
 }

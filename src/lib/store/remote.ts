@@ -1,0 +1,93 @@
+/** Връзка с Domovapp Server. В Personal (SERVER = false) този код не се ползва. */
+import type { Entry, Op } from '../core/ops.ts';
+import { t } from '../texts/index.ts';
+import type { StoredBook } from './db.ts';
+import type { People } from './people.ts';
+
+export const SERVER = __SERVER__;
+
+export class ApiError extends Error {
+	status: number;
+	constructor(status: number, message: string) {
+		super(message);
+		this.status = status;
+	}
+}
+
+export interface Me {
+	id: string;
+	name: string;
+	email: string;
+	/** Технически профил: пълни права. */
+	admin: boolean;
+	/** Може да създава етажни собствености. */
+	manages: boolean;
+}
+export type BookRole = 'manager' | 'auditor';
+export interface Member {
+	id: number;
+	name: string;
+	email: string | null;
+	role: BookRole;
+	since: string;
+	until: string | null;
+	pending: boolean;
+}
+
+/** Къде да отиде човек, който вече не е влязъл. Слага се от src/routes/+layout.svelte. */
+let onExpired = () => {};
+export const whenExpired = (fn: () => void) => (onExpired = fn);
+
+export async function api<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+	let r: Response;
+	try {
+		r = await fetch(`/api/${path}`, { method, ...(method === 'POST' ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) } : {}) });
+	} catch {
+		throw new ApiError(0, t.login.offline);
+	}
+	const v = (await r.json().catch(() => ({}))) as T & { error?: string };
+	if (r.ok) return v;
+	if (r.status === 401 && path !== 'login') onExpired();
+	throw new ApiError(r.status, v.error ?? t.login.offline);
+}
+
+/** Последната видяна версия на всяка книга — за да се познае чужда промяна. */
+const seen = new Map<string, number>();
+
+export const remote = {
+	list: () => api<Array<{ id: string; name: string; updated: string; role: BookRole }>>('GET', 'books').then((l) => l.map((b): StoredBook => ({ id: b.id, name: b.name, updatedAt: b.updated, entries: [], role: b.role }))),
+	async get(id: string): Promise<StoredBook | undefined> {
+		try {
+			const b = await api<StoredBook>('GET', `books/${encodeURIComponent(id)}`);
+			seen.set(id, b.rev ?? 0);
+			return b;
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) return undefined;
+			throw e;
+		}
+	},
+	create: (b: StoredBook, replace: boolean) => api<{ id: string }>('POST', 'books', { id: b.id, entries: b.entries, people: b.people, replace }),
+	remove: (id: string) => api('DELETE', `books/${encodeURIComponent(id)}`),
+	/** Праща промените. Проверките, времето и номерата са на сървъра. */
+	async send(b: StoredBook, items: Array<{ op: Op; text: string }>, admin: boolean): Promise<StoredBook | string> {
+		const r = await api<{ error?: string; rev: number; name: string; updatedAt: string; people: People; added: Entry[] }>('POST', `books/${encodeURIComponent(b.id)}/ops`, { rev: b.rev, items, admin });
+		if (r.error) return r.error;
+		seen.set(b.id, r.rev);
+		return { ...b, rev: r.rev, name: r.name, updatedAt: r.updatedAt, people: r.people, entries: [...b.entries, ...r.added] };
+	},
+	/** Пита на 20 секунди и при връщане в прозореца дали някой друг е променил книгата. */
+	watch(current: () => string | null, fn: (id: string) => void): () => void {
+		const look = async () => {
+			const id = current();
+			if (!id || document.hidden || !seen.has(id)) return;
+			const r = await api<{ rev: number }>('GET', `books/${encodeURIComponent(id)}/rev`).catch(() => null);
+			if (r && r.rev > (seen.get(id) ?? 0)) fn(id);
+		};
+		const timer = setInterval(look, 20_000);
+		addEventListener('focus', look);
+		return () => {
+			clearInterval(timer);
+			removeEventListener('focus', look);
+		};
+	}
+};

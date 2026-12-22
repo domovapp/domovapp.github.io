@@ -3,6 +3,8 @@
 declare global {
 	/** Версията от package.json (vite.config.ts). */
 	const __VERSION__: string;
+	/** Направено ли е за Domovapp Server (npm run build:server). */
+	const __SERVER__: boolean;
 	namespace App {
 		// interface Error {}
 		// interface Locals {}

@@ -71,3 +71,9 @@ jobs:
             org.opencontainers.image.description=Domovapp Server: домова книга за всеки вход
             org.opencontainers.image.licenses=AGPL-3.0-only
           cache-from: type=gha
+      - if: github.ref == 'refs/heads/main'
+        name: Всеки може да го изтегли, без профил
+        run: |
+          export DOCKER_CONFIG=$(mktemp -d)
+          docker pull ghcr.io/domovapp/domovapp-server:latest
+          docker pull ${{ env.IMAGE }}:${{ steps.v.outputs.version }}

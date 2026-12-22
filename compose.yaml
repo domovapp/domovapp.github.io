@@ -3,8 +3,7 @@
 services:
   domovapp:
     image: ghcr.io/domovapp/domovapp-server:latest
-    # Ако готовият образ не може да се изтегли, Docker го прави сам от кода (няколко минути).
-    build: https://github.com/domovapp/domovapp.github.io.git
+    # Искате точно определена версия? Вместо latest напишете номера ѝ, напр. 0.7.0.
     restart: unless-stopped
     ports:
       - '8080:8080'

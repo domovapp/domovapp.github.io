@@ -26,21 +26,26 @@ CHECK = """() => {
 }"""
 
 
+children = []
+
+
 def watch(minutes=6):
     """Ако проверката увисне, казва на кой ред е и спира. В GitHub редът се вижда и без лога."""
-    import faulthandler
     import os
-    import sys
     import threading
     import traceback
 
-    main = threading.main_thread().ident
+    from greenlet import getcurrent
+
+    main = getcurrent()
 
     def late():
-        # Кодът на Playwright е в други стекове: търси се нашият файл във всички.
-        rows = [f'{os.path.basename(f.filename)}:{f.lineno} {f.line}' for frame in sys._current_frames().values() for f in traceback.extract_stack(frame) if 'scripts' in f.filename]
-        print(f'::error title=Проверката увисна::{" | ".join(rows) or main}', flush=True)
-        faulthandler.dump_traceback(all_threads=True)
+        # Playwright работи в друг greenlet, затова нашият ред е в спрения.
+        rows = [f'ред {f.lineno}: {f.line}' for f in traceback.extract_stack(main.gr_frame) if 'scripts' in f.filename]
+        print(f'::error title=Проверката увисна::{" | ".join(rows)}', flush=True)
+        # Пуснатият сървър не бива да остане сам.
+        for p in children:
+            p.kill()
         os._exit(3)
 
     t = threading.Timer(minutes * 60, late)

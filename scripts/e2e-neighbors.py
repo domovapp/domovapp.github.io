@@ -20,7 +20,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import CHECK, SIZES, github, watch
+from screens import CHECK, SIZES, children, github, watch
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -90,6 +90,7 @@ threading.Thread(target=post.serve_forever, daemon=True).start()
 
 env = {**os.environ, 'PORT': str(PORT), 'DATA_DIR': tempfile.mkdtemp()}
 proc = subprocess.Popen(['node', '--disable-warning=ExperimentalWarning', 'server/main.ts'], cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True)
+children.append(proc)
 out = ''
 while 'Код:' not in out:
     line = proc.stdout.readline()

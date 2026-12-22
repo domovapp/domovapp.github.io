@@ -16,6 +16,8 @@
 <style>
 	svg {
 		display: block;
+		/* Да не се свива до текст: смален код не се чете. */
+		flex: none;
 		max-width: 100%;
 		border-radius: var(--radius-sm);
 	}

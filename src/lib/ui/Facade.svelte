@@ -15,8 +15,10 @@
 		marked?: Set<string>;
 		/** Само картинка: без знаци и натискане (преглед в съветника). */
 		plain?: boolean;
+		/** Имоти без известно състояние са сиви: съседът вижда цвят само на своя (RG-79). */
+		unknown?: Set<string>;
 	}
-	let { book, accounts, selected = null, filter = 'all', entrance = 'all', onselect, marked, plain = false }: Props = $props();
+	let { book, accounts, selected = null, filter = 'all', entrance = 'all', onselect, marked, plain = false, unknown }: Props = $props();
 
 	const blocks = $derived(
 		book.entrances.filter((e) => entrance === 'all' || e.id === entrance).map((e) => {
@@ -45,12 +47,13 @@
 						<div class="wins">
 							{#each f.units as u (u.id)}
 								{#if plain}<span class="win paid"><span class="no">{u.number}</span></span>{:else}<button
-									class={['win', statusOf(u.id), filter !== 'all' && filter !== statusOf(u.id) && 'dim', selected === u.id && 'sel']}
-									aria-label="Имот {u.number}: {STATUS_TEXT[statusOf(u.id)]}{marked?.has(u.id) ? ', годишната вноска не е внесена' : ''}"
+									class={['win', unknown?.has(u.id) ? 'unknown' : statusOf(u.id), filter !== 'all' && filter !== statusOf(u.id) && 'dim', selected === u.id && 'sel']}
+									disabled={!onselect}
+									aria-label="Имот {u.number}{unknown?.has(u.id) ? '' : `: ${STATUS_TEXT[statusOf(u.id)]}`}{marked?.has(u.id) ? ', годишната вноска не е внесена' : ''}"
 									aria-pressed={selected === u.id}
 									onclick={() => onselect?.(u.id)}
 								>
-									<span class="no">{u.number}</span><span class="sg" aria-hidden="true">{STATUS_SIGN[statusOf(u.id)]}</span>{#if marked?.has(u.id)}<span class="dot" aria-hidden="true"></span>{/if}
+									<span class="no">{u.number}</span>{#if !unknown?.has(u.id)}<span class="sg" aria-hidden="true">{STATUS_SIGN[statusOf(u.id)]}</span>{/if}{#if marked?.has(u.id)}<span class="dot" aria-hidden="true"></span>{/if}
 								</button>{/if}
 							{/each}
 						</div>
@@ -153,6 +156,17 @@
 		background: var(--off);
 		border-color: #d5dedf;
 		color: var(--muted);
+	}
+	.win.unknown {
+		background: #fff;
+		border-color: var(--line);
+	}
+	.win:disabled {
+		color: inherit;
+		cursor: default;
+	}
+	.win.owes:disabled {
+		color: var(--due);
 	}
 	.win.dim {
 		opacity: 0.22;

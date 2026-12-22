@@ -122,6 +122,8 @@ export interface Expense {
 	paid: PaidFrom;
 	/** Движението от банката, с което е платена (RG-69). */
 	bank?: string;
+	/** Решението, по което е похарчено (RG-76). */
+	decision?: string;
 }
 
 export interface Payment {
@@ -296,6 +298,10 @@ export interface Settings {
 	onSale?: 'keep' | 'reset';
 	/** Кой поема дела на тези, които не плащат (RG-45). Без стойност — останалите. */
 	shares?: SharesSettings;
+	/** Съседите виждат кои имоти дължат, само по номер (RG-79). Решава го общото събрание. */
+	showDebts?: boolean;
+	/** Групата на входа, напр. във Facebook: само връзка, за да се отвори и постави готов текст. */
+	group?: string;
 	/** Модул „Плащания по банка“ (RG-67). Без него от модула не се вижда нищо. */
 	pay?: PaySettings;
 }
@@ -328,6 +334,59 @@ export interface Charge {
 	base: Cents;
 }
 
+/** Обява до всички съседи (RG-73). */
+export interface Post {
+	id: string;
+	date: string;
+	title: string;
+	text?: string;
+	/** След тази дата вече не е важна. */
+	until?: string;
+}
+
+export type Choice = 'yes' | 'no' | 'abstain';
+
+/** Допитване (RG-74): един въпрос, един глас на имот. Не е решение на общото събрание. */
+export interface Poll {
+	id: string;
+	date: string;
+	/** Последният ден за гласуване. */
+	until: string;
+	title: string;
+	text?: string;
+	/** Колко ще струва, ако е за разход. */
+	amount?: Cents;
+	/** Кои видове имоти гласуват. Празно — апартаменти, магазини, офиси и ателиета. */
+	onlyKinds?: UnitKind[];
+	/** Спряно преди срока, със защо. */
+	stopped?: { at: string; reason: string };
+}
+
+export interface Vote {
+	/** „допитване|имот“ — имотът има един глас и може да го смени до края. */
+	id: string;
+	pollId: string;
+	unitId: string;
+	choice: Choice;
+	date: string;
+	/** Записан от домоуправителя по думите или бележката на съседа. */
+	paper?: boolean;
+}
+
+export type DecisionKind = 'assembly' | 'manager' | 'poll';
+
+/** Регистър на решенията (RG-76). */
+export interface Ruling {
+	id: string;
+	no: number;
+	date: string;
+	kind: DecisionKind;
+	title: string;
+	text?: string;
+	/** Допитването, от което идва. */
+	pollId?: string;
+}
+
 export interface Closure {
 	month: Month;
 	at: string;
@@ -349,6 +408,10 @@ export interface Book {
 	ownerChanges: OwnerChange[];
 	closures: Closure[];
 	movements: Movement[];
+	posts: Post[];
+	polls: Poll[];
+	votes: Vote[];
+	rulings: Ruling[];
 	/** Кодът за плащане на всеки имот (RG-68). Не се записва: идва от историята. */
 	payCodes: Record<string, string>;
 }

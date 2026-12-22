@@ -4,6 +4,7 @@
 	import { holdersOf } from '#lib/core/ops.ts';
 	import { monthOf } from '#lib/core/months.ts';
 	import { payOn, waiting } from '#lib/core/bank.ts';
+	import { pollState } from '#lib/core/polls.ts';
 	import { t } from '#lib/texts/index.ts';
 	import { tableYears } from '#lib/core/table.ts';
 	import { fundAt } from '#lib/core/timeline.ts';
@@ -36,6 +37,7 @@
 	const holders = $derived(holdersOf(book.settings));
 	const annual = $derived(annualSummary(book, new Date().getFullYear(), todayIso()));
 	const unpaid = $derived(unpaidExpenses(book));
+	const polls = $derived(book.polls.filter((p) => pollState(p, todayIso()) === 'open').length);
 	const moves = $derived(payOn(book) ? waiting(book).length : 0);
 	const formerOpen = $derived(s.former.filter((f) => f.balance !== 0));
 	const lateAnnual = $derived(new Set([...(annual?.byUnit ?? new Map()).entries()].filter(([, st]) => st.state === 'late').map(([id]) => id)));
@@ -50,6 +52,7 @@
 	</section>
 {/if}
 
+{#if polls}<p class="notice"><a href={resolve('/app/news')}>{t.news.dash(polls)}</a></p>{/if}
 {#if moves}<p class="notice"><a href={resolve('/app/bank')}>{t.pay.dash(moves)}</a></p>{/if}
 
 {#if wageMissing}

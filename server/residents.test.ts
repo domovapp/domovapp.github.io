@@ -1,0 +1,426 @@
+/** Съседите през истински HTTP и истинска (местна) поща: RG-77…RG-81. */
+import { createDecipheriv, createECDH, createPublicKey, hkdfSync, verify } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer, type AddressInfo, type Server } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addMonths, monthOf, todayIso } from '../src/lib/core/months.ts';
+import { replay, type Entry, type Op } from '../src/lib/core/ops.ts';
+import { setupOps, toEntries } from '../src/lib/core/setup.ts';
+import { createApp } from './app.ts';
+import { header, sendMail } from './mail.ts';
+import { encrypt, isSubscription, newKeys, vapid } from './push.ts';
+import { phoneOf } from './residents.ts';
+
+const today = todayIso();
+const later = todayIso(new Date(Date.now() + 5 * 864e5));
+const PASS = 'дълга парола 1';
+
+/** Малък пощенски сървър: приема всичко и помни. */
+interface Letter {
+	to: string;
+	subject: string;
+	text: string;
+	raw: string;
+}
+let inbox: Letter[] = [];
+let refuse = false;
+let smtp: Server;
+const decodeHeader = (s: string) => s.replace(/\r\n /g, '').replace(/=\?UTF-8\?B\?([^?]*)\?=/g, (_, b: string) => Buffer.from(b, 'base64').toString());
+beforeEach(async () => {
+	inbox = [];
+	refuse = false;
+	smtp = createServer((s) => {
+		let data = '';
+		let letter: string | null = null;
+		let to = '';
+		s.write('220 proba ESMTP\r\n');
+		s.on('error', () => undefined);
+		s.on('data', (d) => {
+			data += d.toString();
+			for (;;) {
+				if (letter !== null) {
+					const end = data.indexOf('\r\n.\r\n');
+					if (end < 0) return;
+					const raw = data.slice(0, end);
+					data = data.slice(end + 5);
+					const text = /Content-Type: text\/plain[\s\S]*?\r\n\r\n([\s\S]*?)\r\n--/.exec(raw)![1];
+					inbox.push({ to, raw, subject: decodeHeader(/^Subject: ([\s\S]*?)\r\n(?! )/m.exec(raw)![1]), text: Buffer.from(text, 'base64').toString() });
+					letter = null;
+					s.write('250 ok\r\n');
+					continue;
+				}
+				const i = data.indexOf('\r\n');
+				if (i < 0) return;
+				const line = data.slice(0, i);
+				data = data.slice(i + 2);
+				if (line.startsWith('EHLO')) s.write('250-proba\r\n250 AUTH PLAIN LOGIN\r\n');
+				else if (line.startsWith('AUTH')) s.write(Buffer.from(line.split(' ')[2], 'base64').toString() === '\0vhod@example.com\0tajna' ? '235 ok\r\n' : '535 no\r\n');
+				else if (line.startsWith('RCPT')) {
+					to = /<(.*)>/.exec(line)![1];
+					s.write(refuse ? '550 no such user\r\n' : '250 ok\r\n');
+				} else if (line === 'DATA') {
+					letter = '';
+					s.write('354 go\r\n');
+				} else if (line === 'QUIT') s.end('221 bye\r\n');
+				else s.write('250 ok\r\n');
+			}
+		});
+	});
+	await new Promise<void>((ok) => smtp.listen(0, '127.0.0.1', ok));
+});
+const SMTP = () => ({ host: '127.0.0.1', port: (smtp.address() as AddressInfo).port, user: 'vhod@example.com', pass: 'tajna', from: 'vhod@example.com', name: 'бл. 7, вх. А' });
+
+let dir = '';
+let app: ReturnType<typeof createApp>;
+let base = '';
+beforeEach(async () => {
+	dir = mkdtempSync(join(tmpdir(), 'dv-'));
+	app = createApp({ data: dir, version: 'тест' });
+	app.store.migrate();
+	await new Promise<void>((ok) => app.server.listen(0, '127.0.0.1', ok));
+	base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+});
+afterEach(async () => {
+	vi.unstubAllGlobals();
+	await app.settle();
+	app.server.closeAllConnections();
+	await new Promise((ok) => app.server.close(ok));
+	await new Promise((ok) => smtp.close(ok));
+	app.store.close();
+	rmSync(dir, { recursive: true, force: true });
+});
+
+const realFetch = globalThis.fetch;
+function browser() {
+	let cookie = '';
+	const call = async (method: string, path: string, body?: unknown) => {
+		const r = await realFetch(`${base}/api/${path}`, { method, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(cookie ? { cookie } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+		const set = r.headers.get('set-cookie');
+		if (set) cookie = set.split(';')[0].endsWith('=') ? '' : set.split(';')[0];
+		return { status: r.status, body: (await r.json()) as any };
+	};
+	return { get: (p: string) => call('GET', p), post: (p: string, b: unknown = {}) => call('POST', p, b) };
+}
+type Browser = ReturnType<typeof browser>;
+
+const start = addMonths(monthOf(today), -1);
+/** Вход с 4 апартамента и гараж; 1 и гаражът са на един собственик; контакти за 1, 2 и 3. */
+const history = () => {
+	const items = setupOps({ settings: { name: 'бл. 7, вх. А', startMonth: start, openingCash: 10_000, fund: { method: 'off', amount: 0 }, minWage: {} }, buildings: [{ name: 'Блок', entrances: [{ name: 'А', from: 1, to: 4, floors: 2, firstFloor: 1, extra: { garage: 1 } }] }] });
+	return toEntries(
+		items.map((x) => {
+			if (x.op.t !== 'put' || x.op.c !== 'units') return x;
+			const u = x.op.r as { number: string };
+			const contact = { '1': { name: 'Първи Съсед', email: 'parvi@example.com' }, '2': { name: 'Втори Съсед', email: 'vtori@example.com' }, '3': { name: 'Трети Съсед', phone: '0888 333 333' } }[u.number];
+			return { ...x, op: { ...x.op, r: { ...x.op.r, ...(contact ? { contact } : {}), ...(u.number === '1' || u.number === 'Г1' ? { owner: 'o1' } : {}) } } as Op };
+		})
+	);
+};
+let rev = 0;
+let entries: Entry[] = [];
+const unit = (no: string) => replay(entries)!.units.find((u) => u.number === no)!.id;
+async function manager(mail = true): Promise<Browser> {
+	const a = browser();
+	await a.post('setup', { code: app.firstCode(), name: 'Домоуправител Примеров', email: 'dom@example.com', password: PASS });
+	expect((await a.post('books', { id: 'es-1', entries: history() })).status).toBe(200);
+	({ rev, entries } = (await a.get('books/es-1')).body);
+	if (mail) expect((await a.post('mail', { ...SMTP(), url: base })).body).toEqual({ to: 'dom@example.com' });
+	return a;
+}
+async function ops(b: Browser, ...list: Op[]) {
+	const r = await b.post('books/es-1/ops', { rev, n: entries.length, items: list.map((op) => ({ op, text: 'x' })) });
+	if (r.body.rev) {
+		rev = r.body.rev;
+		entries = [...entries, ...r.body.added];
+	}
+	return r;
+}
+const linkIn = (l: Letter) => /#v-(\S+)/.exec(l.text)![1];
+async function neighbour(a: Browser, no: string, phone: string, pin = '4826'): Promise<Browser> {
+	const { notes } = (await a.post('books/es-1/notes', { units: [unit(no)] })).body;
+	const b = browser();
+	const r = await b.post('claim', { code: notes[0].code, phone, pin });
+	expect(r.status).toBe(200);
+	return b;
+}
+const poll = { id: 'q1', date: today, until: later, title: 'Да сменим ли вратата?' };
+
+describe('поща (RG-78)', () => {
+	it('настройва се само ако пробният имейл тръгне; паролата не се връща', async () => {
+		const a = await manager(false);
+		expect((await a.post('mail', { ...SMTP(), pass: 'грешна', url: base })).body.error).toContain('отказа вход');
+		expect((await a.get('mail')).body).toEqual({});
+		await a.post('mail', { ...SMTP(), url: base });
+		expect(inbox[0]).toMatchObject({ to: 'dom@example.com', subject: 'Пощата на сградата работи' });
+		const s = (await a.get('mail')).body;
+		expect(s).toMatchObject({ host: '127.0.0.1', from: 'vhod@example.com', url: base });
+		expect(JSON.stringify(s)).not.toContain('tajna');
+		// Без нова парола остава старата, но само за същия сървър и потребител.
+		expect((await a.post('mail', { ...SMTP(), pass: '', name: 'Друго име', url: base })).status).toBe(200);
+	});
+	it('заглавие на кирилица се чете и не позволява вмъкнати редове', async () => {
+		const long = 'Да сменим ли входната врата и пощенските кутии на вход А през пролетта?\r\nBcc: x@example.com';
+		await sendMail(SMTP(), { to: 'x@example.com', subject: long, text: '.точка в началото\n\nкрай' });
+		expect(inbox[0].subject).toBe(long.replace(/\r\n/, ' '));
+		expect(inbox[0].raw).not.toMatch(/^Bcc:/m);
+		expect(inbox[0].text).toBe('.точка в началото\n\nкрай');
+		expect(header(long).split('\r\n').every((l) => l.length <= 76)).toBe(true);
+	});
+	it('неуспелият имейл чака и се опитва пак', async () => {
+		const a = await manager();
+		refuse = true;
+		await a.post('books/es-1/invites');
+		await app.settle();
+		expect((await a.get('books/es-1/residents')).body.stuck.n).toBe(2);
+		refuse = false;
+		app.store.db.exec('UPDATE outbox SET next = 0');
+		app.tick();
+		await app.settle();
+		expect((await a.get('books/es-1/residents')).body.stuck.n).toBe(0);
+	});
+});
+
+describe('вход на съседа (RG-77)', () => {
+	it('покана по имейл: влиза без парола и вижда само своето', async () => {
+		const a = await manager();
+		expect((await a.post('books/es-1/invites')).body).toEqual({ sent: 2 });
+		await app.settle();
+		const l = inbox.find((x) => x.to === 'vtori@example.com')!;
+		expect(l.text).toContain('имот 2');
+		const b = browser();
+		const key = linkIn(l);
+		expect((await b.post('enter', { token: key })).body.user).toMatchObject({ manages: false, resident: true, name: 'Втори Съсед' });
+		expect((await browser().post('enter', { token: key })).status).toBe(410);
+		expect((await b.get('books')).body).toEqual([]);
+		for (const p of ['books/es-1', 'books/es-1/members', 'books/es-1/residents', 'books/es-1/log', 'mail']) expect((await b.get(p)).status).toBeGreaterThanOrEqual(403);
+		expect((await b.post('books/es-1/ops', { rev, n: 0, items: [{ op: { t: 'del', c: 'units', id: unit('1') }, text: 'x' }] })).status).toBe(404);
+		expect((await b.post('books', { id: 'es-2', entries: history() })).status).toBe(403);
+		const h = (await b.get('home/es-1')).body;
+		expect(h.book.units.map((u: { number: string }) => u.number)).toEqual(['2']);
+		for (const bad of ['Първи', 'Трети', '0888', 'parvi@']) expect(JSON.stringify(h)).not.toContain(bad);
+		expect((await b.get('home/es-2')).status).toBe(404);
+		// Втора покана не праща на който вече влиза.
+		await b.post('me/notice');
+		expect((await a.post('books/es-1/invites')).body).toEqual({ sent: 1 });
+	});
+	it('връзка по имейл: отговорът не издава кой има профил и има граница', async () => {
+		const a = await manager();
+		await a.post('books/es-1/invites');
+		await app.settle();
+		inbox = [];
+		const b = browser();
+		expect(await b.post('maillink', { email: 'nqkoi@example.com' })).toEqual(await b.post('maillink', { email: 'VTORI@example.com' }));
+		await vi.waitFor(() => expect(inbox).toHaveLength(1));
+		expect((await b.post('enter', { token: linkIn(inbox[0]) })).status).toBe(200);
+		await b.post('maillink', { email: 'vtori@example.com' });
+		await b.post('maillink', { email: 'vtori@example.com' });
+		expect((await b.post('maillink', { email: 'vtori@example.com' })).status).toBe(429);
+	});
+	it('код от бележката, после телефон и ПИН; един код за апартамента и гаража', async () => {
+		const a = await manager(false);
+		const { notes } = (await a.post('books/es-1/notes')).body as { notes: Array<{ units: string[]; code: string }> };
+		expect(notes).toHaveLength(4);
+		const mine = notes.find((x) => x.units.includes(unit('1')))!;
+		expect(mine.units).toHaveLength(2);
+		const b = browser();
+		expect((await b.post('note', { code: mine.code.toLowerCase().replace('-', ' ') })).body).toEqual({ name: 'бл. 7, вх. А', units: '1, Г1', mail: false });
+		for (const pin of ['1234', '7777', '12', '43210']) expect((await b.post('claim', { code: mine.code, phone: '0888123456', pin })).status).toBe(400);
+		expect((await b.post('claim', { code: mine.code, phone: '0888 123 456', pin: '4826' })).body.user.resident).toBe(true);
+		expect((await b.get('home/es-1')).body.book.units).toHaveLength(2);
+		const c = browser();
+		expect((await c.post('pin', { phone: '+359 888 123456', pin: '4826' })).status).toBe(200);
+		expect((await browser().post('pin', { phone: '0888123456', pin: '4827' })).status).toBe(401);
+		expect(JSON.stringify(app.store.db.prepare('SELECT * FROM unit_codes').all())).not.toContain(mine.code.replace('-', ''));
+	});
+	it('ПИН се заключва след 10 грешки поред и се отключва с нова бележка', async () => {
+		const a = await manager(false);
+		await neighbour(a, '3', '0888333333');
+		const id = app.store.userByPhone('359888333333')!.id;
+		for (let i = 0; i < 5; i++) await browser().post('pin', { phone: '0888333333', pin: '9999' });
+		expect((await browser().post('pin', { phone: '0888333333', pin: '4826' })).status).toBe(429);
+		app.store.db.prepare('UPDATE users SET pin_fails = 10 WHERE id = ?').run(id);
+		const again = createApp({ data: dir, version: 'тест' });
+		await new Promise<void>((ok) => again.server.listen(0, '127.0.0.1', ok));
+		const old = base;
+		base = `http://127.0.0.1:${(again.server.address() as AddressInfo).port}`;
+		expect((await browser().post('pin', { phone: '0888333333', pin: '4826' })).status).toBe(401);
+		const { notes } = (await a.post('books/es-1/notes', { units: [unit('3')] })).body;
+		expect((await browser().post('claim', { code: notes[0].code, phone: '0888333333', pin: '5937' })).status).toBe(200);
+		expect((await browser().post('pin', { phone: '0888333333', pin: '5937' })).status).toBe(200);
+		base = old;
+		again.server.closeAllConnections();
+		await new Promise((ok) => again.server.close(ok));
+		again.store.close();
+	});
+	it('чужда бележка и познат телефон не дават чужд профил; бележката е за пет души', async () => {
+		const a = await manager(false);
+		await neighbour(a, '3', '0888333333');
+		const { notes } = (await a.post('books/es-1/notes', { units: [unit('4')] })).body;
+		const code = notes[0].code;
+		expect((await browser().post('claim', { code, phone: '0888333333', pin: '5937' })).status).toBe(403);
+		const both = browser();
+		expect((await both.post('claim', { code, phone: '0888333333', pin: '4826' })).status).toBe(200);
+		expect((await both.get('home/es-1')).body.book.units.map((u: { number: string }) => u.number)).toEqual(['3', '4']);
+		for (let i = 1; i < 5; i++) expect((await browser().post('claim', { code, phone: `08884444${i}0`, pin: '4826' })).status).toBe(200);
+		expect((await browser().post('claim', { code, phone: '0888555555', pin: '4826' })).status).toBe(403);
+	});
+	it('домоуправител не влиза с ПИН, а като съсед се свързва от своя профил', async () => {
+		const a = await manager(false);
+		await a.post('books/es-1/mine', { unit: unit('4') });
+		expect((await a.post('me/pin', { phone: '0888999999', pin: '4826' })).status).toBe(200);
+		expect((await browser().post('pin', { phone: '0888999999', pin: '4826' })).status).toBe(403);
+		expect((await a.get('home/es-1')).body.book.units).toHaveLength(1);
+		expect((await a.post('me/forget')).status).toBe(409);
+	});
+	it('нов имейл се потвърждава само от самия човек', async () => {
+		const a = await manager();
+		const b = await neighbour(a, '3', '0888333333');
+		inbox = [];
+		expect((await b.post('me/email', { email: 'dom@example.com' })).status).toBe(409);
+		await b.post('me/email', { email: 'treti@example.com' });
+		await vi.waitFor(() => expect(inbox).toHaveLength(1));
+		const token = linkIn(inbox[0]);
+		expect((await browser().post('enter', { token })).status).toBe(403);
+		expect((await b.post('enter', { token })).status).toBe(200);
+		expect((await b.get('home')).body.email).toBe('treti@example.com');
+	});
+	it('съседът изтрива профила си; домоуправителят спира достъп', async () => {
+		const a = await manager(false);
+		const b = await neighbour(a, '3', '0888333333');
+		const c = await neighbour(a, '2', '0888222222');
+		await b.post('me/forget');
+		expect((await b.get('home')).status).toBe(401);
+		expect(JSON.stringify(app.store.db.prepare('SELECT * FROM users').all())).not.toContain('359888333333');
+		const { list } = (await a.get('books/es-1/residents')).body;
+		expect(list).toHaveLength(1);
+		await a.post('books/es-1/unresident', { resident: list[0].id });
+		expect((await c.get('home/es-1')).status).toBe(404);
+	});
+});
+
+describe('допитвания през сървъра (RG-74, RG-80)', () => {
+	it('известие и имейл до съседите; гласуват, а резултатът се вижда след края', async () => {
+		const a = await manager();
+		await a.post('books/es-1/invites');
+		await app.settle();
+		const b = browser();
+		await b.post('enter', { token: linkIn(inbox.find((x) => x.to === 'vtori@example.com')!) });
+		const e = createECDH('prime256v1');
+		const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/proba', p256dh: e.generateKeys().toString('base64url'), auth: Buffer.alloc(16, 7).toString('base64url') };
+		expect((await b.post('me/push', { sub: { ...sub, endpoint: 'https://127.0.0.1/x' } })).status).toBe(400);
+		expect((await b.post('me/push', { sub })).status).toBe(200);
+		inbox = [];
+		const pushed: Array<{ url: string; init: RequestInit }> = [];
+		vi.stubGlobal('fetch', async (url: string, init: RequestInit) => (pushed.push({ url, init }), new Response('', { status: 201 })));
+		expect((await ops(a, { t: 'put', c: 'polls', r: poll })).body.error).toBeUndefined();
+		await app.settle();
+		expect(inbox.map((x) => x.to).sort()).toEqual(['parvi@example.com', 'vtori@example.com']);
+		expect(inbox[0].subject).toBe('бл. 7, вх. А: Допитване: Да сменим ли вратата?');
+		expect(inbox[0].text).toContain(`${base}/home?t=news`);
+		expect(pushed).toHaveLength(1);
+		expect(JSON.parse(open(Buffer.from(pushed[0].init.body as Uint8Array), e, sub.auth))).toMatchObject({ title: 'Допитване: Да сменим ли вратата?', url: '/home?t=news' });
+
+		const view = await b.post('home/es-1/vote', { poll: 'q1', unit: unit('2'), choice: 'yes' });
+		expect(view.body.polls[0]).toMatchObject({ voted: 1, total: 4, mine: [{ number: '2', choice: 'yes' }] });
+		expect(view.body.polls[0].count).toBeUndefined();
+		expect((await b.post('home/es-1/vote', { poll: 'q1', unit: unit('3'), choice: 'yes' })).status).toBe(404);
+		expect((await b.post('home/es-1/vote', { poll: 'q1', unit: unit('2'), choice: 'може би' })).status).toBe(409);
+		expect((await b.post('home/es-1/vote', { poll: 'q1', unit: unit('2'), choice: 'no' })).body.polls[0].mine[0].choice).toBe('no');
+	});
+	it('гласовете не пречат на домоуправителя да запише, а друга промяна — да', async () => {
+		const a = await manager(false);
+		await ops(a, { t: 'put', c: 'polls', r: poll });
+		const b = await neighbour(a, '3', '0888333333');
+		await b.post('home/es-1/vote', { poll: 'q1', unit: unit('3'), choice: 'yes' });
+		const r = await ops(a, { t: 'settings', settings: { address: 'ул. Примерна 1' } });
+		expect(r.status).toBe(200);
+		expect(r.body.added.map((e: Entry) => (e.op.t === 'put' ? e.op.c : e.op.t))).toEqual(['votes', 'settings']);
+		expect(entries.map((e) => e.n)).toEqual(entries.map((_, i) => i + 1));
+		expect(replay(entries)!.votes).toHaveLength(1);
+		const was = rev;
+		await ops(a, { t: 'settings', settings: { address: 'x' } });
+		rev = was;
+		entries = entries.slice(0, -1);
+		expect((await ops(a, { t: 'settings', settings: { address: 'y' } })).status).toBe(409);
+	});
+	it('напомня веднъж, само на негласувалите и само в прилично време', async () => {
+		const a = await manager();
+		await a.post('books/es-1/invites');
+		await app.settle();
+		const b = browser();
+		await b.post('enter', { token: linkIn(inbox.find((x) => x.to === 'vtori@example.com')!) });
+		await ops(a, { t: 'put', c: 'polls', r: { ...poll, date: todayIso(new Date(Date.now() - 864e5)), until: today } });
+		await b.post('home/es-1/vote', { poll: 'q1', unit: unit('2'), choice: 'yes' });
+		await app.settle();
+		inbox = [];
+		const at = (h: number) => new Date(`${today}T${String(h).padStart(2, '0')}:00:00`);
+		app.tick(at(3));
+		await app.settle();
+		expect(inbox).toHaveLength(0);
+		app.tick(at(12));
+		app.tick(at(13));
+		await app.settle();
+		expect(inbox.map((x) => x.to)).toEqual(['parvi@example.com']);
+	});
+	it('който спре имейлите, не ги получава', async () => {
+		const a = await manager();
+		await a.post('books/es-1/invites');
+		await app.settle();
+		const b = browser();
+		await b.post('enter', { token: linkIn(inbox.find((x) => x.to === 'vtori@example.com')!) });
+		await b.post('me/mail', { on: false });
+		inbox = [];
+		await ops(a, { t: 'put', c: 'posts', r: { id: 'o1', date: today, title: 'Спират водата', text: 'В четвъртък от 9 до 12.' } });
+		await app.settle();
+		expect(inbox.map((x) => x.to)).toEqual(['parvi@example.com']);
+	});
+	it('замяна от архив пази съседите', async () => {
+		const a = await manager(false);
+		const b = await neighbour(a, '3', '0888333333');
+		expect((await a.post('books', { id: 'es-1', entries, replace: true })).status).toBe(200);
+		expect((await b.get('home/es-1')).body.book.units[0].number).toBe('3');
+	});
+});
+
+/** Отваря известие, както го прави телефонът. */
+function open(body: Buffer, me: ReturnType<typeof createECDH>, auth: string): string {
+	const [salt, as] = [body.subarray(0, 16), body.subarray(21, 86)];
+	const h = (s: Buffer, key: Buffer, info: Buffer | string, n: number) => Buffer.from(hkdfSync('sha256', key, s, info, n));
+	const ikm = h(Buffer.from(auth, 'base64url'), me.computeSecret(as), Buffer.concat([Buffer.from('WebPush: info\0'), me.getPublicKey(), as]), 32);
+	const d = createDecipheriv('aes-128-gcm', h(salt, ikm, 'Content-Encoding: aes128gcm\0', 16), h(salt, ikm, 'Content-Encoding: nonce\0', 12));
+	d.setAuthTag(body.subarray(-16));
+	const out = Buffer.concat([d.update(body.subarray(86, -16)), d.final()]);
+	expect(out.at(-1)).toBe(2);
+	return out.subarray(0, -1).toString();
+}
+
+describe('известия (RG-80)', () => {
+	it('шифроването е по примера от RFC 8291', () => {
+		const as = createECDH('prime256v1');
+		as.setPrivateKey(Buffer.from('yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw', 'base64url'));
+		const to = { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' };
+		expect(encrypt('When I grow up, I want to be a watermelon', to, Buffer.from('DGv6ra1nlYgDCS1FRnbzlw', 'base64url'), as).toString('base64url')).toBe(
+			'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN'
+		);
+	});
+	it('подписът на сървъра е верен', () => {
+		const keys = newKeys();
+		const [, t] = /t=([^,]+), k=/.exec(vapid(keys, 'https://web.push.apple.com/abc', 'https://domovapp.github.io'))!;
+		const [h, c, s] = t.split('.');
+		const p = Buffer.from(keys.pub, 'base64url');
+		const key = createPublicKey({ format: 'jwk', key: { kty: 'EC', crv: 'P-256', x: p.subarray(1, 33).toString('base64url'), y: p.subarray(33).toString('base64url') } });
+		expect(verify('sha256', Buffer.from(`${h}.${c}`), { key, dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url'))).toBe(true);
+		expect(JSON.parse(Buffer.from(c, 'base64url').toString()).aud).toBe('https://web.push.apple.com');
+	});
+	it('приема само услугите на браузърите', () => {
+		const s = { p256dh: Buffer.alloc(65).toString('base64url'), auth: Buffer.alloc(16).toString('base64url') };
+		for (const ok of ['https://fcm.googleapis.com/fcm/send/x', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/x', 'https://db5p.notify.windows.com/w/?token=x']) expect(isSubscription({ ...s, endpoint: ok })).toBe(true);
+		for (const bad of ['http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.zlo.example/x', 'https://zlo.example/fcm.googleapis.com/', 'https://127.0.0.1/', 'https://user@zlo.example/x']) expect(isSubscription({ ...s, endpoint: bad })).toBe(false);
+	});
+	it('един телефон, написан по различен начин', () => {
+		expect(new Set(['0888 123 456', '+359 888 123 456', '00359888123456', '0888-123-456'].map(phoneOf))).toEqual(new Set(['359888123456']));
+		expect(phoneOf('12')).toBe('');
+	});
+});

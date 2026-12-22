@@ -4,15 +4,17 @@
 	import { monthLabel, monthOf } from '../core/months.ts';
 	import { sharesAt, unitAt } from '../core/timeline.ts';
 	import type { Book, Charge } from '../core/types.ts';
-	import { ANNUAL_TEXT, dateBg, STATUS_SIGN, STATUS_TEXT, todayIso } from './labels.ts';
+	import { ANNUAL_TEXT, dateBg, STATUS_SIGN, STATUS_TEXT, todayIso, unitLabel } from './labels.ts';
 
 	interface Props {
 		book: Book;
 		account: Account;
 		charges: Charge[];
 		unitId: string;
+		/** Сумата вече е казана по-горе на екрана. */
+		brief?: boolean;
 	}
-	let { book, account, charges, unitId }: Props = $props();
+	let { book, account, charges, unitId, brief = false }: Props = $props();
 
 	const unit = $derived(unitAt(book.units.find((u) => u.id === unitId)!, monthOf(new Date())));
 	const annual = $derived(annualStatus(book, unit, new Date().getFullYear(), todayIso()));
@@ -39,10 +41,10 @@
 
 <div class="acc">
 	<div class="spread">
-		<h2>Имот {unit.number}</h2>
+		<h2>Имот {unitLabel(book, unit)}</h2>
 		<span class={['badge', account.status]}>{STATUS_SIGN[account.status]} {STATUS_TEXT[account.status]}</span>
 	</div>
-	<p class={['bal', 'num', account.status]}>{formatEur(account.balance, { sign: true })}</p>
+	{#if !brief}<p class={['bal', 'num', account.status]}>{formatEur(account.balance, { sign: true })}</p>{/if}
 	{#if others.length}<p class="muted small">Общ собственик с {others.map((u) => u.number).join(', ')}. Статусът е според общата им сметка.</p>{/if}
 	{#if separate}<p class="small">Поддръжка: <strong class={['num', account.balance - account.fundBalance < 0 && 'due']}>{formatEur(account.balance - account.fundBalance, { sign: true })}</strong> · Фонд „Ремонт“: <strong class={['num', account.fundBalance < 0 && 'due']}>{formatEur(account.fundBalance, { sign: true })}</strong></p>{/if}
 	{#if unit.exempt}<p class="muted small">{unit.exempt.reason}. Не плаща вноски. Делът му {sharesAt(book.settings, monthOf(new Date())).exempt === 'cash' ? 'остава за касата' : 'се поема от останалите'}.</p>{/if}

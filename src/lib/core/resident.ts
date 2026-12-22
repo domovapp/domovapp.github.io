@@ -1,0 +1,104 @@
+/**
+ * Какво вижда съседът (RG-79). Прави се на сървъра и съдържа само неговите имоти и общото за входа:
+ * чужди сметки, имена и телефони не напускат сървъра, а не само не се показват.
+ */
+import { accounts, chargesNow, fundState, cashOnHand, hasFund, type Account, type Status } from './ledger.ts';
+import { emptyBook, holdersOf } from './ops.ts';
+import { pollState, tally, voters, type PollState } from './polls.ts';
+import { unitLabel } from './names.ts';
+import { groupOf } from './report.ts';
+import type { Cents } from './money.ts';
+import type { Book, Charge, Choice, Poll, Post, Ruling, Settings, Unit } from './types.ts';
+
+export interface PollView {
+	poll: Poll;
+	state: PollState;
+	total: number;
+	voted: number;
+	/** Резултатът се вижда след края, за да не влияе на гласуването. */
+	count?: Record<Choice, number>;
+	ideal?: Record<Choice, number> & { voted: number; total: number };
+	/** Моите имоти, които гласуват, и какво са избрали. */
+	mine: Array<{ unitId: string; number: string; choice?: Choice }>;
+}
+
+export interface ResidentView {
+	/** Книга само с моите имоти: екраните я четат като обикновена. */
+	book: Book;
+	accounts: Account[];
+	charges: Charge[];
+	/** За фасадата: номер, етаж и — ако е решено да се вижда — дали дължи. */
+	facade: Array<{ id: string; entranceId: string; number: string; floor: number; status?: Status }>;
+	cash: Cents;
+	fund: Cents | null;
+	posts: Post[];
+	polls: PollView[];
+	rulings: Ruling[];
+}
+
+function publicSettings(s: Settings): Settings {
+	const banks = s.pay?.on ? holdersOf(s).filter((h) => h.bank) : [];
+	return {
+		name: s.name,
+		address: s.address,
+		theme: s.theme,
+		startMonth: s.startMonth,
+		openingCash: 0,
+		fund: s.fund,
+		minWage: s.minWage,
+		annual: s.annual,
+		shares: s.shares,
+		showDebts: s.showDebts,
+		group: s.group,
+		...(banks.length ? { holders: banks, pay: { on: true, prefix: s.pay!.prefix, auto: false } } : {})
+	};
+}
+
+export function pollView(book: Book, poll: Poll, mine: Set<string>, today: string): PollView {
+	const t = tally(book, poll);
+	const state = pollState(poll, today);
+	return {
+		poll,
+		state,
+		total: t.total,
+		voted: t.voted,
+		...(state === 'ended' ? { count: t.count, ideal: t.ideal } : {}),
+		mine: voters(book, poll).filter((u) => mine.has(u.id)).map((u) => ({ unitId: u.id, number: unitLabel(book, u), choice: t.byUnit.get(u.id)?.choice }))
+	};
+}
+
+/** unitIds: имотите на този съсед. */
+export function residentView(book: Book, unitIds: string[], today: string): ResidentView {
+	const mine = new Set(unitIds.filter((id) => book.units.some((u) => u.id === id)));
+	const charges = chargesNow(book);
+	const all = accounts(book, charges);
+	const own = <T extends { unitId: string }>(list: T[]) => list.filter((x) => mine.has(x.unitId));
+	const plain = (u: Unit): Unit => {
+		const { contact: _, ...rest } = u;
+		return rest;
+	};
+	const reduced: Book = {
+		...emptyBook(publicSettings(book.settings)),
+		buildings: book.buildings,
+		entrances: book.entrances,
+		units: book.units.filter((u) => mine.has(u.id)).map(plain),
+		categories: book.categories.map((c) => ({ id: c.id, name: c.name, method: c.method, group: groupOf(c) })),
+		// Бележката и кой е прибрал парите са за домоуправителя.
+		payments: own(book.payments).map(({ note: _, holder: __, bank: ___, ...p }) => p),
+		// Само платеното лично от този имот: влиза в сметката му.
+		expenses: book.expenses.filter((e) => e.paid.from === 'unit' && mine.has(e.paid.unitId)),
+		payCodes: Object.fromEntries(Object.entries(book.payCodes).filter(([id]) => mine.has(id)))
+	};
+	const byDate = <T extends { date: string }>(l: T[]) => [...l].sort((a, b) => b.date.localeCompare(a.date));
+	return {
+		book: reduced,
+		accounts: [...all.values()].filter((a) => mine.has(a.unitId)),
+		charges: own(charges),
+		facade: book.units.map((u) => ({ id: u.id, entranceId: u.entranceId, number: u.number, floor: u.floor, ...(book.settings.showDebts || mine.has(u.id) ? { status: all.get(u.id)!.status } : {}) })),
+		cash: cashOnHand(book),
+		fund: hasFund(book) ? fundState(book, all).inHand : null,
+		posts: byDate(book.posts.filter((p) => !p.until || p.until >= today)),
+		polls: byDate(book.polls).map((p) => pollView(book, p, mine, today)),
+		rulings: byDate(book.rulings)
+	};
+}

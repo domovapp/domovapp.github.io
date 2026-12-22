@@ -159,7 +159,8 @@ try:
             return f"{(struct.unpack('>I', h[h[19] & 15:][:4])[0] & 0x7fffffff) % 10**6:06d}"
 
         b.goto(URL + '/')
-        ok('домоуправителят се подканя за втора защита', b.get_by_text('Включете втора защита').count() == 1)
+        b.get_by_text('Включете втора защита').wait_for()
+        ok('домоуправителят се подканя за втора защита', True)
         b.get_by_role('button', name='Включи', exact=True).click()
         b.get_by_label('Парола', exact=True).fill(PASS)
         b.get_by_role('button', name='Напред').click()
@@ -176,6 +177,7 @@ try:
         b.get_by_role('button', name='Записах ги').click()
         ok('подканата изчезва', b.get_by_text('Включете втора защита').count() == 0)
         b.get_by_role('button', name='Изход').click()
+        b.get_by_role('button', name='Домоуправител').click()
         b.get_by_label('Имейл').fill('maria@example.com')
         b.get_by_label('Парола', exact=True).fill(PASS)
         b.get_by_role('button', name='Влез').click()
@@ -207,6 +209,7 @@ try:
         c = m.new_page()
         c.set_viewport_size({'width': 380, 'height': 800})
         c.goto(URL + '/login')
+        c.get_by_role('button', name='Домоуправител').click()
         c.get_by_label('Имейл').fill('admin@example.com')
         c.get_by_label('Парола', exact=True).fill(PASS)
         c.get_by_role('button', name='Влез').click()

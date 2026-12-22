@@ -1,0 +1,15 @@
+Domovapp — домова книга за всеки вход
+Copyright © 2026 Domovapp (https://github.com/domovapp)
+
+Програмата е свободна: разпространява се под GNU Affero General Public License, версия 3 (файл LICENSE).
+Всяко копие и всяка променена версия трябва да запазят този файл, лиценза и достъпа до изходния код,
+и когато програмата се ползва през мрежа.
+
+Името „Domovapp“ и логото не са част от лиценза (чл. 7, буква „e“ от него).
+Файловете в static/brand не са под AGPL: може да се разпространяват непроменени заедно с програмата,
+всички други права са запазени. Подробно: docs/brand.md, „Името и логото“.
+
+Domovapp is free software under the GNU AGPL v3 (see LICENSE). Under section 7(e) of
+the license, no trademark rights are granted to the name “Domovapp” or the logo. The files in static/brand
+are not under the AGPL: they may be redistributed unmodified with the program, all other rights reserved.
+See docs/brand.md.

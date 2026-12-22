@@ -1,3 +1,4 @@
+import { unitLabel } from '../core/names.ts';
 import { formatEur } from '../core/money.ts';
 import { lastDayOf, monthLabel } from '../core/months.ts';
 import type { Statement } from '../core/report.ts';
@@ -61,7 +62,7 @@ export const dateBg = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:0
 export { todayIso } from '../core/months.ts';
 
 /** „7“ или „7 (вх. А)“, ако входовете са повече. */
-export const unitLabel = (book: Book, u: Unit) => `${u.number}${book.entrances.length > 1 ? ` (вх. ${book.entrances.find((e) => e.id === u.entranceId)?.name})` : ''}`;
+export { unitLabel };
 
 /** Как да се плати по банка, ако модулът е включен (RG-72). */
 function payLines(book: Book, units: Unit[]): string[] {

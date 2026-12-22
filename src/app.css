@@ -91,6 +91,9 @@ button {
 .num {
 	font-variant-numeric: tabular-nums;
 }
+dd.num {
+	white-space: nowrap;
+}
 
 /* Общи елементи на приложението */
 .wrap {

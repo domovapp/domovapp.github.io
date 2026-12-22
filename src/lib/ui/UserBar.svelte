@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { api, type Me } from '../store/remote.ts';
 	import { session } from '../store/session.svelte.ts';
 	import { t } from '../texts/index.ts';
@@ -30,6 +31,7 @@
 {#if session.me}
 	<div class="bar">
 		<span>{session.me.name}</span>
+		{#if session.me.resident}<a href={resolve('/home')}>{t.home.mineLink}</a>{/if}
 		<button class="lnk" onclick={() => { open = !open; err = msg = ''; }}>{t.user.profile}</button>
 		<button class="lnk" onclick={() => { second = !second; open = false; }}>{t.second.title}</button>
 		<button class="lnk" onclick={() => session.out()}>{t.user.out}</button>
@@ -63,6 +65,9 @@
 		padding: 10px 20px 0;
 		font-size: 0.8125rem;
 		color: var(--muted);
+	}
+	a {
+		color: var(--primary);
 	}
 	.lnk {
 		padding: 0;

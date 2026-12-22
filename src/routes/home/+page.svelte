@@ -1,0 +1,336 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import type { Account } from '#lib/core/ledger.ts';
+	import { formatEur } from '#lib/core/money.ts';
+	import { addMonths, monthLabel, monthOf } from '#lib/core/months.ts';
+	import { CHOICES } from '#lib/core/polls.ts';
+	import type { MonthReport as Report } from '#lib/core/report.ts';
+	import type { ResidentView } from '#lib/core/resident.ts';
+	import type { Book, Choice } from '#lib/core/types.ts';
+	import { api, SERVER } from '#lib/store/remote.ts';
+	import { session } from '#lib/store/session.svelte.ts';
+	import { t } from '#lib/texts/index.ts';
+	import AccountPanel from '#lib/ui/AccountPanel.svelte';
+	import Brand from '#lib/ui/Brand.svelte';
+	import Facade from '#lib/ui/Facade.svelte';
+	import { dateBg, unitLabel } from '#lib/ui/labels.ts';
+	import Me, { type Info } from '#lib/ui/Me.svelte';
+	import MonthReport from '#lib/ui/MonthReport.svelte';
+	import PayInfo from '#lib/ui/PayInfo.svelte';
+	import PollResult from '#lib/ui/PollResult.svelte';
+	import { showTheme } from '#lib/ui/theme.ts';
+
+	const h = t.home;
+	const n = t.news;
+	type Tab = 'account' | 'house' | 'news';
+	const asked = page.url.searchParams.get('t');
+	let tab = $state<Tab>(asked === 'news' || asked === 'house' ? asked : 'account');
+	let books = $state.raw<Array<{ id: string; name: string }>>([]);
+	let id = $state('');
+	let info = $state<(Info & { noticed: boolean }) | null>(null);
+	let v = $state.raw<ResidentView | null>(null);
+	let report = $state.raw<Report | null>(null);
+	let profile = $state(false);
+	let err = $state('');
+
+	const KEY = 'domovapp.home';
+	const guard = async (fn: () => Promise<void>) => {
+		err = '';
+		await fn().catch((e) => (err = (e as Error).message));
+	};
+	async function show(next: string) {
+		id = next;
+		report = null;
+		v = await api<ResidentView>('GET', `home/${encodeURIComponent(id)}`);
+		showTheme(v.book.settings.theme);
+		try {
+			localStorage.setItem(KEY, id);
+		} catch {
+			// Не се помни — започва от първата.
+		}
+	}
+	onMount(() => {
+		if (!SERVER) return;
+		guard(async () => {
+			const r = await api<Info & { noticed: boolean; books: typeof books }>('GET', 'home');
+			books = r.books;
+			info = r;
+			if (!books.length) return;
+			const last = localStorage.getItem(KEY);
+			await show(books.find((b) => b.id === last)?.id ?? books[0].id);
+		});
+		// Връщане в приложението (или от известие) показва новото.
+		const again = () => !document.hidden && id && api<ResidentView>('GET', `home/${encodeURIComponent(id)}`).then((x) => (v = x), () => undefined);
+		document.addEventListener('visibilitychange', again);
+		return () => {
+			document.removeEventListener('visibilitychange', again);
+			showTheme();
+		};
+	});
+
+	const accounts = $derived(new Map((v?.accounts ?? []).map((a) => [a.unitId, a])));
+	const balance = $derived((v?.accounts ?? []).reduce((s, a) => s + a.balance, 0));
+	const exempt = $derived(!!v?.accounts.length && v.accounts.every((a) => a.status === 'exempt'));
+	const units = $derived(v?.book.units ?? []);
+	/** За фасадата: всички имоти само с номер и етаж. */
+	const house = $derived(v && ({ ...v.book, units: v.facade.map((u) => ({ ...u, kind: 'apartment', residents: 0, kidsUnder6: 0, pets: 0, occupancy: 'occupied', participates: true, opening: 0 })) } as Book));
+	const states = $derived(new Map((v?.facade ?? []).filter((u) => u.status).map((u) => [u.id, { status: u.status } as Account])));
+	const unknown = $derived(new Set((v?.facade ?? []).filter((u) => !u.status).map((u) => u.id)));
+	const mine = $derived(units[0]?.id ?? null);
+	const waiting = $derived((v?.polls ?? []).filter((p) => p.state === 'open' && p.mine.some((m) => !m.choice)).length);
+
+	const now = monthOf(new Date());
+	const loadReport = (m = '') => guard(async () => void (report = await api<Report>('GET', `home/${encodeURIComponent(id)}/report${m ? `?m=${m}` : ''}`)));
+	$effect(() => {
+		if (tab === 'house' && v && !report && !err) loadReport();
+	});
+	function go(x: Tab) {
+		tab = x;
+		profile = false;
+		scrollTo({ top: 0 });
+	}
+	const vote = (poll: string, unit: string, choice: Choice) => guard(async () => void (v = await api<ResidentView>('POST', `home/${encodeURIComponent(id)}/vote`, { poll, unit, choice })));
+	const seen = () => guard(async () => {
+		await api('POST', 'me/notice');
+		if (info) info.noticed = true;
+	});
+</script>
+
+<svelte:head><title>{h.tabs[tab]} — Domovapp</title></svelte:head>
+
+<div class="wrap narrow stack">
+	<header class="spread">
+		<Brand sub={v?.book.settings.name ?? ''} />
+		{#if SERVER && session.me}
+			<div class="row">
+				{#if session.me.manages}<a class="btn small" href={resolve('/')}>{h.manage}</a>{/if}
+				<button class={['btn', 'small', profile && 'primary']} aria-expanded={profile} onclick={() => (profile = !profile)}>{h.profile}</button>
+				<button class="btn small" onclick={() => session.out()}>{h.out}</button>
+			</div>
+		{/if}
+	</header>
+	{#if !SERVER}<p class="notice">{h.only}</p>{/if}
+	{#if err}<p class="notice err" role="alert">{err}</p>{/if}
+
+	{#if info && !info.noticed}
+		<section class="card stack">
+			<h1 class="title">{h.privacy.title}</h1>
+			{#each h.privacy.text as x (x)}<p>{x}</p>{/each}
+			<div><button class="btn primary" onclick={seen}>{h.privacy.ok}</button></div>
+		</section>
+	{:else if v && info}
+		{#if books.length > 1}<select class="inp" value={id} onchange={(e) => guard(() => show(e.currentTarget.value))} aria-label={h.tabs.house}>{#each books as b (b.id)}<option value={b.id}>{b.name}</option>{/each}</select>{/if}
+		{#if profile}<Me bind:info />{/if}
+
+		<nav aria-label="Domovapp">
+			{#each ['account', 'house', 'news'] as const as x (x)}
+				<button class={[tab === x && 'on']} aria-current={tab === x ? 'page' : undefined} onclick={() => go(x)}>{h.tabs[x]}{#if x === 'news' && waiting}<span class="count">{waiting}</span>{/if}</button>
+			{/each}
+		</nav>
+
+		{#if tab === 'account'}
+			<section class={['card', 'sum', balance < 0 && 'owes']}>
+				<p class="muted">{h.unit(units.length)} {units.map((u) => unitLabel(v!.book, u)).join(', ')}</p>
+				<p class="big num">{balance < 0 ? h.owe(formatEur(-balance)) : exempt ? h.exempt : balance > 0 ? h.ahead(formatEur(balance)) : h.even}</p>
+			</section>
+			{#if waiting}<button class="notice ask" onclick={() => go('news')}>{n.dash(waiting)}. {h.voteNow}</button>{/if}
+			{#if v.book.settings.pay?.on && !exempt}
+				<section class="card stack"><h2>{h.pay}</h2><PayInfo book={v.book} {units} amount={Math.max(0, -balance)} /><p class="muted small">{t.pay.qrHint}</p></section>
+			{/if}
+			{#each v.accounts as a (a.unitId)}<section class="card"><AccountPanel book={v.book} account={a} charges={v.charges} unitId={a.unitId} brief={units.length === 1} /></section>{/each}
+		{:else if tab === 'house'}
+			<div class="two">
+				<section class="card"><p class="muted small">{h.inCash}</p><p class="big num">{formatEur(v.cash)}</p></section>
+				{#if v.fund !== null}<section class="card"><p class="muted small">{h.inFund}</p><p class="big num">{formatEur(v.fund)}</p></section>{/if}
+			</div>
+			<section class="card stack"><Facade book={house!} accounts={states} {unknown} selected={mine} /><p class="muted small center">{h.facade}</p></section>
+			{#if report}
+				<section class="stack">
+					<div class="spread">
+						<h2>{h.report}</h2>
+						<div class="row"><button class="btn small" disabled={report.month <= v.book.settings.startMonth} onclick={() => loadReport(addMonths(report!.month, -1))} aria-label="‹">‹</button><span class="small">{monthLabel(report.month)}</span><button class="btn small" disabled={report.month >= now} onclick={() => loadReport(addMonths(report!.month, 1))} aria-label="›">›</button></div>
+					</div>
+					<MonthReport book={v.book} {report} full={false} />
+				</section>
+			{/if}
+		{:else}
+			{#each v.polls as x (x.poll.id)}
+				<article class="card stack">
+					<div class="spread"><h2>{x.poll.title}</h2><span class={['badge', x.state !== 'open' && 'grey']}>{n.state[x.state]}{x.state === 'open' ? ` ${n.openUntil(dateBg(x.poll.until))}` : ''}</span></div>
+					{#if x.poll.text}<p class="txt">{x.poll.text}</p>{/if}
+					{#if x.poll.amount}<p class="small">{n.sheetCost(formatEur(x.poll.amount))}</p>{/if}
+					{#if x.poll.stopped}<p class="muted small">{x.poll.stopped.reason}</p>{/if}
+					{#if x.state === 'open'}
+						{#each x.mine as m (m.unitId)}
+							<div class="vote" role="group" aria-label={h.voteFor(m.number)}>
+								{#if x.mine.length > 1}<span class="small">{h.voteFor(m.number)}</span>{/if}
+								<div class="choices">{#each CHOICES as c (c)}<button class={['btn', c, m.choice === c && 'on']} aria-pressed={m.choice === c} onclick={() => vote(x.poll.id, m.unitId, c)}>{n.sign[c]} {n.choice[c]}</button>{/each}</div>
+							</div>
+						{/each}
+						<p class="muted small">{n.voted(x.voted, x.total)}. {h.resultLater} {x.mine.some((m) => m.choice) ? h.changed : ''}</p>
+					{:else if x.count}
+						<PollResult count={x.count} ideal={x.ideal} total={x.total} />
+						<p class="small">{n.voted(x.voted, x.total)}. {#each x.mine as m (m.unitId)}{#if m.choice}{h.vote}{x.mine.length > 1 ? ` (${m.number})` : ''}: {n.choice[m.choice].toLowerCase()}. {/if}{/each}</p>
+					{/if}
+					<p class="muted small">{n.notAssembly}</p>
+				</article>
+			{/each}
+			{#each v.posts as x (x.id)}
+				<article class="card stack"><div class="spread"><h2>{x.title}</h2><span class="muted small">{dateBg(x.date)}</span></div>{#if x.text}<p class="txt">{x.text}</p>{/if}</article>
+			{/each}
+			{#if v.rulings.length}
+				<section class="card stack">
+					<h2>{n.rulings}</h2>
+					{#each v.rulings as x (x.id)}<div class="ruling"><strong>№ {x.no}. {x.title}</strong> <span class="muted small">{dateBg(x.date)}, {n.kind[x.kind].toLowerCase()}</span>{#if x.text}<p class="txt small">{x.text}</p>{/if}</div>{/each}
+				</section>
+			{/if}
+			{#if !v.polls.length && !v.posts.length && !v.rulings.length}<p class="muted">{n.empty.posts}</p>{/if}
+			{#if v.book.settings.group}<div><a class="btn" href={v.book.settings.group} target="_blank" rel="noopener noreferrer">{h.group}</a></div>{/if}
+		{/if}
+	{:else if SERVER && info && !books.length}
+		<p class="notice">{t.user.none}</p>
+	{/if}
+</div>
+
+<style>
+	.narrow {
+		max-width: 720px;
+		padding-bottom: 96px;
+	}
+	h2 {
+		margin: 0;
+		font-size: 1.125rem;
+	}
+	p {
+		margin: 0;
+	}
+	.big {
+		font-size: 1.625rem;
+		font-weight: 700;
+		letter-spacing: -0.5px;
+	}
+	.sum {
+		display: grid;
+		gap: 4px;
+		background: var(--paid-tint);
+		border-color: var(--paid-line);
+	}
+	.sum.owes {
+		background: var(--due-tint);
+		border-color: var(--due);
+	}
+	.sum.owes .big {
+		color: var(--due);
+	}
+	.two {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+		gap: 12px;
+	}
+	.center {
+		text-align: center;
+	}
+	.txt {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	.ask {
+		border: 0;
+		text-align: left;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	nav {
+		position: fixed;
+		z-index: 10;
+		inset: auto 0 0;
+		display: flex;
+		justify-content: center;
+		gap: 4px;
+		padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+		background: var(--card);
+		border-top: 1px solid var(--line);
+	}
+	nav button {
+		flex: 1 1 0;
+		max-width: 220px;
+		min-height: 48px;
+		padding: 6px 8px;
+		border: 0;
+		border-radius: 999px;
+		background: none;
+		font-size: 0.875rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	nav button.on {
+		background: var(--primary);
+		color: #fff;
+	}
+	.count {
+		display: inline-block;
+		min-width: 1.5em;
+		margin-left: 6px;
+		padding: 0 5px;
+		border-radius: 999px;
+		background: var(--accent);
+		color: #13212b;
+		font-size: 0.75rem;
+		line-height: 1.5em;
+	}
+	.vote {
+		display: grid;
+		gap: 6px;
+	}
+	.choices {
+		display: grid;
+		gap: 8px;
+	}
+	.choices .btn {
+		min-height: 48px;
+	}
+	.choices .on {
+		color: #fff;
+	}
+	.choices .yes.on {
+		background: var(--paid-ink);
+		border-color: var(--paid-ink);
+	}
+	.choices .no.on {
+		background: var(--due);
+		border-color: var(--due);
+	}
+	.choices .abstain.on {
+		background: var(--muted);
+		border-color: var(--muted);
+	}
+	.ruling {
+		padding-top: 10px;
+		border-top: 1px solid var(--line);
+	}
+	@media (min-width: 560px) {
+		.choices {
+			grid-template-columns: repeat(3, 1fr);
+		}
+	}
+	@media (min-width: 760px) {
+		.narrow {
+			padding-bottom: 48px;
+		}
+		nav {
+			position: static;
+			justify-content: flex-start;
+			padding: 4px;
+			border: 1px solid var(--line);
+			border-radius: 999px;
+			width: fit-content;
+		}
+		nav button {
+			flex: none;
+			min-height: 40px;
+			padding: 6px 18px;
+		}
+	}
+</style>

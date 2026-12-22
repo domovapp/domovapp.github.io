@@ -19,10 +19,13 @@
 
 	// Технически лог (RG-56): само пътят на страницата, без номера и имена в адреса.
 	const atLogin = $derived(page.url.pathname.startsWith(resolve('/login')));
+	const atHome = $derived(page.url.pathname.startsWith(resolve('/home')));
 	$effect(() => {
 		if (!SERVER || !session.ready) return;
 		if (!session.me && !atLogin) goto(resolve('/login'));
-		else if (session.me && atLogin && !location.hash) goto(resolve('/'));
+		else if (session.me && atLogin && !location.hash && !session.opening) goto(resolve('/'));
+		// Съсед без друга роля отива направо при своята сметка.
+		else if (session.me?.resident && !session.me.manages && page.url.pathname === resolve('/')) goto(resolve('/home'));
 	});
 	onMount(async () => {
 		if (SERVER) {
@@ -51,7 +54,7 @@
 {#if !session.ready}
 	<p class="wrap muted">{t.login.loading}</p>
 {:else if !SERVER || session.me || atLogin}
-	{#if SERVER && !atLogin}<UserBar />{/if}
+	{#if SERVER && !atLogin && !atHome}<UserBar />{/if}
 	{@render children()}
 {/if}
 

@@ -64,6 +64,8 @@ server.listen(port, env.HOST || undefined, () => {
 	if (code) console.log(`\n  Първо влизане: отворете ${home}/login\n  Код: ${code}\n`);
 	nightly(true);
 	setInterval(nightly, 30 * 60_000).unref();
+	app.tick();
+	setInterval(app.tick, 10 * 60_000).unref();
 });
 
 for (const s of ['SIGTERM', 'SIGINT'] as const)

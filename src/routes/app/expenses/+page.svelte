@@ -7,6 +7,7 @@
 	import { CATEGORY_RULE, categoryAt, changeCategory, diff, firstOpenMonth } from '#lib/core/timeline.ts';
 	import type { Category, Expense, Scope } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
+	import { t } from '#lib/texts/index.ts';
 	import CategoryForm from '#lib/ui/CategoryForm.svelte';
 	import { dateBg, floorsText, KIND, kindsIn, METHOD, todayIso } from '#lib/ui/labels.ts';
 
@@ -38,6 +39,8 @@
 	let neighbor = $state('');
 	let holder = $state('');
 	let doc = $state('');
+	/** По кое решение е (RG-76). */
+	let decision = $state('');
 	/** Кога е платена (RG-40). Предлага днес, а за минал месец — последния му ден. */
 	let paidOn = $state('');
 	let unpaid = $state(false);
@@ -78,11 +81,11 @@
 		if (paidFrom === 'neighbor' && !neighbor) return (err = 'Изберете кой съсед е платил.');
 		const h = holders.length > 1 && !unpaid ? holder || holders[0].id : undefined;
 		const paid: Expense['paid'] = paidFrom === 'fund' ? { from: 'fund', holder: h } : { from: 'cash', holder: h, refundTo: paidFrom === 'neighbor' ? neighbor : undefined };
-		const r: Expense = { id: newId('x'), month, categoryId, amount: cents, scope: scopes.find((s) => s.key === scopeKey)!.scope, period: period.trim() || undefined, note: note.trim() || undefined, doc: doc.trim() || undefined, ...(unpaid ? { unpaid: true } : { paidOn: paidOn || suggested }), paid };
+		const r: Expense = { id: newId('x'), month, categoryId, amount: cents, scope: scopes.find((s) => s.key === scopeKey)!.scope, period: period.trim() || undefined, note: note.trim() || undefined, doc: doc.trim() || undefined, decision: decision || undefined, ...(unpaid ? { unpaid: true } : { paidOn: paidOn || suggested }), paid };
 		const res = await store.run([{ op: { t: 'put', c: 'expenses', r }, text: `Сметка ${monthLabel(month)}: ${catName.get(categoryId)} ${formatEur(cents)} — ${paidText(r)}${r.doc ? `, бележка № ${r.doc}` : ''}` }]);
 		if (res) return (err = res);
 		msg = unpaid ? `Добавено в „Чака плащане“: ${catName.get(categoryId)} ${formatEur(cents)}` : paidFrom === 'neighbor' ? `Добавено. Върнете ${formatEur(cents)} на съседа от имот ${unitNo(neighbor)} от касата.` : `Добавено: ${catName.get(categoryId)} ${formatEur(cents)}`;
-		amount = period = note = doc = paidOn = '';
+		amount = period = note = doc = paidOn = decision = '';
 		unpaid = false;
 		neighbor = '';
 	}
@@ -222,7 +225,7 @@
 								<td>{x.period ?? ''}</td>
 								<td>{scopes.length > 1 ? scopeLabel(x.scope) : ''}</td>
 								<td>{#if x.unpaid}<span class="badge owes">{paidText(x)}</span>{:else}{paidText(x)}{#if x.paidOn}<br /><small class="muted">{dateBg(x.paidOn)}</small>{/if}{/if}</td>
-								<td class="muted">{[x.doc ? `№ ${x.doc}` : '', x.note ?? ''].filter(Boolean).join(' · ')}</td>
+								<td class="muted">{[x.doc ? `№ ${x.doc}` : '', x.note ?? '', x.decision ? t.news.byDecision(book.rulings.find((r) => r.id === x.decision)?.no) : ''].filter(Boolean).join(' · ')}</td>
 								<td class="r">{formatEur(x.amount)}</td>
 								<td>{#if !closed}<button class="btn small" onclick={() => remove(x)}>Изтрий</button>{:else if x.paidOn && !isClosed(book, monthOf(x.paidOn))}<button class="btn small" onclick={() => unpay(x)}>Не е платена</button>{/if}</td>
 							</tr>
@@ -261,6 +264,7 @@
 					{#if !unpaid}<label class="field">Платена на<input type="date" bind:value={() => paidOn || suggested, (v) => (paidOn = v)} max={todayIso()} /></label>{/if}
 					<label class="field">№ на касовата бележка или фактурата<input bind:value={doc} placeholder="0042" /></label>
 					<label class="field">Бележка<input bind:value={note} /></label>
+					{#if book.rulings.length}<label class="field">{t.news.byRuling}<select bind:value={decision}><option value="">{t.news.noRuling}</option>{#each [...book.rulings].sort((p, q) => q.no - p.no) as r (r.id)}<option value={r.id}>№ {r.no}, {r.title}</option>{/each}</select></label>{/if}
 				</div>
 				<label class="check"><input type="checkbox" bind:checked={unpaid} /> {paidFrom === 'neighbor' ? 'Още не са му върнати' : 'Още не е платена'}</label>
 				{#if unpaid}<p class="muted small">Сумата се дели между имотите за {monthLabel(month)}, но касата не намалява, докато не я отбележите като платена.</p>{/if}

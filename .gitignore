@@ -32,3 +32,4 @@ vite.config.ts.timestamp-*
 # Само шаблонът и измисленият пример от scripts/make-template.py
 !/static/shablon/domovapp-shablon.xlsx
 !/static/shablon/domovapp-primer-popalnen.xlsx
+__pycache__/

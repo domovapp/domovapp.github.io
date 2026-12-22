@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
@@ -8,6 +8,7 @@
 	import { store } from '#lib/store/book.svelte.ts';
 	import { currentId, onOtherTab } from '#lib/store/db.ts';
 	import { log } from '#lib/store/log.ts';
+	import { SERVER } from '#lib/store/remote.ts';
 	import { role } from '#lib/store/role.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import { showTheme } from '#lib/ui/theme.ts';
@@ -33,18 +34,26 @@
 		e.stopPropagation();
 	}
 
-	const all = [
+	const main = [
 		{ href: '/app', label: 'Табло' },
-		{ href: '/app/table', label: 'Таблица' },
 		{ href: '/app/units', label: 'Имоти' },
 		{ href: '/app/expenses', label: 'Сметки' },
 		{ href: '/app/payments', label: 'Плащания' },
+		{ href: '/app/news', label: t.news.tab }
+	] as const;
+	const rest = [
 		{ href: '/app/bank', label: t.pay.tab },
+		{ href: '/app/neighbors', label: t.folk.tab },
 		{ href: '/app/report', label: 'Отчети' },
+		{ href: '/app/table', label: 'Таблица' },
 		{ href: '/app/history', label: 'История' },
 		{ href: '/app/settings', label: 'Настройки' }
 	] as const;
-	const tabs = $derived(all.filter((x) => x.href !== '/app/bank' || store.book?.settings.pay?.on));
+	const more = $derived(rest.filter((x) => (x.href !== '/app/bank' || store.book?.settings.pay?.on) && (x.href !== '/app/neighbors' || SERVER)));
+	/** Разделът от „Още“, който е отворен, се вижда и отвън. */
+	const current = $derived(more.find((x) => active(x.href)));
+	let open = $state(false);
+	afterNavigate(() => (open = false));
 	const active = (href: string) => {
 		const p = page.url.pathname.replace(/\/$/, '');
 		const h = resolve(href as '/app');
@@ -62,7 +71,7 @@
 	}
 </script>
 
-<svelte:window onclickcapture={guard} onsubmitcapture={guard} />
+<svelte:window onclickcapture={guard} onsubmitcapture={guard} onkeydown={(e) => e.key === 'Escape' && (open = false)} onclick={(e) => { if (open && !(e.target as Element).closest('.more')) open = false; }} />
 
 {#if store.loading}
 	<p class="wrap muted">Зареждане…</p>
@@ -71,9 +80,15 @@
 		<header class="spread top">
 			<Brand sub={store.book.settings.name} />
 			<nav aria-label="Раздели">
-				{#each tabs as x (x.href)}
+				{#each main as x (x.href)}
 					<a href={resolve(x.href)} class={[active(x.href) && 'on']} aria-current={active(x.href) ? 'page' : undefined}>{x.label}</a>
 				{/each}
+				<div class="more">
+					<button class={[current && 'on']} aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)}>{current?.label ?? t.nav.more} <span aria-hidden="true">▾</span></button>
+					{#if open}
+						<div class="menu">{#each more as x (x.href)}<a href={resolve(x.href)} class={[active(x.href) && 'on']} aria-current={active(x.href) ? 'page' : undefined}>{x.label}</a>{/each}</div>
+					{/if}
+				</div>
 			</nav>
 		</header>
 		{#if store.rec?.role === 'auditor'}<p class="notice bk">{t.sync.readOnly}</p>{/if}
@@ -121,9 +136,39 @@
 		font-size: 0.875rem;
 		font-weight: 500;
 	}
-	nav a.on {
+	nav a.on,
+	.more button.on {
 		background: var(--primary);
 		color: #fff;
+	}
+	.more {
+		position: relative;
+	}
+	.more button {
+		padding: 7px 14px;
+		border: 0;
+		border-radius: 999px;
+		background: none;
+		font-size: 0.875rem;
+		font-weight: 500;
+		cursor: pointer;
+	}
+	.menu {
+		position: absolute;
+		z-index: 15;
+		top: calc(100% + 8px);
+		right: 0;
+		display: grid;
+		gap: 2px;
+		min-width: 180px;
+		padding: 8px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-md);
+		background: #fff;
+		box-shadow: 0 12px 32px rgb(19 33 43 / 0.16);
+	}
+	.menu a {
+		padding: 10px 14px;
 	}
 	.bk {
 		margin-bottom: 16px;
@@ -133,8 +178,9 @@
 			border-radius: var(--radius-md);
 			width: 100%;
 		}
-		nav a {
-			padding: 6px 10px;
+		nav a,
+		.more button {
+			padding: 8px 10px;
 		}
 	}
 </style>

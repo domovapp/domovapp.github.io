@@ -6,20 +6,25 @@ class Session {
 	/** Докато не се знае кой е, не се показва нищо. В Personal няма вход. */
 	ready = $state(!SERVER);
 	setup = $state(false);
+	/** Може ли сървърът да праща имейли — казва дали да се предлага вход с имейл. */
+	mail = $state(false);
 	me = $state.raw<Me | null>(null);
 	error = $state('');
+	/** Отворена е връзка или код, който чака потвърждение: човекът остава на входа, дори да е влязъл. */
+	opening = $state(false);
 
 	async load(): Promise<void> {
 		try {
-			this.take(await api<{ setup?: boolean; user?: Me }>('GET', 'session'));
+			this.take(await api<{ setup?: boolean; user?: Me; mail?: boolean }>('GET', 'session'));
 			this.error = '';
 		} catch (e) {
 			this.error = (e as Error).message;
 		}
 		this.ready = true;
 	}
-	take(r: { setup?: boolean; user?: Me }) {
+	take(r: { setup?: boolean; user?: Me; mail?: boolean }) {
 		this.setup = !!r.setup;
+		if (r.mail !== undefined) this.mail = r.mail;
 		this.me = r.user ?? null;
 	}
 	async out(): Promise<void> {

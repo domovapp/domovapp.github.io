@@ -24,6 +24,8 @@ export interface Me {
 	manages: boolean;
 	/** Включена втора защита (RG-66). */
 	second: boolean;
+	/** Има имот, на който е съсед. */
+	resident: boolean;
 }
 export type BookRole = 'manager' | 'auditor';
 export interface Member {
@@ -73,7 +75,7 @@ export const remote = {
 	remove: (id: string) => api('DELETE', `books/${encodeURIComponent(id)}`),
 	/** Праща промените. Проверките, времето и номерата са на сървъра. */
 	async send(b: StoredBook, items: Array<{ op: Op; text: string }>, admin: boolean): Promise<StoredBook | string> {
-		const r = await api<{ error?: string; rev: number; name: string; updatedAt: string; people: People; added: Entry[] }>('POST', `books/${encodeURIComponent(b.id)}/ops`, { rev: b.rev, items, admin });
+		const r = await api<{ error?: string; rev: number; name: string; updatedAt: string; people: People; added: Entry[] }>('POST', `books/${encodeURIComponent(b.id)}/ops`, { rev: b.rev, n: b.entries.length, items, admin });
 		if (r.error) return r.error;
 		seen.set(b.id, r.rev);
 		return { ...b, rev: r.rev, name: r.name, updatedAt: r.updatedAt, people: r.people, entries: [...b.entries, ...r.added] };

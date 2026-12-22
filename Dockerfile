@@ -10,7 +10,7 @@ FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data PORT=8080 TZ=Europe/Sofia
 COPY --from=build /src/build ./build
-COPY package.json LICENSE ./
+COPY package.json LICENSE NOTICE ./
 COPY server ./server
 COPY src/lib/core ./src/lib/core
 COPY src/lib/store/people.ts ./src/lib/store/people.ts

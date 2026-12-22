@@ -5,6 +5,7 @@
  */
 import { addMonths, lastDayOf, monthOf, todayIso } from './months.ts';
 import { isIban, isPrefix, withCodes } from './paycode.ts';
+import { voteId, voters } from './polls.ts';
 import type {
 	Book,
 	Building,
@@ -18,18 +19,22 @@ import type {
 	Movement,
 	OwnerChange,
 	Payment,
+	Poll,
+	Post,
+	Ruling,
 	Settings,
 	Transfer,
-	Unit
+	Unit,
+	Vote
 } from './types.ts';
 
-export type Coll = 'buildings' | 'entrances' | 'units' | 'categories' | 'expenses' | 'payments' | 'transfers' | 'incomes' | 'ownerChanges' | 'movements';
+export type Coll = 'buildings' | 'entrances' | 'units' | 'categories' | 'expenses' | 'payments' | 'transfers' | 'incomes' | 'ownerChanges' | 'movements' | 'posts' | 'polls' | 'votes' | 'rulings';
 type RecordOf<C extends Coll> = Book[C][number];
 
 export type Op =
 	| { t: 'init'; settings: Settings }
 	| { t: 'settings'; settings: Partial<Settings> }
-	| { t: 'put'; c: Coll; r: Building | Entrance | Unit | Category | Expense | Payment | Transfer | Income | OwnerChange | Movement }
+	| { t: 'put'; c: Coll; r: Building | Entrance | Unit | Category | Expense | Payment | Transfer | Income | OwnerChange | Movement | Post | Poll | Vote | Ruling }
 	| { t: 'del'; c: Coll; id: string; reason?: string }
 	| { t: 'reverse'; id: string; reason: string; at: string }
 	| { t: 'close'; month: Month; at: string; charges: Charge[] }
@@ -54,9 +59,10 @@ export interface Entry {
  *    контактите са извън историята.
  * 5: кой поема дела на тези, които не плащат; дял за касата в приключен месец.
  * 6: други приходи, ред в месечния отчет.
- * 7: движения по банката, кодове за плащане, цвят на сградата. Чете и старите.
+ * 7: движения по банката, кодове за плащане, цвят на сградата.
+ * 8: обяви, допитвания, гласове, решения. Чете и старите.
  */
-export const FORMAT_VERSION = 7;
+export const FORMAT_VERSION = 8;
 
 /** Ако не е избрано друго, парите са у домоуправителя. */
 export const DEFAULT_HOLDER: Holder = { id: 'main', name: 'Домоуправител' };
@@ -84,6 +90,10 @@ export function emptyBook(settings: Settings): Book {
 		ownerChanges: [],
 		closures: [],
 		movements: [],
+		posts: [],
+		polls: [],
+		votes: [],
+		rulings: [],
 		payCodes: {}
 	};
 }
@@ -135,7 +145,7 @@ export function check(book: Book | null, op: Op, today?: string): string | null 
 			if (!Number.isInteger(amount) || amount <= 0) return 'Сумата трябва да е по-голяма от нула.';
 		}
 		if (op.t === 'put') {
-			const err = checkRecord(book, op.c, op.r, existing);
+			const err = checkRecord(book, op.c, op.r, existing) ?? checkSocial(book, op.c, op.r, existing, today);
 			if (err) return err;
 		}
 		if (op.t === 'del' && (op.c === 'transfers' || op.c === 'incomes' || op.c === 'ownerChanges') && !op.reason) return 'Нужна е причина.';
@@ -155,6 +165,12 @@ export function check(book: Book | null, op: Op, today?: string): string | null 
 		if (op.t === 'del' && op.c === 'buildings' && book.entrances.some((e) => e.buildingId === op.id))
 			return 'Сградата има входове.';
 		if (op.t === 'del' && op.c === 'expenses' && !op.reason) return 'Нужна е причина.';
+		if (op.t === 'del' && op.c === 'polls' && book.votes.some((v) => v.pollId === op.id)) return 'Вече има гласове. Допитването не се изтрива, а се спира с причина.';
+		if (op.t === 'del' && op.c === 'votes') return 'Глас не се изтрива, а се сменя.';
+		if (op.t === 'del' && op.c === 'rulings') {
+			if (!op.reason) return 'Нужна е причина.';
+			if (book.expenses.some((e) => e.decision === op.id)) return 'Има сметки по това решение.';
+		}
 		return null;
 	}
 	if (op.t === 'reverse') {
@@ -192,6 +208,7 @@ export function check(book: Book | null, op: Op, today?: string): string | null 
 			)
 				return LOCKED;
 		}
+		if (op.settings.group && !/^https:\/\/[^\s"'<>]+$/.test(op.settings.group)) return 'Връзката към групата трябва да започва с https://';
 		const pay = op.settings.pay;
 		if (pay) {
 			if (!isPrefix(pay.prefix)) return 'Началото на кода за плащане е невалидно.';
@@ -314,11 +331,49 @@ function checkRecord(book: Book, c: Coll, rec: object, existing: object | undefi
 	return null;
 }
 
+const clean = (s?: string) => (s ?? '').trim();
+/** Обяви, допитвания, гласове и решения (RG-73…RG-76). */
+function checkSocial(book: Book, c: Coll, rec: object, existing: object | undefined, today = todayIso()): string | null {
+	if (c === 'posts') return clean((rec as Post).title) ? null : 'Напишете заглавие.';
+	if (c === 'polls') {
+		const p = rec as Poll;
+		const was = existing as Poll | undefined;
+		if (!clean(p.title)) return 'Напишете въпроса.';
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(p.until) || p.until < p.date) return 'Срокът е преди началото.';
+		if (p.stopped && !clean(p.stopped.reason)) return 'Нужна е причина.';
+		if (was?.stopped) return 'Допитването е спряно.';
+		// Гласувано е за този въпрос: може да се удължи или спре, но не и да се промени.
+		const asked = (x: Poll) => JSON.stringify([x.title, x.text ?? '', x.amount ?? 0, x.onlyKinds ?? [], x.date]);
+		if (was && asked(was) !== asked(p) && book.votes.some((v) => v.pollId === p.id)) return 'Вече има гласове и въпросът не може да се промени.';
+	}
+	if (c === 'votes') {
+		const v = rec as Vote;
+		const p = book.polls.find((x) => x.id === v.pollId);
+		if (!p) return 'Няма такова допитване.';
+		if (v.id !== voteId(v.pollId, v.unitId)) return 'Гласът е невалиден.';
+		if (!['yes', 'no', 'abstain'].includes(v.choice)) return 'Гласът е невалиден.';
+		if (!voters(book, p).some((u) => u.id === v.unitId)) return 'Този имот не гласува.';
+		if (p.stopped) return 'Допитването е спряно.';
+		// Гласът на хартия може да се впише и след срока, докато няма решение по допитването.
+		if (!v.paper && today > p.until) return 'Срокът за гласуване е изтекъл.';
+		if (book.rulings.some((r) => r.pollId === p.id)) return 'По допитването вече има решение.';
+	}
+	if (c === 'rulings') {
+		const r = rec as Ruling;
+		if (!clean(r.title)) return 'Напишете решението.';
+		if (!Number.isInteger(r.no) || r.no < 1) return 'Номерът на решението е невалиден.';
+		if (book.rulings.some((x) => x.no === r.no && x.id !== r.id)) return `Вече има решение № ${r.no}.`;
+		if (r.pollId && !book.polls.some((p) => p.id === r.pollId)) return 'Няма такова допитване.';
+	}
+	if (c === 'expenses' && (rec as Expense).decision && !book.rulings.some((r) => r.id === (rec as Expense).decision)) return 'Няма такова решение.';
+	return null;
+}
+
 /** Разликата е само в това дали, кога и от кого е платена сметката. */
 function onlyPays(before: Expense, after: Expense): boolean {
 	// Платеното от фонда не се дели между имотите (RG-49), затова смяната му променя дяловете.
 	if (!!before.unpaid === !!after.unpaid || before.paid.from !== after.paid.from) return false;
-	const rest = (e: Expense) => JSON.stringify({ ...e, unpaid: undefined, paidOn: undefined, doc: undefined, paid: undefined, bank: undefined });
+	const rest = (e: Expense) => JSON.stringify({ ...e, unpaid: undefined, paidOn: undefined, doc: undefined, paid: undefined, bank: undefined, decision: undefined });
 	return rest(before) === rest(after);
 }
 

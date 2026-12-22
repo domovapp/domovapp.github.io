@@ -13,6 +13,7 @@ import type { Book } from '../src/lib/core/types.ts';
 import { attach, detach, extract, type People } from '../src/lib/store/people.ts';
 import { checkPassword, hashPassword, Limiter, MIN_PASSWORD, otpSecret, otpStep, otpUri, setupCode } from './auth.ts';
 import { newId, Store, type Role, type User } from './db.ts';
+import { residents } from './residents.ts';
 import { say } from './texts.ts';
 
 export interface Options {
@@ -35,9 +36,10 @@ class Fail extends Error {
 }
 
 const SESSION_DAYS = 30;
+const RESIDENT_DAYS = 180;
 const INVITE_DAYS = 14;
 const COOKIE = 'dv';
-const COLLS = new Set(['buildings', 'entrances', 'units', 'categories', 'expenses', 'payments', 'transfers', 'incomes', 'ownerChanges', 'movements']);
+const COLLS = new Set(['buildings', 'entrances', 'units', 'categories', 'expenses', 'payments', 'transfers', 'incomes', 'ownerChanges', 'movements', 'posts', 'polls', 'votes', 'rulings']);
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 const HEADERS = {
 	'X-Content-Type-Options': 'nosniff',
@@ -121,6 +123,7 @@ export function createApp(o: Options) {
 		key: string;
 		ip: string;
 		body: Record<string, unknown>;
+		query: URLSearchParams;
 	}
 	const need = (c: Ctx): User => {
 		if (!c.user) throw new Fail(401, say.needLogin);
@@ -143,11 +146,13 @@ export function createApp(o: Options) {
 
 	const secure = (req: IncomingMessage) => (o.url ? o.url.startsWith('https:') : !!o.proxy && req.headers['x-forwarded-proto'] === 'https');
 	const cookie = (c: Ctx, value: string, days: number) => c.res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days * 86400}${secure(c.req) ? '; Secure' : ''}`);
+	/** Съседите влизат рядко и виждат само своето, затова при тях входът се помни по-дълго. */
+	const days = (u: User) => (u.admin || store.managesAny(u.id) ? SESSION_DAYS : RESIDENT_DAYS);
 	function enter(c: Ctx, user: User) {
-		cookie(c, store.addSession(user.id, SESSION_DAYS, String(c.req.headers['user-agent'] ?? '')), SESSION_DAYS);
+		cookie(c, store.addSession(user.id, days(user), String(c.req.headers['user-agent'] ?? '')), days(user));
 		return me(user);
 	}
-	const me = (u: User) => ({ user: { id: u.id, name: u.name, email: u.email, admin: !!u.admin, manages: !!u.admin || store.managesAny(u.id), second: !!u.otp } });
+	const me = (u: User) => ({ user: { id: u.id, name: u.name, email: u.email, admin: !!u.admin, manages: !!u.admin || store.managesAny(u.id), second: !!u.otp, resident: store.residentOf(u.id).length > 0 } });
 
 	/**
 	 * Втората защита (RG-66). false — човекът трябва първо да напише кода; грешен код се брои като грешна парола.
@@ -199,6 +204,19 @@ export function createApp(o: Options) {
 		}
 	}
 
+	/** Записва операции от името на съсед: проверени са вече, а версията на книгата расте. */
+	function append(id: string, user: User, items: Array<{ op: Op; text: string }>) {
+		const { row, book: start, n } = bookNow(id);
+		const at = new Date().toISOString();
+		const book = items.reduce((b, x) => apply(b, x.op), start);
+		store.tx(() => {
+			store.addEntries(id, items.map((x, i) => ({ n: n + i + 1, at, text: x.text, op: x.op })), user.id);
+			store.touch(id, row.name, JSON.parse(row.people), at);
+		});
+		cache.set(id, { rev: row.rev + 1, book, n: n + items.length });
+	}
+	const social = residents({ store, url: o.url, fail: (s, m) => new Fail(s, m), need: (c) => need(c as Ctx), needAdmin: (c) => needAdmin(c as Ctx), access: (c, b, w) => access(c as Ctx, b, w), bookNow, append, enter: (c, u) => enter(c as Ctx, u), second: (c, u) => second(c as Ctx, u), note: (c, ...a) => note(c as Ctx, ...a), members: (id) => members(id) });
+
 	type Handler = (c: Ctx, id: string, sub: string) => unknown | Promise<unknown>;
 	const routes: Record<string, Handler> = {
 		'GET health': () => ({ ok: true, version: o.version }),
@@ -206,7 +224,7 @@ export function createApp(o: Options) {
 		// ── Вход ──
 		'GET session': (c) => {
 			if (!store.hasUsers()) return { setup: true };
-			return c.user ? me(c.user) : {};
+			return { ...(c.user ? me(c.user) : {}), mail: social.mailWorks() };
 		},
 		'POST setup': async (c) => {
 			if (store.hasUsers()) throw new Fail(409, say.alreadySetUp);
@@ -337,10 +355,14 @@ export function createApp(o: Options) {
 			} else if (store.taken(id)) store.retire(id);
 			store.tx(() => {
 				const team = old ? store.members(id).filter((m) => !m.until) : [];
+				// Съседите остават свързани с имотите си, ако ги има и в новата книга.
+				const units = new Set(replay(h.entries)!.units.map((x) => x.id));
+				const people = old ? store.residents(id).filter((r) => units.has(r.unit)) : [];
 				if (old) store.retire(id);
 				store.addBook(id, h.name, h.people);
 				store.addEntries(id, h.entries, null);
 				for (const m of team) store.addMember(id, m.user, m.role);
+				for (const r of people) store.addResident(id, r.unit, r.user);
 				if (!team.some((m) => m.user === u.id)) store.addMember(id, u.id, 'manager');
 			});
 			cache.delete(id);
@@ -361,7 +383,9 @@ export function createApp(o: Options) {
 			const { user } = access(c, id, true);
 			const admin = c.body.admin === true && !!user.admin;
 			const { row, book: start, n } = bookNow(id);
-			if (c.body.rev !== row.rev) throw new Fail(409, say.conflict);
+			// Гласовете на съседите не пречат на домоуправителя: пропуснатото му се връща заедно с неговото.
+			const missed = c.body.rev !== row.rev && Number.isInteger(c.body.n) ? store.entries(id, Number(c.body.n)) : [];
+			if (c.body.rev !== row.rev && !(missed.length && missed.every((e) => e.op.t === 'put' && e.op.c === 'votes'))) throw new Fail(409, say.conflict);
 			if (!Array.isArray(c.body.items) || !c.body.items.length || c.body.items.length > 5000) throw new Fail(400, say.badRequest);
 			const at = new Date().toISOString();
 			const today = todayIso();
@@ -391,7 +415,8 @@ export function createApp(o: Options) {
 				store.touch(id, book.settings.name, people, at);
 			});
 			cache.set(id, { rev: row.rev + 1, book, n: n + added.length });
-			return { rev: row.rev + 1, name: book.settings.name, updatedAt: at, people, added: added.map((e) => ({ ...e, who: user.name })) };
+			social.announce(id, start, added.map((e) => e.op));
+			return { rev: row.rev + 1, name: book.settings.name, updatedAt: at, people, added: [...missed, ...added.map((e) => ({ ...e, who: user.name }))] };
 		},
 		'DELETE books/:id': (c, id) => {
 			needAdmin(c);
@@ -454,7 +479,8 @@ export function createApp(o: Options) {
 			store.clearLog();
 			note(c, 'role', say.log.cleared, undefined, true);
 			return {};
-		}
+		},
+		...(social.routes as Record<string, Handler>)
 	};
 
 	/** Същият файл като „Изтегли архив“ в приложението. */
@@ -514,8 +540,11 @@ export function createApp(o: Options) {
 		let c: Ctx | undefined;
 		try {
 			let path: string;
+			let query: URLSearchParams;
 			try {
-				path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+				const url = new URL(req.url ?? '/', 'http://x');
+				path = decodeURIComponent(url.pathname);
+				query = url.searchParams;
 			} catch {
 				throw new Fail(400, say.badRequest);
 			}
@@ -530,11 +559,11 @@ export function createApp(o: Options) {
 			const key = /(?:^|;\s*)dv=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';
 			const s = key ? store.session(key) : undefined;
 			const ip = (o.proxy && String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)?.trim()) || req.socket.remoteAddress || '';
-			c = { req, res, key, ip, user: s ?? null, body: {} };
+			c = { req, res, key, ip, user: s ?? null, body: {}, query };
 			// Който ползва приложението, не излиза сам след месец.
-			if (s && s.expires - Date.now() < (SESSION_DAYS - 1) * 864e5) {
-				store.extend(key, SESSION_DAYS);
-				cookie(c, key, SESSION_DAYS);
+			if (s && s.expires - Date.now() < (days(s) - 1) * 864e5) {
+				store.extend(key, days(s));
+				cookie(c, key, days(s));
 			}
 			if (req.method === 'POST') c.body = await readBody(req, a === 'books' && !id ? 60_000_000 : 3_000_000);
 			send(200, await run(c, id, sub));
@@ -568,6 +597,8 @@ export function createApp(o: Options) {
 			store.log('role', say.log.otpReset(u.email ?? u.name), { user: u.id, admin: true });
 			return true;
 		},
-		archiveOf
+		archiveOf,
+		tick: social.tick,
+		settle: social.settle
 	};
 }

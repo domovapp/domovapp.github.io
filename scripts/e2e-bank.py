@@ -53,6 +53,7 @@ with sync_playwright() as p:
     a.get_by_text('Както са решили собствениците').click()
     a.get_by_role('button', name='Създай (4 имота)').click()
     a.wait_for_url('**/app/units')
+    a.locator('nav .more button').click()
     ok('без модула няма раздел „Банка“', a.get_by_role('link', name='Банка').count() == 0)
     a.goto(URL + '/app/bank')
     a.locator('.notice').first.wait_for()
@@ -68,6 +69,7 @@ with sync_playwright() as p:
     form.get_by_label('Чия е сметката').select_option('person')
     ok('при лична сметка предупреждава', a.get_by_text('не я смесвайте с лични пари').count() == 1)
     form.get_by_role('button', name='Включи модула').click()
+    a.locator('nav .more button').click()
     a.get_by_role('link', name='Банка').wait_for()
     ok('модулът е включен и има раздел „Банка“', True)
 

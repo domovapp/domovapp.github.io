@@ -20,7 +20,22 @@ const MIGRATIONS = [
 	CREATE INDEX log_book ON log(book);`,
 	`ALTER TABLE users ADD COLUMN otp TEXT;
 	ALTER TABLE users ADD COLUMN otp_step INTEGER NOT NULL DEFAULT 0;
-	CREATE TABLE codes (hash TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users(id)) STRICT;`
+	CREATE TABLE codes (hash TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users(id)) STRICT;`,
+	// Съседите (v0.6): вход с телефон и ПИН, връзка с имотите, поща, известия.
+	`ALTER TABLE users ADD COLUMN pin TEXT;
+	ALTER TABLE users ADD COLUMN pin_fails INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE users ADD COLUMN noticed TEXT;
+	ALTER TABLE users ADD COLUMN mail INTEGER NOT NULL DEFAULT 1;
+	CREATE UNIQUE INDEX users_phone ON users(phone) WHERE phone IS NOT NULL;
+	ALTER TABLE tokens ADD COLUMN data TEXT;
+	CREATE TABLE residents (id INTEGER PRIMARY KEY, book TEXT NOT NULL REFERENCES books(id), unit TEXT NOT NULL, user TEXT NOT NULL REFERENCES users(id), since TEXT NOT NULL, until TEXT) STRICT;
+	CREATE INDEX residents_user ON residents(user);
+	CREATE INDEX residents_book ON residents(book);
+	CREATE TABLE unit_codes (hash TEXT PRIMARY KEY, book TEXT NOT NULL REFERENCES books(id), units TEXT NOT NULL, created TEXT NOT NULL, expires INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0) STRICT;
+	CREATE TABLE settings (k TEXT PRIMARY KEY, v TEXT NOT NULL) STRICT;
+	CREATE TABLE push (endpoint TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users(id), p256dh TEXT NOT NULL, auth TEXT NOT NULL, created TEXT NOT NULL) STRICT;
+	CREATE TABLE outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, target TEXT NOT NULL, subject TEXT NOT NULL, text TEXT NOT NULL, html TEXT, tries INTEGER NOT NULL DEFAULT 0, next INTEGER NOT NULL DEFAULT 0, error TEXT, created TEXT NOT NULL) STRICT;
+	CREATE TABLE sent (k TEXT PRIMARY KEY, at TEXT NOT NULL) STRICT;`
 ];
 
 export type Role = 'manager' | 'auditor';
@@ -33,6 +48,36 @@ export interface User {
 	/** Ключът на втората защита и последният приет код (RG-66). */
 	otp: string | null;
 	otp_step: number;
+	/** Съсед: телефон и отпечатък на ПИН-а, грешни опити поред, кога е видял уведомлението за личните данни. */
+	phone: string | null;
+	pin: string | null;
+	pin_fails: number;
+	noticed: string | null;
+	/** Иска ли новини по имейл. */
+	mail: number;
+}
+export interface Resident {
+	id: number;
+	book: string;
+	unit: string;
+	user: string;
+	since: string;
+}
+export interface ResidentRow extends Resident {
+	name: string;
+	email: string | null;
+	phone: string | null;
+	/** Влизал ли е вече. */
+	active: number;
+	push: number;
+}
+export interface Outgoing {
+	id: number;
+	target: string;
+	subject: string;
+	text: string;
+	html: string | null;
+	tries: number;
 }
 export interface BookRow {
 	id: string;
@@ -109,7 +154,20 @@ export class Store {
 	hasUsers = () => !!this.one('SELECT 1 FROM users LIMIT 1');
 	user = (id: string) => this.one<User>('SELECT * FROM users WHERE id = ?', id);
 	userByEmail = (email: string) => this.one<User>('SELECT * FROM users WHERE email = ?', email);
-	addUser(email: string, name: string, pass: string | null, admin = false): User {
+	userByPhone = (phone: string) => this.one<User>('SELECT * FROM users WHERE phone = ?', phone);
+	setPhone = (id: string, phone: string, pin: string) => this.run('UPDATE users SET phone = ?, pin = ?, pin_fails = 0 WHERE id = ?', phone, pin, id);
+	setEmail = (id: string, email: string | null) => this.run('UPDATE users SET email = ? WHERE id = ?', email, id);
+	pinFailed = (id: string) => this.run('UPDATE users SET pin_fails = pin_fails + 1 WHERE id = ?', id);
+	pinPassed = (id: string) => this.run('UPDATE users SET pin_fails = 0 WHERE id = ?', id);
+	noticed = (id: string) => this.run('UPDATE users SET noticed = ? WHERE id = ?', now(), id);
+	wantsMail = (id: string, on: boolean) => this.run('UPDATE users SET mail = ? WHERE id = ?', on ? 1 : 0, id);
+	/** Маха всичко лично; номерът остава само за да не се чупят записите в историята. */
+	forget(id: string, name: string): void {
+		this.run('UPDATE users SET email = NULL, phone = NULL, pin = NULL, pass = NULL, otp = NULL, name = ? WHERE id = ?', name, id);
+		for (const t of ['sessions', 'tokens', 'codes', 'push']) this.run(`DELETE FROM ${t} WHERE user = ?`, id);
+		this.run('UPDATE residents SET until = ? WHERE user = ? AND until IS NULL', now(), id);
+	}
+	addUser(email: string | null, name: string, pass: string | null, admin = false): User {
 		const id = newId('u');
 		this.run('INSERT INTO users (id, email, name, pass, admin, created) VALUES (?, ?, ?, ?, ?, ?)', id, email, name, pass, admin ? 1 : 0, now());
 		return this.user(id)!;
@@ -139,14 +197,23 @@ export class Store {
 	addToken(user: string, days: number): string {
 		const key = secret();
 		this.run('DELETE FROM tokens WHERE user = ?', user);
-		this.run('INSERT INTO tokens VALUES (?, ?, ?, ?)', hash(key), user, now(), Date.now() + days * 864e5);
+		this.run('INSERT INTO tokens (hash, user, created, expires) VALUES (?, ?, ?, ?)', hash(key), user, now(), Date.now() + days * 864e5);
 		return key;
 	}
-	token = (key: string) => this.one<User>('SELECT u.* FROM tokens t JOIN users u ON u.id = t.user WHERE t.hash = ? AND t.expires > ?', hash(key), Date.now());
+	/** Връзка за влизане по имейл: без парола, важи веднъж. data казва какво да стане при отварянето. */
+	addEntry(user: string, minutes: number, data: object): string {
+		const key = secret();
+		this.run('INSERT INTO tokens VALUES (?, ?, ?, ?, ?)', hash(key), user, now(), Date.now() + minutes * 60_000, JSON.stringify(data));
+		return key;
+	}
+	entry = (key: string) => this.one<User & { data: string }>('SELECT u.*, t.data FROM tokens t JOIN users u ON u.id = t.user WHERE t.hash = ? AND t.expires > ? AND t.data IS NOT NULL', hash(key), Date.now());
+	token = (key: string) => this.one<User>('SELECT u.* FROM tokens t JOIN users u ON u.id = t.user WHERE t.hash = ? AND t.expires > ? AND t.data IS NULL', hash(key), Date.now());
 	useToken = (key: string) => this.run('DELETE FROM tokens WHERE hash = ?', hash(key));
 	sweep() {
 		this.run('DELETE FROM sessions WHERE expires < ?', Date.now());
 		this.run('DELETE FROM tokens WHERE expires < ?', Date.now());
+		this.run('DELETE FROM unit_codes WHERE expires < ?', Date.now());
+		this.run("DELETE FROM outbox WHERE created < ?", new Date(Date.now() - 7 * 864e5).toISOString());
 		this.run('DELETE FROM log WHERE id <= (SELECT max(id) FROM log) - ?', LOG_KEEP);
 	}
 
@@ -159,9 +226,11 @@ export class Store {
 			user.admin
 		);
 	book = (id: string) => this.one<BookRow>('SELECT * FROM books WHERE id = ? AND deleted IS NULL', id);
+	bookIds = () => this.all<{ id: string }>('SELECT id FROM books WHERE deleted IS NULL').map((b) => b.id);
 	taken = (id: string) => !!this.one('SELECT 1 FROM books WHERE id = ?', id);
-	entries = (book: string): Entry[] =>
-		this.all<{ n: number; at: string; by: string | null; text: string; op: string; who: string | null }>('SELECT e.n, e.at, e.by, e.text, e.op, u.name who FROM entries e LEFT JOIN users u ON u.id = e.user WHERE book = ? ORDER BY n', book).map((e) => ({
+	/** after: само записите след този номер. */
+	entries = (book: string, after = 0): Entry[] =>
+		this.all<{ n: number; at: string; by: string | null; text: string; op: string; who: string | null }>('SELECT e.n, e.at, e.by, e.text, e.op, u.name who FROM entries e LEFT JOIN users u ON u.id = e.user WHERE book = ? AND n > ? ORDER BY n', book, after).map((e) => ({
 			n: e.n,
 			at: e.at,
 			text: e.text,
@@ -176,7 +245,7 @@ export class Store {
 	retire(id: string): void {
 		const old = `${id}~${Date.now()}`;
 		this.run('INSERT INTO books SELECT ?, name, people, rev, updated, ? FROM books WHERE id = ?', old, now(), id);
-		for (const t of ['entries', 'members']) this.run(`UPDATE ${t} SET book = ? WHERE book = ?`, old, id);
+		for (const t of ['entries', 'members', 'residents', 'unit_codes']) this.run(`UPDATE ${t} SET book = ? WHERE book = ?`, old, id);
 		this.run('DELETE FROM books WHERE id = ?', id);
 	}
 	addEntries(book: string, list: Entry[], user: string | null): void {
@@ -193,6 +262,45 @@ export class Store {
 		this.all<Member>('SELECT m.id, m.user, u.name, u.email, m.role, m.since, m.until, u.pass IS NULL pending, u.otp IS NOT NULL second FROM members m JOIN users u ON u.id = m.user WHERE m.book = ? ORDER BY m.until IS NOT NULL, m.id', book);
 	addMember = (book: string, user: string, role: Role) => this.run('INSERT INTO members (book, user, role, since) VALUES (?, ?, ?, ?)', book, user, role, now());
 	endMember = (id: number) => this.run('UPDATE members SET until = ? WHERE id = ? AND until IS NULL', now(), id);
+
+	// ── Съседи ──
+	residentOf = (user: string) => this.all<Resident & { name: string }>('SELECT r.*, b.name FROM residents r JOIN books b ON b.id = r.book WHERE r.user = ? AND r.until IS NULL AND b.deleted IS NULL ORDER BY r.id', user);
+	residents = (book: string) =>
+		this.all<ResidentRow>(
+			`SELECT r.id, r.book, r.unit, r.user, r.since, u.name, u.email, u.phone, (u.noticed IS NOT NULL) active, (SELECT count(*) FROM push p WHERE p.user = u.id) push
+			 FROM residents r JOIN users u ON u.id = r.user WHERE r.book = ? AND r.until IS NULL ORDER BY r.id`,
+			book
+		);
+	addResident(book: string, unit: string, user: string): void {
+		if (!this.one('SELECT 1 FROM residents WHERE book = ? AND unit = ? AND user = ? AND until IS NULL', book, unit, user)) this.run('INSERT INTO residents (book, unit, user, since) VALUES (?, ?, ?, ?)', book, unit, user, now());
+	}
+	endResident = (book: string, id: number) => this.run('UPDATE residents SET until = ? WHERE id = ? AND book = ? AND until IS NULL', now(), id, book).changes === 1;
+	/** Нов код за имотите на една бележка. Старите им кодове спират. */
+	addUnitCode(book: string, units: string[], code: string, days: number): void {
+		const list = JSON.stringify(units);
+		this.run('DELETE FROM unit_codes WHERE book = ? AND units = ?', book, list);
+		this.run('INSERT INTO unit_codes (hash, book, units, created, expires) VALUES (?, ?, ?, ?, ?)', hash(code), book, list, now(), Date.now() + days * 864e5);
+	}
+	unitCode = (code: string, uses: number) => this.one<{ book: string; units: string }>('SELECT c.book, c.units FROM unit_codes c JOIN books b ON b.id = c.book WHERE c.hash = ? AND c.expires > ? AND c.uses < ? AND b.deleted IS NULL', hash(code), Date.now(), uses);
+	usedUnitCode = (code: string) => this.run('UPDATE unit_codes SET uses = uses + 1 WHERE hash = ?', hash(code));
+
+	// ── Настройки, поща и известия ──
+	setting = <T>(k: string): T | undefined => {
+		const v = this.one<{ v: string }>('SELECT v FROM settings WHERE k = ?', k)?.v;
+		return v === undefined ? undefined : (JSON.parse(v) as T);
+	};
+	set = (k: string, v: unknown) => this.run('INSERT INTO settings VALUES (?1, ?2) ON CONFLICT (k) DO UPDATE SET v = ?2', k, JSON.stringify(v));
+	queue = (m: { to: string; subject: string; text: string; html?: string }) => this.run('INSERT INTO outbox (target, subject, text, html, created) VALUES (?, ?, ?, ?, ?)', m.to, m.subject, m.text, m.html ?? null, now());
+	due = () => this.one<Outgoing>('SELECT * FROM outbox WHERE next <= ? AND tries < 6 ORDER BY id LIMIT 1', Date.now());
+	mailed = (id: number) => this.run('DELETE FROM outbox WHERE id = ?', id);
+	mailFailed = (id: number, tries: number, error: string) => this.run('UPDATE outbox SET tries = ?, next = ?, error = ? WHERE id = ?', tries, Date.now() + 5 * 60_000 * 3 ** (tries - 1), error.slice(0, 500), id);
+	stuck = () => this.one<{ n: number; error: string | null }>('SELECT count(*) n, max(error) error FROM outbox WHERE tries > 0')!;
+	/** true — първият път. Така напомняне и известие не тръгват два пъти. */
+	once = (k: string) => this.run('INSERT OR IGNORE INTO sent VALUES (?, ?)', k, now()).changes === 1;
+	subscriptions = (user: string) => this.all<{ endpoint: string; p256dh: string; auth: string }>('SELECT endpoint, p256dh, auth FROM push WHERE user = ?', user);
+	subscribe = (user: string, s: { endpoint: string; p256dh: string; auth: string }) =>
+		this.run('INSERT INTO push VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (endpoint) DO UPDATE SET user = ?2, p256dh = ?3, auth = ?4', s.endpoint, user, s.p256dh, s.auth, now());
+	unsubscribe = (endpoint: string, user?: string) => (user ? this.run('DELETE FROM push WHERE endpoint = ? AND user = ?', endpoint, user) : this.run('DELETE FROM push WHERE endpoint = ?', endpoint));
 
 	// ── Лог ──
 	log(kind: string, text: string, x: { user?: string; book?: string; ip?: string; admin?: boolean } = {}): void {

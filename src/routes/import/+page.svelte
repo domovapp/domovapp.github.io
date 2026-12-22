@@ -14,16 +14,17 @@
 		<li class="card">
 			<h2><a href={resolve('/import/other')}>Друго приложение или моя таблица</a></h2>
 			<p>Etaja, Property-Manager, LIVO, еДомоуправител или ваш Excel. Отваряте справките или поставяте копирана таблица, а Domovapp разпознава колоните.</p>
-			<p class="muted small">.xlsx, .csv, копиран текст</p>
+			<p class="muted small">.xlsx, .ods, .csv, копирано от Excel или Google Sheets</p>
+		</li>
+		<li class="card">
+			<h2><a href={resolve('/import/ai')}>С помощта на AI</a></h2>
+			<p>Вашите данни, както и да са подредени. AI ги пренарежда по нашата чернова с готов текст, а вие внасяте резултата.</p>
+			<p class="muted small">Таблици, списъци с контакти, PDF, снимки, тетрадка</p>
 		</li>
 		<li class="card">
 			<h2><a href={resolve('/import/excel')}>Excel шаблон на Domovapp</a></h2>
 			<p>Попълвате нашия файл и го отваряте. Най-пълният начин: имоти, хора, салда, правила, сметки и плащания.</p>
 			<p class="small"><a class="up" href={asset('shablon/domovapp-primer-popalnen.xlsx')} download>Попълнен пример (Excel)</a></p>
-		</li>
-		<li class="card">
-			<h2><a href={resolve('/import/scan')}>Снимки, PDF или тетрадка</a></h2>
-			<p>AI помощник преписва документите в шаблона по готов текст, а вие проверявате.</p>
 		</li>
 		<li class="card">
 			<h2><a href={resolve('/new')}>Въвеждам на ръка</a></h2>

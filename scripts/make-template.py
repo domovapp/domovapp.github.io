@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Прави Excel шаблона за импорт и попълнения пример в static/shablon/.
+"""Прави Excel шаблона за импорт и попълнения пример в static/shablon/, и описанието му за AI (template.json).
 
 Пускане: python3 scripts/make-template.py  (нужен е openpyxl)
 Листовете и колоните трябва да съвпадат с COLUMNS и FIELDS в src/lib/import/importer.ts —
 това се проверява от importer.test.ts. Данните в примера са измислени.
 """
+import json
 from datetime import date
 from pathlib import Path
 
@@ -160,8 +161,8 @@ def build(data, path):
         ('4', 'В Domovapp изберете „Внасяне на данни“, „Excel шаблон“ и отворете файла. Ще видите проверка и преглед. Нищо не се записва, преди да потвърдите.'),
         ('p', 'Тъмните колони със звездичка са задължителни. Не променяйте имената на листовете и колоните.'),
         ('h', 'Попълване с AI'),
-        ('p', 'Качете този файл и вашите документи в AI помощник и поставете текста по-долу. Проверете резултата, преди да го внесете.'),
-        ('p', 'Внимание: така документите отиват при външна услуга. Първо махнете имена, телефони, имейли, ЕГН и пароли. Те не са нужни за сметките.'),
+        ('p', 'Качете в AI помощник този файл и вашите данни, каквито са: таблица, списък, снимки. Поставете текста по-долу. Резултата отворете в Domovapp, „Внасяне на данни“, „С помощта на AI“.'),
+        ('p', 'Внимание: така данните отиват при външна услуга. Махнете ЕГН и пароли. Имената и телефоните не са нужни за сметките; списъка с контакти може да го добавите в Domovapp направо, без AI.'),
         ('h', 'Текст за AI'),
         *[('a', line) for line in PROMPT.split('\n') if line.strip()],
     ]
@@ -325,6 +326,19 @@ def example():
     }
 
 
+def describe(path):
+    """Шаблонът с думи — от него src/lib/import/ai.ts прави текста за AI."""
+    names = lambda lst: None if not lst or lst.startswith('=') else LISTS[lst]
+    out = {
+        'fields': [{'name': f, 'required': req, 'values': names(lst), 'note': note} for f, req, lst, _, note in FIELDS[1:]],
+        'sheets': [{'name': n, 'note': note, 'columns': [{'name': c, 'required': req, 'values': names(lst)} for c, req, _, _, lst in cols]}
+                   for n, (note, cols) in SHEETS.items() if n != 'Информация'],
+    }
+    path.write_text(json.dumps(out, ensure_ascii=False, indent='\t') + '\n', encoding='utf-8')
+    print(path.relative_to(ROOT))
+
+
 if __name__ == '__main__':
+    describe(ROOT / 'src/lib/import/template.json')
     build({}, ROOT / 'static/shablon/domovapp-shablon.xlsx')
     build(example(), ROOT / 'static/shablon/domovapp-primer-popalnen.xlsx')

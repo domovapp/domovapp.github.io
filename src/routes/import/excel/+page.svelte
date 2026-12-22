@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { asset, resolve } from '$app/paths';
 	import { importBook, type ImportResult } from '#lib/import/importer.ts';
-	import { readXlsx } from '#lib/import/xlsx.ts';
+	import { readTemplate } from '#lib/import/ai.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 	import DropZone from '#lib/ui/DropZone.svelte';
 	import ImportReview from '#lib/ui/ImportReview.svelte';
@@ -22,7 +22,7 @@
 		example = isExample;
 		try {
 			if (file.size > 20_000_000) throw new Error('Файлът е твърде голям (над 20 MB).');
-			result = importBook(readXlsx(new Uint8Array(await file.arrayBuffer())), todayIso());
+			result = importBook(readTemplate(name, new Uint8Array(await file.arrayBuffer())), todayIso());
 		} catch (e) {
 			error = (e as Error).message;
 		}
@@ -64,13 +64,13 @@
 		<section class="card stack">
 			<h2>2. Отворете попълнения файл</h2>
 			<DropZone
-				accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-				title={fileName || 'Изберете файл .xlsx'}
+				accept=".xlsx,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+				title={fileName || 'Изберете файл .xlsx или .ods'}
 				hint={fileName ? 'Натиснете, за да изберете друг или поправения файл' : 'или го пуснете тук'}
 				onfiles={([f]) => open(f, f.name)}
 			/>
 			{#if error}<p class="notice err" role="alert">{error}</p>{/if}
-			<p class="muted small">Таблицата ви е друга, не е по шаблона? <a href={resolve('/import/other')}>Внесете я като своя таблица</a></p>
+			<p class="muted small">Таблицата ви е друга, не е по шаблона? <a href={resolve('/import/other')}>Внесете я като своя таблица</a> или <a href={resolve('/import/ai')}>дайте на AI да я пренареди</a>.</p>
 		</section>
 
 		{#if result}

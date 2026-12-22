@@ -5,6 +5,7 @@
 	import type { SharesRule } from '#lib/core/timeline.ts';
 	import type { FundMethod, Method } from '#lib/core/types.ts';
 	import { importBook, type Issue } from '#lib/import/importer.ts';
+	import { readTemplateText } from '#lib/import/ai.ts';
 	import letter from '#lib/import/letter.txt?raw';
 	import { readFile, readText } from '#lib/import/read.ts';
 	import { bodyStart, categoriesIn, compareBalances, compareDues, fieldsFor, firstMonth, guess, guessExempt, guessMethod, guessPayer, hasBalances, hasExtras, headMonth, isGrid, lastMonth, mapColumns, PAYER, TABLE_KIND, translate, type Payer, type Table, type TableKind, type Translated } from '#lib/import/tables.ts';
@@ -83,6 +84,7 @@
 	}
 	function paste() {
 		errors = [];
+		if (readTemplateText(pasted).some((s) => s.name === 'Обекти')) return (errors = ['Това е отговор на AI по нашата чернова. Поставете го в „С помощта на AI“, стъпка 3.']);
 		const sheets = readText(pasted, `Поставена таблица ${serial + 1}`);
 		if (!sheets.length || sheets[0].rows.every((r) => r.length < 2)) return (errors = ['Не виждам колони. Копирайте самата таблица заедно със заглавния ѝ ред.']);
 		addSheets(sheets, '');
@@ -206,7 +208,7 @@
 
 		<section class="card stack">
 			<h2>2. Добавете таблиците</h2>
-			<DropZone accept=".xlsx,.csv,.txt,.tsv,.xls,.html,.htm" multiple title="Изберете файлове .xlsx или .csv" hint="или ги пуснете тук, може няколко наведнъж" onfiles={open} />
+			<DropZone accept=".xlsx,.ods,.csv,.txt,.tsv,.xls,.html,.htm" multiple title="Изберете файлове .xlsx, .ods или .csv" hint="или ги пуснете тук, може няколко наведнъж" onfiles={open} />
 			<label class="field">Или поставете копирана таблица
 				<textarea rows="4" bind:value={pasted} placeholder={'Имот\tИме\tДължи\n1\tИван Примеров\t12,50'}></textarea>
 			</label>

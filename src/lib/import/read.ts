@@ -1,7 +1,8 @@
 /**
- * Чете таблици от чужди файлове: .xlsx, .csv/.txt и „.xls“, който всъщност е HTML.
+ * Чете таблици от чужди файлове: .xlsx, .ods, .csv/.txt и „.xls“, който всъщност е HTML.
  * Всичко става в браузъра. Дава същите Sheet[] като четеца на .xlsx.
  */
+import { readOds } from './ods.ts';
 import { readXlsx, type Cell, type Sheet } from './xlsx.ts';
 
 const MAX_ROWS = 20_000;
@@ -110,18 +111,20 @@ export function readText(text: string, name = 'Поставена таблица
 
 export function readFile(name: string, data: Uint8Array): Sheet[] {
 	if (data[0] === 0x50 && data[1] === 0x4b) {
-		if (/\.(ods|docx|zip)$/i.test(name)) throw new Error(`„${name}“ не е Excel файл. Отворете го и го запишете като .xlsx или .csv.`);
+		// .ods започва с вида си: „mimetypeapplication/vnd.oasis.opendocument.spreadsheet“.
+		if (/\.ods$/i.test(name) || new TextDecoder().decode(data.subarray(0, 120)).includes('opendocument.spreadsheet')) return readOds(data).filter((s) => filled(s.rows));
+		if (/\.(docx|odt|zip)$/i.test(name)) throw new Error(`„${name}“ не е Excel файл. Отворете го и го запишете като .xlsx или .csv.`);
 		return readXlsx(data).filter((s) => filled(s.rows));
 	}
 	if (data[0] === 0xd0 && data[1] === 0xcf) throw new Error(`„${name}“ е стар Excel (.xls). Отворете го и го запишете като .xlsx.`);
-	if (data[0] === 0x25 && data[1] === 0x50 && data[2] === 0x44) throw new Error(`„${name}“ е PDF. Изтеглете справката като Excel или CSV, или копирайте таблицата и я поставете. Ако няма друг начин, вижте „Снимки, PDF или тетрадка“.`);
+	if (data[0] === 0x25 && data[1] === 0x50 && data[2] === 0x44) throw new Error(`„${name}“ е PDF. Изтеглете справката като Excel или CSV, или копирайте таблицата и я поставете. Ако няма друг начин, вижте „С помощта на AI“.`);
 	const text = decode(data);
 	if (/<table[\s>]/i.test(text)) {
 		const tables = parseHtml(text).filter(filled);
 		return tables.map((rows, i) => ({ name: tables.length > 1 ? `таблица ${i + 1}` : '', rows }));
 	}
 	// Снимка или друг двоичен файл
-	if (text.slice(0, 2000).includes('\0')) throw new Error(`„${name}“ не е таблица. Чета .xlsx и .csv.`);
+	if (text.slice(0, 2000).includes('\0')) throw new Error(`„${name}“ не е таблица. Чета .xlsx, .ods и .csv.`);
 	const sheets = readText(text, '');
 	if (!sheets.length) throw new Error(`„${name}“ е празен.`);
 	return sheets;

@@ -54,6 +54,12 @@ export async function trimLog(): Promise<void> {
 	if (keys.length > LOG_KEEP) await tx('readwrite', (s) => s.delete(IDBKeyRange.upperBound(keys[keys.length - LOG_KEEP - 1])) as IDBRequest).catch(() => undefined);
 }
 
+/** Администраторът може всичко (RG-56), и да изчисти действията. Остава ред, че логът е изчистен. */
+export async function clearLog(): Promise<void> {
+	await tx('readwrite', (s) => s.clear() as IDBRequest);
+	log('role', 'Логът на действията е изчистен');
+}
+
 /** Действията за тази книга и общите за приложението. */
 export async function readLog(book: string): Promise<LogEvent[]> {
 	const all = (await tx('readonly', (s) => s.getAll() as IDBRequest<LogEvent[]>).catch(() => [])) as LogEvent[];

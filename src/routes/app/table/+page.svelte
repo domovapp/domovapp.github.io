@@ -4,7 +4,7 @@
 	import { summaryTable, tableYears } from '#lib/core/table.ts';
 	import { todayIso } from '#lib/core/months.ts';
 	import { store } from '#lib/store/book.svelte.ts';
-	import { log, logRows, logText, readLog, type LogEvent, type LogRow } from '#lib/store/log.ts';
+	import { clearLog, log, logRows, logText, readLog, type LogEvent, type LogRow } from '#lib/store/log.ts';
 	import { role } from '#lib/store/role.svelte.ts';
 	import DataTable from '#lib/ui/DataTable.svelte';
 	import FixForm from '#lib/ui/FixForm.svelte';
@@ -70,6 +70,11 @@
 		if (!el) return;
 		printNode(el);
 	}
+	async function wipe() {
+		if (!store.rec || !confirm('Да се изчистят ли действията от лога на това устройство? Промените по книгата остават, защото сметките се изчисляват от тях.')) return;
+		await clearLog().catch(() => undefined);
+		events = await readLog(store.rec.id);
+	}
 	function logFile() {
 		saveText(file('log', 'log'), logText(lines), 'text/plain');
 		log('file', `Изтеглен лог файл, ${lines.length} реда`);
@@ -107,7 +112,7 @@
 			</div>
 			<div class="row">
 				{#if view === 'summary' || view === 'units'}<button class="btn small" onclick={print}>Печат или PDF</button>{/if}
-				{#if view === 'log'}<button class="btn small primary" onclick={logFile}>Изтегли лог файл</button>{/if}
+				{#if view === 'log'}<button class="btn small primary" onclick={logFile}>Изтегли лог файл</button><button class="btn small danger" onclick={wipe}>Изчисти действията</button>{/if}
 				<button class="btn small" onclick={excel}>Изтегли за Excel</button>
 			</div>
 		</div>

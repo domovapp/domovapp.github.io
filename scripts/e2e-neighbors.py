@@ -20,7 +20,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import CHECK, SIZES, children, github, watch
+from screens import CHECK, SIZES, children, done, github, watch
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -30,11 +30,12 @@ URL = f'http://localhost:{PORT}'
 PASS = 'дълга парола 1'
 failed = []
 inbox = []
-watch()
+watch(3)
 
 
 def ok(name, cond, info=''):
     print(('✓ ' if cond else '✗ ') + name, '' if cond else info, flush=True)
+    done[0] = name
     if not cond:
         github(name, info)
         failed.append(name)
@@ -287,6 +288,10 @@ try:
         c.locator('.sum').wait_for()
         ok('втора бележка добавя имот', 'Имоти 3 (вх. Б), 4 (вх. Б)' in c.locator('.sum').inner_text(), c.locator('.sum').inner_text())
 
+        # ПРОБА
+        for x in ("'PushManager' in window", "'Notification' in window", "Notification.permission", "matchMedia('(display-mode: standalone)').matches", "navigator.serviceWorker.getRegistration().then(r => !!r)", "navigator.serviceWorker.ready.then(r => !!r.pushManager)", "navigator.serviceWorker.ready.then(r => r.pushManager ? r.pushManager.getSubscription().then(s => !!s) : 'няма')"):
+            github('проба', f'{x}: {c.evaluate(x)}')
+            done[0] = x
         # Всички екрани във всички размери
         for name, (w, h, font) in SIZES.items():
             for who_, page, paths in (('съсед', c, ('/home', '/home?t=house', '/home?t=news')), ('домоуправител', a, ('/app/neighbors', '/app/news', '/'))):
@@ -298,6 +303,7 @@ try:
                         page.add_style_tag(content=f':root {{ font-size: {font}% }}')
                     if path == '/home':
                         page.get_by_role('button', name='Профил').click()
+                    done[0] = f'отворен {w} {path}'
                     bad = page.evaluate(CHECK)
                     ok(f'{name} {w}: {who_} {path}', not bad, bad)
                     if w in (320, 768) or font != 100:

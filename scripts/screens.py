@@ -27,6 +27,8 @@ CHECK = """() => {
 
 
 children = []
+#: Последното, което е минало — за съобщението, ако проверката увисне.
+done = ['начало']
 
 
 def watch(minutes=6):
@@ -42,7 +44,7 @@ def watch(minutes=6):
     def late():
         # Playwright работи в друг greenlet, затова нашият ред е в спрения.
         rows = [f'ред {f.lineno}: {f.line}' for f in traceback.extract_stack(main.gr_frame) if 'scripts' in f.filename]
-        print(f'::error title=Проверката увисна::{" | ".join(rows)}', flush=True)
+        print(f'::error title=Проверката увисна::след „{done[0]}“, {" | ".join(rows)}', flush=True)
         # Пуснатият сървър не бива да остане сам.
         for p in children:
             p.kill()

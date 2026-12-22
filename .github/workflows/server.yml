@@ -32,6 +32,7 @@ jobs:
           tags: proba
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - run: docker compose config -q
       - name: Пуска го, влиза, спира и пуска пак
         run: |
           docker run -d --name proba -p 8080:8080 -v proba:/data proba

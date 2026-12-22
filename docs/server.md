@@ -9,7 +9,7 @@
 Нужен е [Docker](https://docs.docker.com/get-docker/): на Linux — Docker Engine, на Windows и Mac — Docker Desktop.
 
 1. Направете папка и свалете в нея [`compose.yaml`](../compose.yaml).
-2. В тази папка: `docker compose up -d`
+2. В тази папка: `docker compose up -d`. Първия път Docker сглобява програмата от кода и отнема няколко минути.
 3. Вижте кода за първото влизане: `docker compose logs domovapp`
 4. Отворете `http://localhost:8080`, а от друг компютър в мрежата — адреса на сървъра с `:8080`. Въведете кода и направете първия профил. Той е на Администратора.
 
@@ -51,7 +51,7 @@ npm run server
 
 ## Обновяване
 
-`docker compose pull` и после `docker compose up -d`. Преди промяна по базата сървърът сам прави копие от старата.
+`docker compose build --pull --no-cache` и после `docker compose up -d`. Преди промяна по базата сървърът сам прави копие от старата.
 
 ## Настройки
 

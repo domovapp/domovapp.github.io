@@ -10,7 +10,9 @@ export async function pushState(): Promise<PushState> {
 	if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return ios && !installed && isSecureContext ? 'ios' : 'none';
 	if (Notification.permission === 'denied') return 'denied';
 	if (!(await navigator.serviceWorker.getRegistration())) return 'none';
-	return (await (await ready()).getSubscription()) && Notification.permission === 'granted' ? 'on' : 'off';
+	// Без разрешение няма и абонамент: не се пита излишно (в WebKit под Linux въпросът увисва).
+	if (Notification.permission !== 'granted') return 'off';
+	return (await (await ready()).getSubscription()) ? 'on' : 'off';
 }
 
 const bytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));

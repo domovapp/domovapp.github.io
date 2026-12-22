@@ -282,6 +282,13 @@ export class Store {
 		this.run('INSERT INTO unit_codes (hash, book, units, created, expires) VALUES (?, ?, ?, ?, ?)', hash(code), book, list, now(), Date.now() + days * 864e5);
 	}
 	unitCode = (code: string, uses: number) => this.one<{ book: string; units: string }>('SELECT c.book, c.units FROM unit_codes c JOIN books b ON b.id = c.book WHERE c.hash = ? AND c.expires > ? AND c.uses < ? AND b.deleted IS NULL', hash(code), Date.now(), uses);
+	/** Имотът е на друг: достъпът на досегашните съседи, кодовете и чакащите връзки за него спират. Връща колко души са били. */
+	freeUnit(book: string, unit: string): number {
+		const like = `%${JSON.stringify(unit)}%`;
+		this.run('DELETE FROM unit_codes WHERE book = ? AND units LIKE ?', book, like);
+		this.run('DELETE FROM tokens WHERE data LIKE ?', like);
+		return Number(this.run('UPDATE residents SET until = ? WHERE book = ? AND unit = ? AND until IS NULL', now(), book, unit).changes);
+	}
 	usedUnitCode = (code: string) => this.run('UPDATE unit_codes SET uses = uses + 1 WHERE hash = ?', hash(code));
 
 	// ── Настройки, поща и известия ──

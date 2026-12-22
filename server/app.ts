@@ -9,7 +9,7 @@ import { unlock } from '../src/lib/core/fix.ts';
 import { chargesForMonth, summarize } from '../src/lib/core/ledger.ts';
 import { todayIso } from '../src/lib/core/months.ts';
 import { apply, check, FORMAT_VERSION, replay, type Entry, type Op } from '../src/lib/core/ops.ts';
-import type { Book } from '../src/lib/core/types.ts';
+import type { Book, OwnerChange } from '../src/lib/core/types.ts';
 import { attach, detach, extract, type People } from '../src/lib/store/people.ts';
 import { checkPassword, hashPassword, Limiter, MIN_PASSWORD, otpSecret, otpStep, otpUri, setupCode } from './auth.ts';
 import { newId, Store, type Role, type User } from './db.ts';
@@ -413,6 +413,12 @@ export function createApp(o: Options) {
 			store.tx(() => {
 				store.addEntries(id, added, user.id);
 				store.touch(id, book.settings.name, people, at);
+				// Продаден имот: старият собственик не бива да вижда сметката на новия (RG-77).
+				for (const { op } of added)
+					if (op.t === 'put' && op.c === 'ownerChanges' && !start.ownerChanges.some((o) => o.id === op.r.id)) {
+						const unit = (op.r as OwnerChange).unitId;
+						if (store.freeUnit(id, unit)) note(c, 'role', say.log.sold(book.units.find((u) => u.id === unit)?.number ?? ''), id, admin);
+					}
 			});
 			cache.set(id, { rev: row.rev + 1, book, n: n + added.length });
 			social.announce(id, start, added.map((e) => e.op));

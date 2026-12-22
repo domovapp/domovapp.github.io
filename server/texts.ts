@@ -76,6 +76,7 @@ export const say = {
 		pin: 'Сменен ПИН код',
 		resident: (units: string) => `Съсед влезе с код от бележка: имот ${units}`,
 		unresident: (unit: string) => `Спрян достъп на съсед: имот ${unit}`,
+		sold: (unit: string) => `Сменен собственик, достъпът на досегашните съседи е спрян: имот ${unit}`,
 		invited: (n: number) => `Пратени покани до съседи: ${n}`,
 		notes: (n: number) => `Направени бележки с код: ${n}`,
 		forgot: 'Съсед изтри профила си',

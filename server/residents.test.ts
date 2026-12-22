@@ -234,6 +234,23 @@ describe('вход на съседа (RG-77)', () => {
 		expect((await browser().post('pin', { phone: '0888123456', pin: '4827' })).status).toBe(401);
 		expect(JSON.stringify(app.store.db.prepare('SELECT * FROM unit_codes').all())).not.toContain(mine.code.replace('-', ''));
 	});
+	it('смяна на собственика спира достъпа и старите кодове за имота, но не и за другите му имоти', async () => {
+		const a = await manager(false);
+		const { notes } = (await a.post('books/es-1/notes')).body as { notes: Array<{ units: string[]; code: string }> };
+		const code = notes.find((x) => x.units.includes(unit('1')))!.code;
+		const b = browser();
+		await b.post('claim', { code, phone: '0888123456', pin: '4826' });
+		const other = await neighbour(a, '2', '0888222222');
+		const sale = { id: 'o1', unitId: unit('1'), date: today, mode: 'keep', balance: 0 };
+		expect((await ops(a, { t: 'put', c: 'ownerChanges', r: sale } as Op)).status).toBe(200);
+		expect((await b.get('home/es-1')).body.book.units.map((u: { number: string }) => u.number)).toEqual(['Г1']);
+		expect((await browser().post('note', { code })).status).toBe(403);
+		expect((await other.get('home/es-1')).status).toBe(200);
+		// Новият собственик влиза с нова бележка; поправка по старата смяна не го спира.
+		const next = await neighbour(a, '1', '0888999999');
+		await ops(a, { t: 'put', c: 'ownerChanges', r: { ...sale, note: 'поправка' } } as Op);
+		expect((await next.get('home/es-1')).body.book.units).toHaveLength(1);
+	});
 	it('ПИН се заключва след 10 грешки поред и се отключва с нова бележка', async () => {
 		const a = await manager(false);
 		await neighbour(a, '3', '0888333333');

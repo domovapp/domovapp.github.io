@@ -7,6 +7,7 @@
 	import { unitAt } from '#lib/core/timeline.ts';
 	import type { OwnerChange, Unit } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
+	import { SERVER } from '#lib/store/remote.ts';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
 	import { payOn } from '#lib/core/bank.ts';
 	import { t } from '#lib/texts/index.ts';
@@ -78,7 +79,7 @@
 		}
 		const res = await store.run(items);
 		if (res) return (err = res);
-		msg = 'Смяната е записана.';
+		msg = SERVER ? `Смяната е записана. ${t.sale.next}` : 'Смяната е записана.';
 		saleOpen = false;
 		formerName = newName = newPhone = saleNote = '';
 	}
@@ -191,6 +192,7 @@
 				</div>
 				<label class="field">Бележка<input bind:value={saleNote} /></label>
 				{#if isClosed(book, monthOf(saleDate))}<p class="notice warn">Месецът на тази дата е приключен.</p>{/if}
+				{#if SERVER}<p class="muted small">{t.sale.stops}</p>{/if}
 				<div class="row"><button class="btn primary">Запиши смяната</button><button type="button" class="btn" onclick={() => (saleOpen = false)}>Отказ</button></div>
 			</form>
 		{/if}

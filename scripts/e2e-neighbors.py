@@ -107,7 +107,8 @@ try:
 
         def person(w=390, h=844, **k):
             page = browser.new_context(viewport={'width': w, 'height': h}, locale='bg-BG', timezone_id='Europe/Sofia', **k).new_page()
-            page.on('pageerror', lambda e: errors.append(str(e)))
+            # WebKit нарича така заявка, прекъсната от отварянето на друга страница; не е грешка в програмата.
+            page.on('pageerror', lambda e: 'due to access control checks' in str(e) or errors.append(str(e)))
             return page
 
         # Домоуправителят: профил и книга

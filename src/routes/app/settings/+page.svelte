@@ -11,6 +11,8 @@
 	import { archive } from '#lib/store/archive.svelte.ts';
 	import { downloadBackup } from '#lib/store/backup.ts';
 	import { store } from '#lib/store/book.svelte.ts';
+	import { log } from '#lib/store/log.ts';
+	import { role } from '#lib/store/role.svelte.ts';
 	import { clearCurrentId, deleteBook, isPersisted, requestPersist } from '#lib/store/db.ts';
 	import KindPicker from '#lib/ui/KindPicker.svelte';
 	import SharesPicker from '#lib/ui/SharesPicker.svelte';
@@ -31,7 +33,7 @@
 	let fundKinds = $state<UnitKind[] | undefined>(fund0.onlyKinds);
 	let annualKinds = $state<UnitKind[] | undefined>(store.book!.settings.annual?.onlyKinds);
 	const kinds = $derived(kindsIn(book.units));
-	const locked = $derived(book.closures.length > 0);
+	const locked = $derived(book.closures.length > 0 && !role.admin);
 	// Пари и вноски
 	const st0 = store.book!.settings;
 	let holders = $state<Holder[]>(holdersOf(st0).map((h) => ({ ...h })));
@@ -156,6 +158,7 @@
 		await archive.stop(store.rec.id);
 		await deleteBook(store.rec.id);
 		clearCurrentId();
+		log('book', `Изтрита книга „${book.settings.name}“ от този браузър`);
 		goto(resolve('/'));
 	}
 </script>

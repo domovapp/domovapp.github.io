@@ -3,6 +3,7 @@
 	import { annualSummary, checks, hasFund, unpaidExpenses, wages, type Status } from '#lib/core/ledger.ts';
 	import { holdersOf } from '#lib/core/ops.ts';
 	import { monthOf } from '#lib/core/months.ts';
+	import { tableYears } from '#lib/core/table.ts';
 	import { fundAt } from '#lib/core/timeline.ts';
 	import { dateBg, todayIso } from '#lib/ui/labels.ts';
 	import { formatEur } from '#lib/core/money.ts';
@@ -11,6 +12,8 @@
 	import Facade from '#lib/ui/Facade.svelte';
 	import MonthBars from '#lib/ui/MonthBars.svelte';
 	import StatusChips from '#lib/ui/StatusChips.svelte';
+	import UnitTable from '#lib/ui/UnitTable.svelte';
+	import { remembered, remember } from '#lib/ui/view.ts';
 
 	const book = $derived(store.book!);
 	const s = $derived(store.sum!);
@@ -20,6 +23,13 @@
 	let filter = $state<'all' | Status>('all');
 	let selected = $state<string | null>(null);
 	let entrance = $state<string>('all');
+	/** Фасада или таблица — помни се на това устройство. */
+	let table = $state(remembered() === 'table');
+	function look(t: boolean) {
+		table = t;
+		remember(t ? 'table' : 'facade');
+	}
+	const thisYear = $derived(tableYears(book)[0]);
 	const sel = $derived(selected && book.units.some((u) => u.id === selected) ? selected : null);
 	const holders = $derived(holdersOf(book.settings));
 	const annual = $derived(annualSummary(book, new Date().getFullYear(), todayIso()));
@@ -41,17 +51,25 @@
 	<p class="notice warn">Няма минимална заплата за {year} г. и вноската за фонда е по старата. <a href={resolve('/app/settings')}>Въведете я в „Настройки“</a></p>
 {/if}
 
-<div class="grid">
+<div class={['grid', table && 'one']}>
 	<section class="card stack">
-		<div class="spread"><h1 class="title">Входът</h1><StatusChips {s} total={book.units.length} bind:filter /></div>
+		<div class="spread">
+			<div class="row"><h1 class="title">Входът</h1><span class="row" role="group" aria-label="Изглед"><button class={['btn', 'small', !table && 'primary']} aria-pressed={!table} onclick={() => look(false)}>Фасада</button><button class={['btn', 'small', table && 'primary']} aria-pressed={table} onclick={() => look(true)}>Таблица</button></span></div>
+			<StatusChips {s} total={book.units.length} bind:filter />
+		</div>
 		{#if book.entrances.length > 1}
 			<div class="row ents" role="group" aria-label="Вход">
 				<button class={['btn', 'small', entrance === 'all' && 'primary']} onclick={() => (entrance = 'all')}>Всички входове</button>
 				{#each book.entrances as e (e.id)}<button class={['btn', 'small', entrance === e.id && 'primary']} onclick={() => (entrance = e.id)}>{book.buildings.length > 1 ? `${book.buildings.find((b) => b.id === e.buildingId)?.name}, ` : ''}вход {e.name}</button>{/each}
 			</div>
 		{/if}
-		<Facade {book} accounts={s.accounts} {filter} {entrance} selected={sel} onselect={(id) => (selected = id)} marked={lateAnnual} />
-		{#if lateAnnual.size}<p class="small muted legend"><span class="ldot" aria-hidden="true"></span> Годишната вноска не е внесена след срока</p>{/if}
+		{#if table}
+			<UnitTable {book} year={thisYear} {filter} {entrance} href={(id) => `${resolve('/app/unit')}?id=${id}`} />
+			<p class="small"><a href={resolve('/app/table')}>Приходи и разходи, други години, печат и Excel</a></p>
+		{:else}
+			<Facade {book} accounts={s.accounts} {filter} {entrance} selected={sel} onselect={(id) => (selected = id)} marked={lateAnnual} />
+		{/if}
+		{#if lateAnnual.size && !table}<p class="small muted legend"><span class="ldot" aria-hidden="true"></span> Годишната вноска не е внесена след срока</p>{/if}
 	</section>
 	<div class="stack">
 		<div class="two">
@@ -103,7 +121,8 @@
 				{/each}
 			</section>
 		{/if}
-		{#if sel}
+		{#if table}<!-- в таблицата номерът отваря имота -->
+		{:else if sel}
 			<section class="card stack">
 				<AccountPanel {book} account={s.accounts.get(sel)!} charges={s.charges} unitId={sel} />
 				<div class="row">
@@ -133,6 +152,9 @@
 		grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
 		gap: 16px;
 		align-items: start;
+	}
+	.grid.one {
+		grid-template-columns: minmax(0, 1fr);
 	}
 	.two {
 		display: grid;

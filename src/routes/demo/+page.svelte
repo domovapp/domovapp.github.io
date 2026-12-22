@@ -9,8 +9,13 @@
 	import { holdersOf } from '#lib/core/ops.ts';
 	import MonthBars from '#lib/ui/MonthBars.svelte';
 	import StatusChips from '#lib/ui/StatusChips.svelte';
+	import SummaryTable from '#lib/ui/SummaryTable.svelte';
+	import UnitTable from '#lib/ui/UnitTable.svelte';
+	import { summaryTable, tableYears } from '#lib/core/table.ts';
 
 	const s = summarize(book);
+	const year = tableYears(book)[0];
+	let table = $state(false);
 	let filter = $state<'all' | Status>('all');
 	let selected = $state(book.units.find((u) => s.accounts.get(u.id)?.status === 'owes')?.id ?? book.units[0].id);
 </script>
@@ -23,11 +28,15 @@
 		<div class="row"><span class="badge">Демо с измислени данни</span><a class="btn primary" href={resolve('/new')}>Започни своя вход</a></div>
 	</header>
 
-	<div class="grid">
+	<div class={['grid', table && 'one']}>
 		<section class="card stack">
-			<div class="spread"><h1 class="title">Входът</h1><StatusChips {s} total={book.units.length} bind:filter /></div>
-			<Facade {book} accounts={s.accounts} {filter} {selected} onselect={(id) => (selected = id)} />
+			<div class="spread">
+				<div class="row"><h1 class="title">Входът</h1><span class="row" role="group" aria-label="Изглед"><button class={['btn', 'small', !table && 'primary']} aria-pressed={!table} onclick={() => (table = false)}>Фасада</button><button class={['btn', 'small', table && 'primary']} aria-pressed={table} onclick={() => (table = true)}>Таблица</button></span></div>
+				<StatusChips {s} total={book.units.length} bind:filter />
+			</div>
+			{#if table}<UnitTable {book} {year} {filter} {selected} onselect={(id) => (selected = id)} />{:else}<Facade {book} accounts={s.accounts} {filter} {selected} onselect={(id) => (selected = id)} />{/if}
 		</section>
+		{#if table}<section class="card"><SummaryTable {book} t={summaryTable(book, year)} /></section>{/if}
 		<div class="stack">
 			<div class="two">
 				<section class="card cash">
@@ -54,6 +63,9 @@
 		grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
 		gap: 16px;
 		align-items: start;
+	}
+	.grid.one {
+		grid-template-columns: minmax(0, 1fr);
 	}
 	.two {
 		display: grid;

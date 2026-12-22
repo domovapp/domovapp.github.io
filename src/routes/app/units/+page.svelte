@@ -7,6 +7,7 @@
 	import { changeUnit, defaultFrom, diff, exemptUntil, firstOpenMonth, UNIT_STATE, unitAt } from '#lib/core/timeline.ts';
 	import type { Occupancy, Unit, UnitKind } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
+	import { role } from '#lib/store/role.svelte.ts';
 	import { KIND, OCCUPANCY, stateChanges, STATUS_SIGN, unitHistory } from '#lib/ui/labels.ts';
 
 	const book = $derived(store.book!);
@@ -50,7 +51,7 @@
 		else msg = text;
 	}
 
-	const locked = $derived(book.closures.length > 0);
+	const locked = $derived(book.closures.length > 0 && !role.admin);
 	const num = (v: string) => Number(v.replace(',', '.').replace(/\s/g, ''));
 
 	function setField(u: Unit, field: 'residents' | 'kidsUnder6' | 'pets' | 'idealPart' | 'opening', raw: string) {

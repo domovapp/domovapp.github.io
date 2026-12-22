@@ -5,6 +5,7 @@
  */
 import { backupFileName, backupText } from './backup.ts';
 import { listBooks, type StoredBook } from './db.ts';
+import { log } from './log.ts';
 
 type Permission = 'granted' | 'denied' | 'prompt';
 interface Folder extends FileSystemDirectoryHandle {
@@ -81,6 +82,7 @@ class Archive {
 		const twin = (await listBooks()).some((b) => b.id !== book.id && b.name === book.name);
 		this.rec = { id: book.id, folder, tag: twin ? `-${book.id.slice(-4)}` : '' };
 		this.state = 'on';
+		log('archive', `Избрана папка за автоматичен архив „${folder.name}“`);
 		await this.write(book);
 		return this.error || null;
 	}
@@ -97,6 +99,7 @@ class Archive {
 	async stop(id: string): Promise<void> {
 		await this.busy;
 		await tx('readwrite', (s) => s.delete(id)).catch(() => undefined);
+		log('archive', 'Спрян автоматичен архив');
 		if (this.rec?.id === id) {
 			this.rec = null;
 			this.state = 'off';
@@ -129,8 +132,10 @@ class Archive {
 				if (this.rec === rec) this.rec = next;
 				this.state = 'on';
 				this.error = '';
+				log('archive', `Записан автоматичен архив, ${book.entries.length} записа`);
 			} catch (e) {
 				const name = (e as Error).name;
+				log('error', `Автоматичният архив не се записа: ${name} ${(e as Error).message}`);
 				this.pending = null;
 				if (name === 'NotAllowedError') this.state = 'ask';
 				else {

@@ -62,6 +62,7 @@ button {
 }
 .stack {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 16px;
 }
 .stack > p {
@@ -204,6 +205,42 @@ table.tbl {
 .tbl-wrap {
 	overflow-x: auto;
 }
+/* Таблица за годината: имената вляво стоят на място, месеците се плъзгат */
+table.wide {
+	width: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+.wide th,
+.wide td {
+	padding: 6px;
+	border-bottom: 1px solid var(--line);
+	white-space: nowrap;
+}
+.wide th {
+	text-align: left;
+	font-weight: 500;
+}
+.wide thead th {
+	color: var(--muted);
+}
+.wide .r {
+	text-align: right;
+}
+.wide .all {
+	font-weight: 700;
+}
+.wide tr > th:first-child {
+	position: sticky;
+	left: 0;
+	background: #fff;
+}
+.wide tr.cash > th:first-child,
+.wide tr.sel > th:first-child {
+	background: var(--aqua-tint);
+}
 .notice {
 	border-radius: var(--radius-md);
 	padding: 12px 14px;
@@ -249,7 +286,37 @@ fieldset {
 @page {
 	margin: 14mm;
 }
+@page wide {
+	size: A4 landscape;
+	margin: 10mm 12mm;
+}
+.paper {
+	display: none;
+}
 @media print {
+	.paper {
+		display: inline;
+	}
+	.sheet {
+		page: wide;
+	}
+	.sheet .tbl-wrap {
+		overflow: visible;
+	}
+	.sheet table.wide {
+		font-size: 8.5pt;
+	}
+	.sheet .wide th,
+	.sheet .wide td {
+		padding: 2px 5px;
+	}
+	.sheet .wide tr > th:first-child {
+		position: static;
+		background: none;
+	}
+	.sheet tr {
+		break-inside: avoid;
+	}
 	body.printing > :not(#print) {
 		display: none !important;
 	}

@@ -7,6 +7,8 @@
 	import { downloadBackup } from '#lib/store/backup.ts';
 	import { store } from '#lib/store/book.svelte.ts';
 	import { currentId, onOtherTab } from '#lib/store/db.ts';
+	import { log } from '#lib/store/log.ts';
+	import { role } from '#lib/store/role.svelte.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 
 	let { children } = $props();
@@ -27,6 +29,7 @@
 
 	const tabs = [
 		{ href: '/app', label: 'Табло' },
+		{ href: '/app/table', label: 'Таблица' },
 		{ href: '/app/units', label: 'Имоти' },
 		{ href: '/app/expenses', label: 'Сметки' },
 		{ href: '/app/payments', label: 'Плащания' },
@@ -40,6 +43,10 @@
 		return href === '/app' ? p === h : p.startsWith(h);
 	};
 
+	function leave() {
+		log('role', 'Изход от режим „Администратор“');
+		role.admin = false;
+	}
 	async function backup() {
 		if (!store.rec) return;
 		downloadBackup(store.rec);
@@ -61,6 +68,9 @@
 				{/each}
 			</nav>
 		</header>
+		{#if role.admin && !active('/app/table')}
+			<div class="notice warn spread bk"><span>Режим „Администратор“: приключените месеци не са заключени за вас.</span><button class="btn small" onclick={leave}>Изход от режима</button></div>
+		{/if}
 		{#if archive.state === 'ask'}
 			<div class="notice warn spread bk">
 				<span>Автоматичният архив чака разрешение за папка „{archive.folderName}“. Браузърът пита пак след всяко затваряне.</span>

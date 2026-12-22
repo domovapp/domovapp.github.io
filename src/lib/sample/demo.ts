@@ -3,11 +3,14 @@
  * Тук никога не се слагат реални имена, телефони или имейли.
  */
 import { cents } from '../core/money.ts';
-import { apply, newId, type Op } from '../core/ops.ts';
+import { apply, type Op } from '../core/ops.ts';
 import { MIN_WAGE, setupOps } from '../core/setup.ts';
 import type { Book, Expense, Payment } from '../core/types.ts';
 
 function build(): Book {
+	// Постоянни номера: от тях зависи при кого пада излишният цент (RG-47).
+	let n = 0;
+	const newId = (prefix: string) => `${prefix}demo${++n}`;
 	const ops: Op[] = setupOps({
 		settings: {
 			name: 'бл. 7, вх. А и Б (демо)',

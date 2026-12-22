@@ -1,5 +1,8 @@
+import { log } from '../store/log.ts';
+
 /** Печата само дадения елемент: копие в края на страницата, останалото е скрито (app.css). */
 export function printNode(node: HTMLElement): void {
+	log('file', `Печат от ${location.pathname}`);
 	document.getElementById('print')?.remove();
 	const box = document.createElement('div');
 	box.id = 'print';

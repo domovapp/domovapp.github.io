@@ -20,7 +20,7 @@
 			<thead><tr><th>№</th><th>Кога</th><th>Какво</th></tr></thead>
 			<tbody>
 				{#each entries.slice(0, limit) as e (e.n)}
-					<tr><td class="muted">{e.n}</td><td class="nowrap">{fmt(e.at)}</td><td>{e.text}</td></tr>
+					<tr><td class="muted">{e.n}</td><td class="nowrap">{fmt(e.at)}</td><td>{#if e.by}<span class="badge">Администратор</span>{' '}{/if}{e.text}</td></tr>
 				{/each}
 			</tbody>
 		</table>

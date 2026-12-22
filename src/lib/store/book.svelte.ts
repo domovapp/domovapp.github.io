@@ -1,10 +1,13 @@
 /** Текущата етажна собственост: дневник → книга → изчисления. */
+import { unlock } from '../core/fix.ts';
 import { summarize } from '../core/ledger.ts';
 import { todayIso } from '../core/months.ts';
 import { apply, check, replay, type Entry, type Op } from '../core/ops.ts';
 import type { Book } from '../core/types.ts';
 import { archive } from './archive.svelte.ts';
+import { log } from './log.ts';
 import { attach, detach, extract } from './people.ts';
+import { role } from './role.svelte.ts';
 import { ConflictError, getBook, requestPersist, saveBook, setCurrentId, type StoredBook } from './db.ts';
 
 class BookStore {
@@ -25,6 +28,7 @@ class BookStore {
 		this.loading = false;
 		if (this.rec) {
 			setCurrentId(this.rec.id);
+			log('book', `Отворена книга „${this.rec.name}“, ${this.rec.entries.length} записа`);
 			archive.load(this.rec);
 		}
 		return !!this.rec;
@@ -48,8 +52,10 @@ class BookStore {
 				const fresh = await getBook(next.id).catch(() => undefined);
 				if (!fresh) return 'Книгата вече я няма в този браузър (изтрита е в друг раздел).';
 				this.rec = fresh;
+				log('error', 'Сблъсък: книгата е променена в друг раздел, записът не е направен');
 				return 'Книгата беше променена в друг раздел. Показани са новите данни. Проверете и запишете пак.';
 			}
+			log('error', `Неуспешен запис: ${(e as Error | null)?.name} ${(e as Error | null)?.message}`);
 			const full = (e as Error | null)?.name === 'QuotaExceededError';
 			return `Не е записано${full ? ': няма място в браузъра' : ''}. Изтеглете архив от „Настройки“ и опитайте пак.`;
 		} finally {
@@ -64,13 +70,17 @@ class BookStore {
 		let book = replay(this.rec.entries);
 		const { items: clean, people } = detach(items, this.rec.people);
 		const at = new Date().toISOString();
+		const by = role.admin ? { by: 'admin' as const } : {};
 		const added: Entry[] = [];
 		let n = this.rec.entries.length;
-		for (const { op, text } of clean) {
+		for (const { op, text } of role.admin && book ? unlock(book, clean, at, todayIso()) : clean) {
 			const err = check(book, op, todayIso());
-			if (err) return err;
+			if (err) {
+				log('refused', `${text} — отказано: ${err}`);
+				return err;
+			}
 			book = apply(book, op);
-			added.push({ n: ++n, at, text, op });
+			added.push({ n: ++n, at, text, ...by, op });
 		}
 		const name = book?.settings.name ?? this.rec.name;
 		const failed = await this.save({ ...this.rec, name, entries: [...this.rec.entries, ...added], people, updatedAt: at });
@@ -99,5 +109,6 @@ export async function createBook(id: string, name: string, entries: Entry[]): Pr
 	const rec: StoredBook = { id, name, ...extract(entries), updatedAt: new Date().toISOString() };
 	await saveBook(rec);
 	setCurrentId(id);
+	log('book', `Създадена книга „${name}“, ${entries.length} записа`);
 	requestPersist();
 }

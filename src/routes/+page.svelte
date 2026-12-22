@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { readBackup, type ParsedBackup } from '#lib/store/backup.ts';
 	import { getBook, listBooks, saveBook, setCurrentId, type StoredBook } from '#lib/store/db.ts';
+	import { log } from '#lib/store/log.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 	import Features from '#lib/ui/Features.svelte';
 	import { dateBg } from '#lib/ui/labels.ts';
@@ -43,6 +44,7 @@
 	async function restore() {
 		if (!pending) return;
 		await saveBook({ id: pending.id, name: pending.name, entries: pending.entries, people: pending.people, updatedAt: new Date().toISOString(), lastBackup: pending.exportedAt, backupEntries: pending.entries.length });
+		log('book', `Възстановена от архив „${pending.name}“, ${pending.entries.length} записа, архив от ${pending.exportedAt}`);
 		open(pending.id);
 	}
 </script>

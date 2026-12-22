@@ -38,6 +38,8 @@ export interface Entry {
 	n: number;
 	at: string;
 	text: string;
+	/** Направено в режим „Администратор“ (RG-55). Без стойност — домоуправителят. */
+	by?: 'admin';
 	op: Op;
 }
 

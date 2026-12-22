@@ -1,6 +1,7 @@
 /** Архив във файл (RG-19): един JSON с версия на формата и целия дневник. */
 import { FORMAT_VERSION, replay, type Entry } from '../core/ops.ts';
 import type { StoredBook } from './db.ts';
+import { log } from './log.ts';
 import { extract, type People } from './people.ts';
 
 interface BackupFile {
@@ -34,6 +35,7 @@ export function downloadBackup(rec: StoredBook, withPeople = true): void {
 	a.download = backupFileName(rec.name, new Date(), withPeople);
 	a.click();
 	setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+	log('archive', `Изтеглен архив${withPeople ? '' : ' без имена'}, ${rec.entries.length} записа`);
 }
 
 export interface ParsedBackup {

@@ -95,7 +95,7 @@
 		if (r.second) return void (second = true);
 		if (!r.user) return;
 		session.take(r);
-		await goto(session.me?.manages || !session.me?.resident ? resolve('/') : resolve('/home'));
+		await goto(session.me?.manages || !session.me?.resident ? resolve('/start') : resolve('/home'));
 	}
 	const submit = (e: SubmitEvent) => {
 		e.preventDefault();

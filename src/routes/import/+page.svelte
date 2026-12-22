@@ -7,7 +7,7 @@
 <svelte:head><title>Внасяне на данни — Domovapp</title></svelte:head>
 
 <div class="wrap narrow">
-	<header class="spread top"><Brand /><a class="btn" href={resolve('/')}>Отказ</a></header>
+	<header class="spread top"><Brand /><a class="btn" href={resolve('/start')}>Отказ</a></header>
 	<h1 class="title">Откъде идват данните ви?</h1>
 	<p class="muted">Навсякъде първо виждате проверка и преглед. Нищо не се записва, преди да потвърдите. {t.place.nothingLeaves}</p>
 
@@ -32,7 +32,7 @@
 			<p>За малък вход е най-бързо: казвате броя на имотите и правилата, после допълвате салдата.</p>
 		</li>
 		<li class="card">
-			<h2><a href={resolve('/')}>Архив от Domovapp</a></h2>
+			<h2><a href={resolve('/start')}>Архив от Domovapp</a></h2>
 			<p>От друго устройство или от предишния домоуправител. На началната страница изберете „Отвори архив“.</p>
 		</li>
 	</ul>

@@ -129,7 +129,7 @@
 		</div>
 		<p class="muted small">{t.place.others}</p>
 		{#if error}<p class="notice err" role="alert">{error}</p>{/if}
-		<div class="row"><button class="btn primary" onclick={save} disabled={busy}>Внеси {view.book.units.length} имота</button><a class="btn" href={resolve('/')}>Отказ</a></div>
+		<div class="row"><button class="btn primary" onclick={save} disabled={busy}>Внеси {view.book.units.length} имота</button><a class="btn" href={resolve('/start')}>Отказ</a></div>
 	</section>
 {/if}
 

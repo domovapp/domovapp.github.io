@@ -5,7 +5,7 @@
 	let { sub = '' }: { sub?: string } = $props();
 </script>
 
-<a class="brand" href={resolve('/')}>
+<a class="brand" href={resolve('/start')}>
 	<img src={logo} alt="" width="40" height="40" />
 	<span>
 		<span class="name">Domovapp</span>

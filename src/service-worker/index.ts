@@ -13,7 +13,7 @@ const BASE = new URL(self.registration.scope).pathname;
 const at = (path: string) => BASE + path.replace(/^\.?\//, '');
 
 /** Големите файлове за сайта (снимки, обява за печат) не са нужни без интернет. */
-const heavy = /brand\/(photo-|obyava|og\.|social|readme)|\.nojekyll$/;
+const heavy = /brand\/(photo-|screen-|obyava|og\.|social|readme)|sitemap\.xml$|\.nojekyll$/;
 const FILES = new Set([...immutable, ...assets, ...prerendered].map((f) => at(f.path)).filter((p) => !heavy.test(p)));
 
 self.addEventListener('install', (e) => {

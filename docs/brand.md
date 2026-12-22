@@ -44,6 +44,8 @@
 |---|---|---|
 | `social-preview.jpg` | 1280×640 | GitHub, Settings → Social preview |
 | `og.jpg` | 1200×630 | картинката при споделяне във Facebook, Viber и др. |
+| `banner-devices.svg` | 520×256 | банерът на „Изтегляне“: компютър, сървър и телефон |
+| `street.svg` | 1600×180 | улицата над долната лента на сайта |
 | `readme-banner.webp` | 1728×576 | README |
 | `obyava-a4.pdf` | A4 | обява за таблото на входа, с QR код към сайта и празни редове за домоуправител и телефон |
 
@@ -59,8 +61,18 @@
 | `photo-neighbours.webp`, `photo-neighbours-alt.webp` | раздел „Решения“ |
 | `photo-phone.webp` | „как работи“ |
 | `photo-ledger.webp` | „старият начин“: тетрадката на домоуправителя |
+| `photo-evening.webp`, `photo-evening-small.webp` | началната страница на сайта; прозорците се натискат, местата им са в `src/lib/site/Home.svelte` |
+| `photo-server.webp` | „Инсталиране“ |
+| `photo-transfer.webp` | „Настройване“ |
+| `photo-note.webp` | „Поканете съседите“, начална страница |
+| `photo-voting.webp`, `photo-lamp.webp`, `photo-meeting.webp` | начална страница: гласуване, сигнал за повреда, решения |
+| `spot-personal.svg`, `spot-server.svg`, `spot-cloud.svg` | трите варианта |
+| `sheet-empty.svg`, `sheet-filled.svg` | двата Excel файла на „Изтегляне“ |
+| `screen-dashboard.webp`, `screen-poll.webp` | екрани от приложението с измислени данни |
 
-Илюстрациите и снимките са генерирани с Google Gemini. Хората на снимките не са реални.
+Снимките и първите четири илюстрации са генерирани с модели на Google (Gemini, Nano Banana). Хората на снимките не са реални и сайтът го казва. Новите файлове `.svg` са рисувани с код в същия стил: линия `#13212B`, плоски аква цветове.
+
+Иконите на сайта са от [Phosphor](https://phosphoricons.com) (MIT), в нашите цветове: `static/site/icons.svg`. Логата на Windows, Apple, Docker и други не се ползват: вместо тях има икони на устройства.
 
 ## Промптове за нови изображения
 

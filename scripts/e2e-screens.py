@@ -69,7 +69,7 @@ with sync_playwright() as p:
     a.get_by_label('ет. 4', exact=True).fill('3')
     a.get_by_role('button', name='Подреди').click()
     a.get_by_role('button', name='Етажи', exact=True).wait_for()
-    a.goto(URL + '/')
+    a.goto(URL + '/start')
     ok('извън книгата цветът е на Domovapp', theme() == 'aqua', theme())
     a.goto(URL + '/app')
     a.locator('.facade').wait_for()
@@ -85,7 +85,7 @@ with sync_playwright() as p:
       const all = await new Promise(r => { const q = d.transaction('books').objectStore('books').getAll(); q.onsuccess = () => r(q.result); });
       return all.find(b => b.id === localStorage.getItem('domovapp.current')).entries.find(e => e.op.c === 'units').op.r.id;
     }""")
-    pages = ['/', '/demo', '/new', '/import', '/import/ai', '/import/excel', '/import/other', '/app', '/app/units', f'/app/unit?id={unit}', '/app/expenses', '/app/payments', '/app/report', f'/app/report?unit={unit}', '/app/history', '/app/news', '/app/documents', '/app/issues', '/app/settings', '/app/table', '/app/table?v=units', '/app/table?v=records']
+    pages = ['/', '/download', '/install', '/install#phone', '/setup', '/setup#personal', '/start', '/demo', '/new', '/import', '/import/ai', '/import/excel', '/import/other', '/app', '/app/units', f'/app/unit?id={unit}', '/app/expenses', '/app/payments', '/app/report', f'/app/report?unit={unit}', '/app/history', '/app/news', '/app/documents', '/app/issues', '/app/settings', '/app/table', '/app/table?v=units', '/app/table?v=records']
     for name, (w, h, font) in SIZES.items():
         a.set_viewport_size({'width': w, 'height': h})
         for path in pages:
@@ -97,7 +97,7 @@ with sync_playwright() as p:
             clean = path.replace(unit, '…')
             ok(f'{name} {w}: {clean}', not bad, bad)
             if SHOTS and (w in (320, 768) or font != 100):
-                a.screenshot(path=SHOTS / f'{ENGINE}-{w}-{font}{clean.replace("/", "_").replace("?", "-").replace("…", "x")}.png', full_page=True)
+                a.screenshot(path=SHOTS / f'{ENGINE}-{w}-{font}{clean.replace("/", "_").replace("?", "-").replace("#", "-").replace("…", "x")}.png', full_page=True)
     ok('няма грешки в страницата', not errors, errors[:3])
     browser.close()
 

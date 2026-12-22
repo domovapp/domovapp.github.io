@@ -1,0 +1,190 @@
+/* Общото за страниците на сайта. Цветовете са на основната тема, каквато и да е сградата на човека. */
+.site {
+	--primary: #0e6e73;
+	--deep: #0a5357;
+	--night: #0b3f45;
+	--tone: #85ced1;
+	--tone-tint: #e3f4f4;
+	--soft: #4a5963;
+	--edge: #d5dee0;
+	--on: #e2f3f3;
+	color: var(--ink);
+	background: var(--bg);
+	font-size: 1.0625rem;
+	line-height: 1.5;
+	overflow-x: clip;
+}
+.site a {
+	color: var(--primary);
+}
+.site h1,
+.site h2 {
+	text-wrap: balance;
+}
+.site :focus-visible {
+	outline: 3px solid var(--accent);
+	outline-offset: 3px;
+}
+.site .in {
+	max-width: 1160px;
+	margin: 0 auto;
+	padding-left: 24px;
+	padding-right: 24px;
+}
+.site .gap {
+	padding-top: 92px;
+}
+.site h1.big {
+	margin: 0 0 14px;
+	font-size: clamp(2.1rem, 4.6vw, 3.5rem);
+	line-height: 1.06;
+	letter-spacing: -0.027em;
+	font-weight: 800;
+}
+.site h2.head {
+	margin: 0 0 12px;
+	font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+	line-height: 1.14;
+	letter-spacing: -0.02em;
+}
+.site p.lead {
+	margin: 0;
+	font-size: 1.1875rem;
+	max-width: 34em;
+	text-wrap: pretty;
+}
+.site .soft {
+	color: var(--soft);
+}
+.site .tile {
+	flex: none;
+	width: 52px;
+	height: 52px;
+	border-radius: 15px;
+	background: var(--tone-tint);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.site .tile.white {
+	background: #fff;
+}
+.site .go {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	min-height: 54px;
+	padding: 8px 26px;
+	border: 2px solid var(--primary);
+	border-radius: 999px;
+	background: var(--primary);
+	color: #fff;
+	font-weight: 700;
+	line-height: 1.25;
+	text-decoration: none;
+	cursor: pointer;
+	transition: background 0.15s ease;
+}
+.site .go:hover {
+	background: var(--deep);
+}
+.site .go.line {
+	background: none;
+	border-color: var(--tone);
+}
+.site .go.line:hover {
+	background: rgba(133, 206, 209, 0.16);
+}
+.site .go.white {
+	background: #fff;
+	border-color: #fff;
+	color: var(--primary);
+}
+.site .go.soft-line {
+	background: #fff;
+	color: var(--primary);
+}
+.site .go.white:hover,
+.site .go.soft-line:hover {
+	background: var(--tone-tint);
+}
+/* Избор: система, вариант, какво се инсталира. */
+.site .pick {
+	border: 2px solid #c9d3d6;
+	background: #fff;
+	color: var(--ink);
+	cursor: pointer;
+	transition: border-color 0.15s ease;
+}
+.site .pick:hover {
+	border-color: var(--primary);
+}
+.site .pick[aria-pressed='true'] {
+	border-color: var(--primary);
+	background: var(--primary);
+	color: #fff;
+}
+.site .no {
+	flex: none;
+	width: 48px;
+	height: 48px;
+	border-radius: 50%;
+	background: var(--primary);
+	color: #fff;
+	font-size: 1.3125rem;
+	font-weight: 700;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+/* Стъпка в „Инсталиране“ и „Настройване“. */
+.site .step {
+	background: #fff;
+	border: 1px solid var(--edge);
+	border-radius: 22px;
+	overflow: hidden;
+}
+.site .step .body {
+	padding: 24px;
+}
+.site .step .top {
+	display: flex;
+	align-items: center;
+	gap: 18px;
+}
+.site .step h3 {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+	font-size: 1.375rem;
+	line-height: 1.25;
+	letter-spacing: -0.01em;
+}
+.site .step .ind {
+	padding-left: 66px;
+}
+.site .step .ind > p {
+	margin: 6px 0 0;
+	max-width: 36em;
+}
+.site .step .ind > p.with {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	margin-top: 12px;
+}
+.site .hint {
+	color: var(--deep);
+}
+@media (max-width: 640px) {
+	.site .gap {
+		padding-top: 68px;
+	}
+	.site .step .ind {
+		padding: 6px 0 0;
+	}
+	.site .step .top {
+		gap: 14px;
+	}
+}

@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Сайтът: прозорците на снимката, изборът на система, стъпките, връзките и пътят на човек, който вече има книга.
+
+    npm run build
+    node node_modules/vite/bin/vite.js preview --port 4173 --strictPort   # в друг терминал
+    python3 scripts/e2e-site.py [chromium|webkit]
+"""
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+from screens import github, watch
+
+ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
+ROOT = Path(__file__).resolve().parent.parent
+URL = 'http://localhost:4173'
+VERSION = json.loads((ROOT / 'package.json').read_text())['version']
+failed = []
+
+
+def ok(name, cond, info=''):
+    print(('✓ ' if cond else '✗ ') + name, '' if cond else info, flush=True)
+    if not cond:
+        github(name, info)
+        failed.append(name)
+
+
+watch(6)
+with sync_playwright() as p:
+    chrome = '/usr/bin/google-chrome'
+    kind = getattr(p, ENGINE)
+    browser = kind.launch(**({'executable_path': chrome, 'args': ['--no-sandbox']} if ENGINE == 'chromium' and os.path.exists(chrome) else {}))
+    errors, missing = [], []
+
+    def tab(**kw):
+        ctx = browser.new_context(**{'viewport': {'width': 1280, 'height': 800}, 'locale': 'bg-BG', **kw})
+        a = ctx.new_page()
+        a.on('pageerror', lambda e: errors.append(str(e)))
+        a.on('response', lambda r: r.status >= 400 and missing.append(f'{r.status} {r.url}'))
+        return ctx, a
+
+    # Без JavaScript: това виждат търсачките
+    ctx, a = tab(java_script_enabled=False)
+    for path, words in (('/', 'Домовата книга на входа'), ('/download', 'На какво ще работи?'), ('/install', 'docker compose up -d'), ('/setup', 'Създайте сградата')):
+        a.goto(URL + path)
+        ok(f'{path} има съдържание и без JavaScript', words in a.inner_text('main'))
+        head = a.evaluate("() => ({title: document.title, n: document.querySelectorAll('title').length, d: [...document.querySelectorAll('meta[name=description]')].map(m => m.content), c: document.querySelector('link[rel=canonical]')?.href, h1: document.querySelectorAll('h1').length})")
+        ok(f'{path} има едно заглавие, описание и свой адрес', head['n'] == 1 and len(head['d']) == 1 and 60 < len(head['d'][0]) < 200 and head['c'] == 'https://domovapp.github.io' + path and head['h1'] == 1, head)
+    ctx.close()
+
+    ctx, a = tab()
+    a.goto(URL + '/')
+    box = a.locator('.account')
+    ok('първо се вижда имотът, който дължи', 'Имот 5' in box.inner_text() and 'Дължи 17,65 €' in box.inner_text(), box.inner_text())
+    a.get_by_role('button', name='Имот 7: 2,35 € напред').click()
+    ok('друг прозорец показва своята сметка', 'Имот 7' in box.inner_text() and '2,35 € напред' in box.inner_text(), box.inner_text())
+    a.get_by_role('button', name='Имот 3: Платено').click()
+    ok('платеното е „Платено“', 'Платено' in box.inner_text())
+    sums = [int(x.replace(',', '')) for x in re.findall(r'(\d+,\d\d) €', a.locator('.account li').all_inner_texts().__str__())]
+    ok('сборът на четирите сметки е 17,65 €', sum(sums) == 1765, sums)
+    ok('нито един прозорец не е скрит под картата', a.evaluate("() => [...document.querySelectorAll('.pane')].every(e => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e.contains(t); })"))
+    ok('човек без книга не вижда лентата „На това устройство“', a.get_by_text('На това устройство').count() == 0)
+    ok('сайтът не прави база на устройството', ENGINE != 'chromium' or a.evaluate("indexedDB.databases().then(d => d.length)") == 0, a.evaluate("indexedDB.databases().then(d => d.map(x => x.name))"))
+
+    # Изтегляне
+    a.get_by_role('link', name='Изтегли Domovapp').click()
+    a.wait_for_url('**/download')
+    ok('версията е от package.json', f'версия е {VERSION} от' in a.inner_text('.hero'), a.inner_text('.hero'))
+    want = {'Windows': ['Personal в браузъра', 'Personal като програма', 'Server с Docker'], 'NAS': ['Server с Docker'], 'Телефон': ['Personal в браузъра', 'Моята сметка, за съседи']}
+    for name, rows in want.items():
+        a.get_by_role('group', name='Система').get_by_role('button', name=name).click()
+        got = [re.sub(r'\s*(Готово|Подготвя се)$', '', x.replace('\n', ' ')) for x in a.locator('.result h2').all_inner_texts()]
+        ok(f'{name}: само каквото е за него', got == rows, got)
+    a.get_by_role('group', name='Система').get_by_role('button', name='Windows').click()
+    ok('това, което още го няма, няма бутон', a.locator('.result', has_text='Personal като програма').locator('a').count() == 0)
+    for name in ('Празен шаблон', 'Попълнен пример', 'Обява за таблото'):
+        href = a.locator('article', has_text=name).locator('a').get_attribute('href')
+        size = a.evaluate('async u => { const r = await fetch(u); return r.ok ? (await r.arrayBuffer()).byteLength : 0; }', href)
+        ok(f'„{name}“ се сваля', size > 20_000, (href, size))
+
+    # Инсталиране
+    a.locator('.result', has_text='Server с Docker').get_by_role('link', name='Как се инсталира').click()
+    a.wait_for_url('**/install')
+    a.get_by_role('button', name='Windows').click()
+    ok('на Windows са пет стъпки с Docker Desktop', a.locator('.step').count() == 5 and 'Docker Desktop' in a.locator('.step').first.inner_text())
+    a.get_by_role('button', name='Linux', exact=True).click()
+    ok('на Linux файлът се сваля с команда', 'curl -LO' in a.locator('.step').nth(1).inner_text())
+    a.get_by_role('button', name='Personal').click()
+    ok('Personal е в три стъпки', a.locator('.step').count() == 3 and 'domovapp.github.io/start' in a.locator('.step').first.inner_text())
+    if ENGINE == 'chromium':
+        ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
+        a.get_by_role('button', name='Копирай').first.click()
+        a.get_by_role('button', name='Копирано').wait_for()
+        ok('командата се копира', a.evaluate('navigator.clipboard.readText()') == 'domovapp.github.io/start')
+    a.goto(URL + '/install#phone')
+    a.reload()
+    a.get_by_role('heading', name='На телефона').wait_for()
+    ok('/install#phone отваря стъпките за телефон', a.locator('.step').count() == 3)
+
+    # Настройване
+    a.goto(URL + '/setup')
+    ok('Server има 11 стъпки', a.locator('.step').count() == 11 and '11 стъпки' in a.inner_text('aside'))
+    a.get_by_role('button', name='Personal').click()
+    ok('Personal има 7 стъпки, подредени от 1', a.locator('.step .no').all_inner_texts() == list('1234567') and '7 стъпки' in a.inner_text('aside'))
+    a.get_by_role('link', name='Приключете месеца').click()
+    ok('списъкът води до стъпката', a.evaluate("location.hash") == '#close' and a.locator('#close').is_visible())
+
+    # Всички вътрешни връзки и картинки
+    links = set()
+    for path in ('/', '/download', '/install', '/setup'):
+        a.goto(URL + path)
+        links |= set(a.eval_on_selector_all('a[href]', f"l => l.map(x => x.href.split('#')[0]).filter(h => h.startsWith('{URL}'))"))
+        for img in a.locator('main img').all():
+            img.scroll_into_view_if_needed()
+        a.wait_for_load_state('networkidle')
+        bad = a.eval_on_selector_all('img', 'l => l.filter(i => i.complete && !i.naturalWidth).map(i => i.src)')
+        ok(f'{path}: всички снимки се виждат и имат описание', not bad and a.eval_on_selector_all('img', "l => l.every(i => i.hasAttribute('alt'))"), bad)
+    bad = [u for u in links if ctx.request.get(u).status != 200]
+    ok(f'всичките {len(links)} вътрешни връзки работят', not bad, bad)
+
+    # Човек, който вече води книга тук
+    a.goto(URL + '/start')
+    a.get_by_role('link', name='Нова етажна собственост').wait_for()
+    a.goto(URL + '/import/excel')
+    a.locator('input[type=file]').set_input_files(ROOT / 'static/shablon/domovapp-primer-popalnen.xlsx')
+    a.get_by_role('button', name='Внеси 14 имота').click()
+    a.wait_for_url('**/app')
+    a.goto(URL + '/')
+    a.get_by_text('На това устройство: „').click()
+    a.wait_for_url('**/start')
+    a.get_by_role('button', name='Отвори', exact=True).click()
+    a.wait_for_url('**/app')
+    a.locator('.facade').first.wait_for()
+    ok('от сайта се стига до книгата с две натискания', True)
+    ctx.close()
+
+    # Старата икона на началния екран отваря „/“: човекът отива в приложението, а не на сайта
+    ctx, a = tab()
+    a.add_init_script("const m = window.matchMedia.bind(window); window.matchMedia = q => q.includes('standalone') ? { matches: true, addEventListener() {}, removeEventListener() {} } : m(q);")
+    a.goto(URL + '/')
+    a.wait_for_url('**/start')
+    ok('от иконата на началния екран се отваря приложението', True)
+    man = json.loads((ROOT / 'build/manifest.webmanifest').read_text())
+    ok('иконата остава същата след обновяване', man['id'] == '/' and man['start_url'] == './start', man)
+    ctx.close()
+
+    ok('няма липсващи файлове', not missing, missing[:3])
+    ok('няма грешки в страницата', not errors, errors[:3])
+    browser.close()
+
+print(f'\nГрешни: {len(failed)}')
+sys.exit(1 if failed else 0)

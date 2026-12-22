@@ -109,7 +109,7 @@
 		<Brand sub={v?.book.settings.name ?? ''} />
 		{#if SERVER && session.me}
 			<div class="row">
-				{#if session.me.manages}<a class="btn small" href={resolve('/')}>{h.manage}</a>{/if}
+				{#if session.me.manages}<a class="btn small" href={resolve('/start')}>{h.manage}</a>{/if}
 				<button class={['btn', 'small', profile && 'primary']} aria-expanded={profile} onclick={() => (profile = !profile)}>{h.profile}</button>
 				<button class="btn small" onclick={() => session.out()}>{h.out}</button>
 			</div>

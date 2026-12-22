@@ -157,7 +157,7 @@
 <svelte:head><title>Нова етажна собственост — Domovapp</title></svelte:head>
 
 <div class="wrap narrow">
-	<header class="spread top"><Brand /><a class="btn" href={resolve('/')}>Отказ</a></header>
+	<header class="spread top"><Brand /><a class="btn" href={resolve('/start')}>Отказ</a></header>
 	<h1 class="title">Нова етажна собственост</h1>
 	<p class="muted">Попълнете основното. Всичко може да се промени и по-късно. {t.place.stay} Имате данни в Excel или друго приложение? <a href={resolve('/import')}>Внесете ги</a></p>
 

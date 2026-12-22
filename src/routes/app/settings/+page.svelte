@@ -180,7 +180,7 @@
 		}
 		clearCurrentId();
 		log('book', `Изтрита книга „${book.settings.name}“ от този браузър`);
-		goto(resolve('/'));
+		goto(resolve('/start'));
 	}
 </script>
 

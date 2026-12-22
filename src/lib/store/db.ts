@@ -52,6 +52,14 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
 	});
 }
 
+/**
+ * Имената на книгите на това устройство, най-скоро отваряната първа. Сайтът пита при всяко посещение,
+ * затова не прави празна база, когато няма нищо.
+ */
+export async function savedNames(): Promise<string[]> {
+	if (SERVER || (indexedDB.databases && !(await indexedDB.databases()).some((d) => d.name === DB))) return [];
+	return (await listBooks()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((b) => b.name);
+}
 export const listBooks = () => SERVER ? remote.list() : tx<StoredBook[]>('readonly', (s) => s.getAll() as IDBRequest<StoredBook[]>);
 export const getBook = (id: string) => SERVER ? remote.get(id) : tx<StoredBook | undefined>('readonly', (s) => s.get(id) as IDBRequest<StoredBook | undefined>);
 

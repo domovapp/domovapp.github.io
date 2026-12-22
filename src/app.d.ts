@@ -8,7 +8,10 @@ declare global {
 	namespace App {
 		// interface Error {}
 		// interface Locals {}
-		// interface PageData {}
+		interface PageData {
+			/** Заглавие и описание на страница от сайта. */
+			head?: import('#lib/site/pages.ts').Head;
+		}
 		// interface PageState {}
 		// interface Platform {}
 	}

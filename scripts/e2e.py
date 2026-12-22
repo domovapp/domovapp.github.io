@@ -111,7 +111,7 @@ with sync_playwright() as p:
     ok('RG-41: в историята няма имена и телефони', 'Примеров' not in s['raw'] and '0000 000' not in s['raw'] and len(s['people']) == 14)
 
     # RG-41: книга отпреди формат 4 и архив без имена
-    a.goto(URL + '/')
+    a.goto(URL + '/start')
     a.evaluate("""async () => {
       const d = await new Promise(r => { const q = indexedDB.open('domovapp'); q.onsuccess = () => r(q.result); });
       const s = d.transaction('books', 'readwrite').objectStore('books');
@@ -355,7 +355,7 @@ with sync_playwright() as p:
     ok('А7: фондът за 2027 е 6,60 €', '52,80' in a.inner_text('body'), a.inner_text('body')[:400])
 
     # А11: без интернет
-    a.goto(URL + '/')
+    a.goto(URL + '/start')
     a.evaluate("Promise.race([navigator.serviceWorker.ready.then(() => 1), new Promise((_, no) => setTimeout(() => no('service worker не се инсталира'), 15000))])")
     a.reload()
     a.wait_for_timeout(500)
@@ -555,7 +555,7 @@ with sync_playwright() as p:
     a.get_by_text('Върнати файлове: 2').wait_for()
     a.locator('article .files img').wait_for()
     ok('RG-85: липсващите файлове се връщат от архива', a.locator('article .files img').count() == 1 and a.get_by_text('Липсват').count() == 0)
-    a.goto(URL + '/')
+    a.goto(URL + '/start')
     a.locator('input[type=file]').first.set_input_files(arch)
     a.get_by_text('2 файла', exact=False).wait_for()
     a.get_by_role('button', name='Замени и отвори').click()

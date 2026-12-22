@@ -18,8 +18,8 @@
 
 	onMount(() => {
 		store.load(currentId()).then(
-			(found) => void (found || goto(resolve('/'))),
-			() => void goto(resolve('/'))
+			(found) => void (found || goto(resolve('/start'))),
+			() => void goto(resolve('/start'))
 		);
 		return onOtherTab((id) => store.refresh(id));
 	});

@@ -1,3 +1,5 @@
-# allow crawling everything by default
+# Сайтът е за всички; екраните на приложението са празни без данните на човека.
 User-agent: *
-Disallow:
+Disallow: /app
+
+Sitemap: https://domovapp.github.io/sitemap.xml

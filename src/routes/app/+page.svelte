@@ -3,6 +3,8 @@
 	import { annualSummary, checks, hasFund, unpaidExpenses, wages, type Status } from '#lib/core/ledger.ts';
 	import { holdersOf } from '#lib/core/ops.ts';
 	import { monthOf } from '#lib/core/months.ts';
+	import { payOn, waiting } from '#lib/core/bank.ts';
+	import { t } from '#lib/texts/index.ts';
 	import { tableYears } from '#lib/core/table.ts';
 	import { fundAt } from '#lib/core/timeline.ts';
 	import { dateBg, todayIso } from '#lib/ui/labels.ts';
@@ -34,6 +36,7 @@
 	const holders = $derived(holdersOf(book.settings));
 	const annual = $derived(annualSummary(book, new Date().getFullYear(), todayIso()));
 	const unpaid = $derived(unpaidExpenses(book));
+	const moves = $derived(payOn(book) ? waiting(book).length : 0);
 	const formerOpen = $derived(s.former.filter((f) => f.balance !== 0));
 	const lateAnnual = $derived(new Set([...(annual?.byUnit ?? new Map()).entries()].filter(([, st]) => st.state === 'late').map(([id]) => id)));
 </script>
@@ -46,6 +49,8 @@
 		<span class="row"><a class="btn small" href={resolve('/app/units')}>Имоти</a><a class="btn small primary" href={resolve('/app/expenses')}>Сметки на месеца</a></span>
 	</section>
 {/if}
+
+{#if moves}<p class="notice"><a href={resolve('/app/bank')}>{t.pay.dash(moves)}</a></p>{/if}
 
 {#if wageMissing}
 	<p class="notice warn">Няма минимална заплата за {year} г. и вноската за фонда е по старата. <a href={resolve('/app/settings')}>Въведете я в „Настройки“</a></p>

@@ -77,7 +77,7 @@ with sync_playwright() as p:
     for t in (a, b):
         t.goto(URL + '/app/payments')
         t.wait_for_timeout(500)
-    ok('полето „Прибрал парите“ показва избрания човек', a.get_by_label('Прибрал парите').input_value() == 'main')
+    ok('полето „Парите са при“ показва избрания човек', a.get_by_label('Парите са при').input_value() == 'main')
     pay(a, 1, '11')
     pay(b, 2, '22')
     s = a.evaluate(DB)

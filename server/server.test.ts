@@ -339,3 +339,23 @@ describe('втора защита (RG-66)', () => {
 		expect(app.dropOtp('admin@example.com')).toBe(true);
 	});
 });
+
+describe('плащания по банка през сървъра (RG-67…RG-71)', () => {
+	it('движението и плащането от него се записват; името стои извън историята', async () => {
+		const a = await admin();
+		const { rev, entries } = await withBook(a);
+		const unit = replay(entries)!.units[0];
+		const ops = (rev: number, ...list: Op[]) => a.post('books/es-1/ops', { rev, items: list.map((op) => ({ op, text: 'x' })) });
+		const holders = [{ id: 'main', name: 'Домоуправител' }, { id: 'b', name: 'Сметка', bank: { iban: 'BG80BNBG96611020345678', title: 'ЕС', owner: 'condo' as const } }];
+		expect((await ops(rev, { t: 'settings', settings: { pay: { on: true, prefix: 'K7M3', auto: true } } })).body.error).toContain('банковата сметка');
+		const on = (await ops(rev, { t: 'settings', settings: { holders, pay: { on: true, prefix: 'K7M3', auto: true } } })).body;
+		expect(on.error).toBeUndefined();
+		const m = { id: 'm1', holder: 'b', date: today, amount: 1000, text: 'вноска', name: 'Петър Примеров' };
+		const p = { id: 'p1', unitId: unit.id, date: today, amount: 1000, method: 'bank' as const, receipt: 1, holder: 'b', bank: 'm1' };
+		const r = (await ops(on.rev, { t: 'put', c: 'movements', r: m }, { t: 'put', c: 'payments', r: p })).body;
+		expect(r.people.m1).toEqual({ name: 'Петър Примеров', note: 'вноска' });
+		expect(JSON.stringify(r.added)).not.toContain('Примеров');
+		// Двама домоуправители не могат да запишат едно движение два пъти.
+		expect((await ops(r.rev, { t: 'put', c: 'payments', r: { ...p, id: 'p2', receipt: 2 } })).body.error).toContain('вече е записано');
+	});
+});

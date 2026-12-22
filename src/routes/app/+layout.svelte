@@ -33,16 +33,18 @@
 		e.stopPropagation();
 	}
 
-	const tabs = [
+	const all = [
 		{ href: '/app', label: 'Табло' },
 		{ href: '/app/table', label: 'Таблица' },
 		{ href: '/app/units', label: 'Имоти' },
 		{ href: '/app/expenses', label: 'Сметки' },
 		{ href: '/app/payments', label: 'Плащания' },
+		{ href: '/app/bank', label: t.pay.tab },
 		{ href: '/app/report', label: 'Отчети' },
 		{ href: '/app/history', label: 'История' },
 		{ href: '/app/settings', label: 'Настройки' }
 	] as const;
+	const tabs = $derived(all.filter((x) => x.href !== '/app/bank' || store.book?.settings.pay?.on));
 	const active = (href: string) => {
 		const p = page.url.pathname.replace(/\/$/, '');
 		const h = resolve(href as '/app');
@@ -69,8 +71,8 @@
 		<header class="spread top">
 			<Brand sub={store.book.settings.name} />
 			<nav aria-label="Раздели">
-				{#each tabs as t (t.href)}
-					<a href={resolve(t.href)} class={[active(t.href) && 'on']} aria-current={active(t.href) ? 'page' : undefined}>{t.label}</a>
+				{#each tabs as x (x.href)}
+					<a href={resolve(x.href)} class={[active(x.href) && 'on']} aria-current={active(x.href) ? 'page' : undefined}>{x.label}</a>
 				{/each}
 			</nav>
 		</header>

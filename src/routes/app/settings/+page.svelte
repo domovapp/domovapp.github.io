@@ -18,6 +18,7 @@
 	import { session } from '#lib/store/session.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import KindPicker from '#lib/ui/KindPicker.svelte';
+	import PayModule from '#lib/ui/PayModule.svelte';
 	import Members from '#lib/ui/Members.svelte';
 	import SharesPicker from '#lib/ui/SharesPicker.svelte';
 	import Structure from '#lib/ui/Structure.svelte';
@@ -42,7 +43,9 @@
 	const locked = $derived(book.closures.length > 0 && !role.admin);
 	// Пари и вноски
 	const st0 = store.book!.settings;
-	let holders = $state<Holder[]>(holdersOf(st0).map((h) => ({ ...h })));
+	// Банковите сметки са в модула „Плащания по банка“.
+	const cashOnly = (s: typeof st0) => holdersOf(s).filter((h) => !h.bank).map((h) => ({ ...h }));
+	let holders = $state<Holder[]>(cashOnly(st0));
 	let openingHolder = $state(st0.openingHolder ?? holdersOf(st0)[0].id);
 	let annualOn = $state(!!st0.annual);
 	let annualOccupied = $state(eurInput(st0.annual?.occupied ?? 7000));
@@ -59,7 +62,7 @@
 		} catch (x) {
 			return (err = (x as Error).message);
 		}
-		const list = holders.map((h) => ({ id: h.id, name: h.name.trim() }));
+		const list: Holder[] = [...holders.map((h) => ({ id: h.id, name: h.name.trim() })), ...($state.snapshot(holdersOf(book.settings).filter((h) => h.bank)) as Holder[])];
 		const res = await store.run([
 			{
 				op: { t: 'settings', settings: { holders: list, openingHolder: list.some((h) => h.id === openingHolder) ? openingHolder : list[0]?.id, annual, onSale } },
@@ -68,7 +71,7 @@
 		]);
 		if (res) {
 			err = res;
-			holders = holdersOf(book.settings).map((h) => ({ ...h }));
+			holders = cashOnly(book.settings);
 		} else msg = 'Запазено.';
 	}
 
@@ -296,6 +299,8 @@
 		<label class="check"><input type="radio" name="sale" value="reset" bind:group={onSale} /> Сметката се нулира, остатъкът е на бившия собственик</label>
 		<div><button class="btn primary">Запази</button></div>
 	</form>
+
+	<PayModule {book} run={(items) => store.run(items)} />
 
 	<form class="card stack" onsubmit={saveWage}>
 		<h2>Минимална работна заплата (за минимума на фонда)</h2>

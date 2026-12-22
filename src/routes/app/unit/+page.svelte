@@ -8,6 +8,9 @@
 	import type { OwnerChange, Unit } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
+	import { payOn } from '#lib/core/bank.ts';
+	import { t } from '#lib/texts/index.ts';
+	import PayInfo from '#lib/ui/PayInfo.svelte';
 	import OwnerPanel from '#lib/ui/OwnerPanel.svelte';
 	import { dateBg, KIND, OCCUPANCY, todayIso, unitHistory } from '#lib/ui/labels.ts';
 
@@ -143,6 +146,13 @@
 			</div>
 		</section>
 	</div>
+
+	{#if payOn(book)}
+		<section class="card stack mt">
+			<h2>{t.pay.howTo}</h2>
+			<PayInfo {book} units={[unit]} amount={Math.max(0, -balance)} />
+		</section>
+	{/if}
 
 	<section class="card stack mt">
 		<h2>Имоти на същия собственик</h2>

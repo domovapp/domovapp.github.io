@@ -109,7 +109,7 @@
 				{#if view === 'summary' || view === 'units'}
 					<select class="inp" value={year} onchange={(e) => (picked = Number(e.currentTarget.value))} aria-label="Година">{#each years as y (y)}<option value={y}>{y} г.</option>{/each}</select>
 				{:else if view === 'records'}
-					<select class="inp" bind:value={kind} onchange={() => (editing = msg = '')} aria-label="Кои записи">{#each Object.entries(RECORDS) as [k, l] (k)}<option value={k as RecordKind}>{l} ({recordCount(book, s.charges, k as RecordKind)})</option>{/each}</select>
+					<select class="inp" bind:value={kind} onchange={() => (editing = msg = '')} aria-label="Кои записи">{#each Object.entries(RECORDS).filter(([k]) => k !== 'movements' || book.movements.length) as [k, l] (k)}<option value={k as RecordKind}>{l} ({recordCount(book, s.charges, k as RecordKind)})</option>{/each}</select>
 				{/if}
 			</div>
 			<div class="row">

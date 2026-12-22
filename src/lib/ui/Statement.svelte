@@ -3,7 +3,10 @@
 	import { addMonths, lastDayOf, monthLabel } from '../core/months.ts';
 	import type { MonthReport, Statement } from '../core/report.ts';
 	import type { Book, Month } from '../core/types.ts';
+	import { payOn } from '../core/bank.ts';
+	import { t } from '../texts/index.ts';
 	import { dateBg, unitLabel } from './labels.ts';
+	import PayInfo from './PayInfo.svelte';
 
 	interface Props {
 		book: Book;
@@ -35,7 +38,7 @@
 		<tbody>
 			{#each s.bills as b (b.id)}
 				<tr>
-					<td>{b.name}{#if b.fromFund} <small>(платена от фонда)</small>{:else if how(b)} <small>{how(b)}</small>{/if}</td>
+					<td>{b.name}{#if b.fromFund}{' '}<small>(платена от фонда)</small>{:else if how(b)}{' '}<small>{how(b)}</small>{/if}</td>
 					<td class="r">{formatEur(b.total)}</td>
 					{#if many}{#each s.units as u (u.id)}<td class="r">{b.shares.has(u.id) ? formatEur(b.shares.get(u.id)!.amount) : '—'}</td>{/each}{/if}
 					<td class="r">{b.shares.size ? formatEur(share(b)) : '—'}</td>
@@ -56,6 +59,7 @@
 		</tbody>
 	</table>
 	<p class="foot">{s.closing < 0 ? `Дължите ${formatEur(-s.closing)}.` : s.closing > 0 ? `Платили сте напред ${formatEur(s.closing)}.` : 'Сметката е платена.'} В касата на входа: {formatEur(report.cash.end)}{report.fund ? `, от тях във фонд „Ремонт“ ${formatEur(report.fund.end)}` : ''}.</p>
+	{#if payOn(book)}<div class="how"><strong>{t.pay.howTo}</strong><PayInfo {book} units={s.units} amount={Math.max(0, -s.closing)} small /></div>{/if}
 </article>
 
 <style>
@@ -119,6 +123,13 @@
 	.foot {
 		margin: 10px 0 0;
 		font-size: 0.8125rem;
+	}
+	.how {
+		display: grid;
+		gap: 8px;
+		margin-top: 12px;
+		padding-top: 10px;
+		border-top: 1px solid var(--line);
 	}
 	@media print {
 		.st {

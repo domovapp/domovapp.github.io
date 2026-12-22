@@ -4,6 +4,9 @@ import type { Statement } from '../core/report.ts';
 import { fundAt, sharesAt, unitAt, type SharesRule, type UnitState } from '../core/timeline.ts';
 import type { Book, Category, FundMethod, FundSettings, Method, Occupancy, Settings, ShareTo, Unit, UnitKind } from '../core/types.ts';
 import type { Status } from '../core/ledger.ts';
+import { bankHolders, payOn } from '../core/bank.ts';
+import { showIban } from '../core/paycode.ts';
+import { t } from '../texts/index.ts';
 
 export const KIND: Record<UnitKind, string> = {
 	apartment: 'Апартамент',
@@ -60,6 +63,12 @@ export { todayIso } from '../core/months.ts';
 /** „7“ или „7 (вх. А)“, ако входовете са повече. */
 export const unitLabel = (book: Book, u: Unit) => `${u.number}${book.entrances.length > 1 ? ` (вх. ${book.entrances.find((e) => e.id === u.entranceId)?.name})` : ''}`;
 
+/** Как да се плати по банка, ако модулът е включен (RG-72). */
+function payLines(book: Book, units: Unit[]): string[] {
+	const a = payOn(book) ? bankHolders(book)[0]?.bank : undefined;
+	return a ? ['', t.pay.shareLine(showIban(a.iban), a.title, units.map((u) => book.payCodes[u.id]).join(' '))] : [];
+}
+
 /** Извлечението като кратък текст за съобщение (RG-53). */
 export function statementText(book: Book, month: string, s: Statement): string {
 	const share = (b: Statement['bills'][number]) => [...b.shares.values()].reduce((t, x) => t + x.amount, 0);
@@ -74,7 +83,8 @@ export function statementText(book: Book, month: string, s: Statement): string {
 		...s.bills.filter((b) => b.shares.size).map((b) => `  ${b.name}: ${formatEur(share(b))} от ${formatEur(b.total)}`),
 		...(fund ? [`  Фонд „Ремонт“: ${formatEur(fund)}`] : []),
 		...(s.moved ? [`Остава на бившия собственик: ${formatEur(s.moved, { sign: true })}`] : []),
-		`Сметка към ${dateBg(lastDayOf(month))}: ${formatEur(s.closing, { sign: true })}${s.closing < 0 ? ' (дължите)' : s.closing > 0 ? ' (платено напред)' : ''}`
+		`Сметка към ${dateBg(lastDayOf(month))}: ${formatEur(s.closing, { sign: true })}${s.closing < 0 ? ' (дължите)' : s.closing > 0 ? ' (платено напред)' : ''}`,
+		...payLines(book, s.units)
 	].join('\n');
 }
 

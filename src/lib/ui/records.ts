@@ -1,14 +1,16 @@
 /** Всички записи в книгата като таблици (RG-54). */
+import { movementState } from '../core/bank.ts';
 import type { FixColl } from '../core/fix.ts';
 import { hasFund } from '../core/ledger.ts';
 import { monthOf } from '../core/months.ts';
 import { holderOrFirst, holdersOf, isClosed } from '../core/ops.ts';
 import { billName, GROUP_LABEL, groupOf, INCOME } from '../core/report.ts';
+import { t } from '../texts/index.ts';
 import { CASH_SHARE, type Book, type Charge } from '../core/types.ts';
 import type { Grid } from './grid.ts';
 import { floorsText, KIND, METHOD, OCCUPANCY, unitLabel } from './labels.ts';
 
-export type RecordKind = FixColl | 'charges' | 'units' | 'categories' | 'closures';
+export type RecordKind = FixColl | 'charges' | 'units' | 'categories' | 'closures' | 'movements';
 export const RECORDS: Record<RecordKind, string> = {
 	expenses: 'Сметки',
 	payments: 'Плащания',
@@ -17,7 +19,8 @@ export const RECORDS: Record<RecordKind, string> = {
 	charges: 'Дялове',
 	units: 'Имоти',
 	categories: 'Категории',
-	closures: 'Приключени месеци'
+	closures: 'Приключени месеци',
+	movements: t.pay.record
 };
 /** Тези се поправят в самата таблица (RG-55). */
 export const isFix = (k: RecordKind): k is FixColl => k === 'expenses' || k === 'payments' || k === 'incomes' || k === 'transfers';
@@ -92,6 +95,13 @@ export function recordGrid(book: Book, charges: Charge[], kind: RecordKind, unit
 				cols: [{ label: 'Категория' }, { label: 'Как се дели' }, { label: 'Само за' }, { label: 'Без етажи' }, { label: 'Решение' }, { label: 'Ред в месечния отчет' }],
 				rows: book.categories.map((c) => ({ id: c.id, cells: [c.name, METHOD[c.method], [...(c.onlyKinds ?? []).map((k) => KIND[k]), ...(c.onlyUnits ?? []).map((id) => `имот ${no(id)}`)].join(', '), floorsText(c.exceptFloors), c.decision, GROUP_LABEL[groupOf(c)]] }))
 			};
+		case 'movements': {
+			const l = t.pay.recordCols;
+			return {
+				cols: [{ label: l.date, kind: 'date' }, { label: l.account }, { label: l.amount, kind: 'eur', sum: true }, { label: l.name }, { label: l.text }, { label: l.state }],
+				rows: book.movements.map((m) => ({ id: m.id, off: !!m.ignored, cells: [m.date, who(m.holder), m.amount, m.name, m.text, [t.pay.state[movementState(book, m)], m.ignored].filter(Boolean).join(': ')] }))
+			};
+		}
 		case 'closures':
 			return {
 				cols: [{ label: 'Месец', kind: 'month' }, { label: 'Приключен на', kind: 'time' }, { label: 'Брой дялове', kind: 'num' }, { label: 'Разделени сметки', kind: 'eur', sum: true }, ...(hasFund(book) ? [{ label: 'Фонд „Ремонт“', kind: 'eur' as const, sum: true }] : [])],

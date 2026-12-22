@@ -109,6 +109,14 @@ describe('разпознаване (RG-70)', () => {
 		expect(sug(b, other).why).toBe('amount');
 		expect(lines(b, other)).toEqual([['3', 5000]]);
 	});
+	it('годишната вноска също е точна сума, но само докато не е внесена', () => {
+		let b = start();
+		b = run(b, { t: 'settings', settings: { annual: { occupied: 7000, empty: 3500, dueMonth: 6 } } });
+		expect(sug(b, move(7000, code(b, '3'))).why).toBe('exact');
+		b = run(b, { t: 'put', c: 'payments', r: { id: 'p1', unitId: id(b, '3'), date: '2027-03-01', amount: 5000, method: 'cash', receipt: 1 } });
+		expect(sug(b, move(2000, code(b, '3'))).why).toBe('exact');
+		expect(sug(b, move(7000, code(b, '3'))).why).toBe('amount');
+	});
 	it('един код за целия дълг на собственика се разделя между имотите му', () => {
 		const b = start();
 		const m = move(1500, code(b, '1'));

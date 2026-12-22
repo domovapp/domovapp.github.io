@@ -27,6 +27,12 @@
 	let date = $state(todayIso());
 	let method = $state<'cash' | 'bank'>('cash');
 	let holder = $state('');
+	/** По банка парите са в сметката, а в брой — при човек. */
+	function setMethod(v: 'cash' | 'bank') {
+		method = v;
+		const fits = holders.filter((h) => !!h.bank === (v === 'bank'));
+		if (fits.length && !fits.some((h) => h.id === (holder || holders[0].id))) holder = fits[0].id;
+	}
 	let note = $state('');
 	let err = $state('');
 	/** Коя разписка е отворена. */
@@ -220,9 +226,9 @@
 			<div><button type="button" class="btn small" onclick={() => lines.push(blank())}>+ Още имот на същата разписка</button></div>
 			<div class="fields">
 				<label class="field">Дата<input type="date" bind:value={date} max={todayIso()} required /></label>
-				<label class="field">Начин<select bind:value={method}><option value="cash">В брой</option><option value="bank">По банка</option></select></label>
+				<label class="field">Начин<select bind:value={() => method, setMethod}><option value="cash">В брой</option><option value="bank">По банка</option></select></label>
 				{#if book.settings.annual}<label class="field">За коя година<select bind:value={() => annualYear, (v) => (yearPick = v)}>{#each [year - 1, year, year + 1] as y (y)}<option value={y}>{y}</option>{/each}</select></label>{/if}
-				{#if holders.length > 1}<label class="field">Прибрал парите<select bind:value={() => holder || holders[0].id, (v) => (holder = v)}>{#each holders as h (h.id)}<option value={h.id}>{h.name}</option>{/each}</select></label>{/if}
+				{#if holders.length > 1}<label class="field">Парите са при<select bind:value={() => holder || holders[0].id, (v) => (holder = v)}>{#each holders as h (h.id)}<option value={h.id}>{h.name}</option>{/each}</select></label>{/if}
 			</div>
 			<label class="field">Бележка<input bind:value={note} placeholder="годишна вноска {annualYear}" /></label>
 			{#if isClosed(book, monthOf(date))}<p class="notice warn">Месецът на тази дата е приключен. Изберете дата в отворен месец.</p>{/if}

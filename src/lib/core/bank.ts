@@ -59,10 +59,7 @@ function expected(book: Book, byUnit: Map<string, Account>, unitId: string, x: C
 	add(-(a.balance - a.fundBalance));
 	add(ownerAccounts(book, byUnit).find((g) => g.unitIds.includes(unitId))?.owes ?? 0);
 	const an = annualStatus(book, u, Number(x.today.slice(0, 4)), x.today);
-	if (an.state !== 'none') {
-		add(an.expected);
-		add(an.expected - an.paid);
-	}
+	if (an.state !== 'none') add(an.expected - an.paid);
 	return out;
 }
 

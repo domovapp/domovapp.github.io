@@ -1,4 +1,4 @@
-import { cap, entranceName, low, unitLabel, unitName } from '../core/names.ts';
+import { cap, entranceName, low, unitDoc, unitFull, unitLabel, unitName } from '../core/names.ts';
 import { formatEur } from '../core/money.ts';
 import { lastDayOf, monthLabel } from '../core/months.ts';
 import type { Statement } from '../core/report.ts';
@@ -61,7 +61,7 @@ export const STATUS_SIGN: Record<Status, string> = { paid: '✓', owes: '!', exe
 export const dateBg = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('bg-BG');
 export { todayIso } from '../core/months.ts';
 
-export { cap, entranceName, low, unitLabel, unitName };
+export { cap, entranceName, low, unitDoc, unitFull, unitLabel, unitName };
 
 /** Как да се плати по банка, ако модулът е включен (RG-72). */
 function payLines(book: Book, units: Unit[]): string[] {
@@ -75,7 +75,7 @@ export function statementText(book: Book, month: string, s: Statement): string {
 	const fund = [...s.fund.values()].reduce((t, x) => t + x, 0);
 	return [
 		`${book.settings.name}, ${monthLabel(month)}`,
-		s.units.map((u) => unitLabel(book, u)).join(', '),
+		s.units.map((u) => unitDoc(book, u)).join(', '),
 		'',
 		`Отпреди: ${formatEur(s.opening, { sign: true })}`,
 		...(s.paid ? [`Платено: ${formatEur(s.paid, { sign: true })}`] : []),

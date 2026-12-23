@@ -3,7 +3,7 @@
 	import { CHOICES, pollState, tally, voters } from '../core/polls.ts';
 	import type { Book, Poll } from '../core/types.ts';
 	import { t } from '../texts/index.ts';
-	import { dateBg, todayIso, unitLabel } from './labels.ts';
+	import { dateBg, todayIso, unitDoc } from './labels.ts';
 
 	/** Протокол от допитване за печат (RG-75): по имоти, без имена. */
 	let { book, poll }: { book: Book; poll: Poll } = $props();
@@ -31,7 +31,7 @@
 		<thead><tr><th>{n.sheetUnit}</th>{#if r.ideal}<th class="r">%</th>{/if}<th>{n.sheetVote}</th><th>{n.date}</th><th>{n.sheetWay}</th></tr></thead>
 		<tbody>
 			{#each voters(book, poll) as u (u.id)}
-				<tr><td>{unitLabel(book, u)}</td>{#if r.ideal}<td class="r">{num(u.idealPart!)}</td>{/if}<td>{r.byUnit.has(u.id) ? n.choice[r.byUnit.get(u.id)!.choice] : n.noVote}</td><td>{r.byUnit.has(u.id) ? dateBg(r.byUnit.get(u.id)!.date) : ''}</td><td>{r.byUnit.has(u.id) ? n.way[r.byUnit.get(u.id)!.paper ? 'paper' : 'app'] : ''}</td></tr>
+				<tr><td>{unitDoc(book, u)}</td>{#if r.ideal}<td class="r">{num(u.idealPart!)}</td>{/if}<td>{r.byUnit.has(u.id) ? n.choice[r.byUnit.get(u.id)!.choice] : n.noVote}</td><td>{r.byUnit.has(u.id) ? dateBg(r.byUnit.get(u.id)!.date) : ''}</td><td>{r.byUnit.has(u.id) ? n.way[r.byUnit.get(u.id)!.paper ? 'paper' : 'app'] : ''}</td></tr>
 			{/each}
 		</tbody>
 	</table>

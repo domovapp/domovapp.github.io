@@ -5,7 +5,7 @@
 	import type { Book, Poll } from '../core/types.ts';
 	import { SERVER } from '../store/remote.ts';
 	import { t } from '../texts/index.ts';
-	import { dateBg, unitLabel } from './labels.ts';
+	import { dateBg, unitDoc } from './labels.ts';
 	import Qr from './Qr.svelte';
 
 	/** За печат (RG-89): лист за таблото и отделно лист за събиране на гласове по вратите. */
@@ -32,7 +32,7 @@
 		<p class="small">{n.listLead}</p>
 		<table>
 			<thead><tr><th>{n.sheetUnit}</th>{#each CHOICES as c (c)}<th class="c">{n.choice[c]}</th>{/each}<th>{n.date}</th><th class="s">{n.listSign}</th></tr></thead>
-			<tbody>{#each voters(book, poll) as u (u.id)}<tr><td>{unitLabel(book, u)}</td>{#each CHOICES as c (c)}<td class="c"><span class="box"></span></td>{/each}<td></td><td></td></tr>{/each}</tbody>
+			<tbody>{#each voters(book, poll) as u (u.id)}<tr><td>{unitDoc(book, u)}</td>{#each CHOICES as c (c)}<td class="c"><span class="box"></span></td>{/each}<td></td><td></td></tr>{/each}</tbody>
 		</table>
 		<p class="small">{n.notAssembly}</p>
 	</section>

@@ -5,7 +5,7 @@
 	import type { Book, Month } from '../core/types.ts';
 	import { payOn } from '../core/bank.ts';
 	import { t } from '../texts/index.ts';
-	import { dateBg, low, unitLabel, unitName } from './labels.ts';
+	import { dateBg, low, unitDoc, unitFull } from './labels.ts';
 	import PayInfo from './PayInfo.svelte';
 
 	interface Props {
@@ -16,7 +16,7 @@
 	}
 	let { book, month, s, report }: Props = $props();
 	const many = $derived(s.units.length > 1);
-	const name = $derived(s.units.map((u) => unitLabel(book, u)).join(', '));
+	const name = $derived(s.units.map((u) => unitDoc(book, u)).join(', '));
 	const share = (b: Statement['bills'][number]) => [...b.shares.values()].reduce((t, x) => t + x.amount, 0);
 	const fund = $derived([...s.fund.values()].reduce((t, x) => t + x, 0));
 	const num = (w: number) => w.toLocaleString('bg-BG', { maximumFractionDigits: 3 });
@@ -34,7 +34,7 @@
 	</header>
 	<h3>{name}</h3>
 	<table>
-		<thead><tr><th>Сметки на входа</th><th class="r">Цялата</th>{#if many}{#each s.units as u (u.id)}<th class="r">{unitName(u)}</th>{/each}{/if}<th class="r">Вашият дял</th></tr></thead>
+		<thead><tr><th>Сметки на входа</th><th class="r">Цялата</th>{#if many}{#each s.units as u (u.id)}<th class="r">{unitFull(u)}</th>{/each}{/if}<th class="r">Вашият дял</th></tr></thead>
 		<tbody>
 			{#each s.bills as b (b.id)}
 				<tr>
@@ -52,7 +52,7 @@
 	<table class="acc">
 		<tbody>
 			<tr><td>Лична сметка към {dateBg(lastDayOf(addMonths(month, -1)))}</td><td class="r">{formatEur(s.opening, { sign: true })}</td></tr>
-			{#each s.payments as p (p.id)}<tr><td>Платено на {dateBg(p.date)}, разписка № {p.receipt}{many ? `, ${low(unitName(s.units.find((u) => u.id === p.unitId)!))}` : ''}</td><td class="r">{formatEur(p.amount, { sign: true })}</td></tr>{/each}
+			{#each s.payments as p (p.id)}<tr><td>Платено на {dateBg(p.date)}, разписка № {p.receipt}{many ? `, ${low(unitFull(s.units.find((u) => u.id === p.unitId)!))}` : ''}</td><td class="r">{formatEur(p.amount, { sign: true })}</td></tr>{/each}
 			{#if s.charged}<tr><td>Дял за {monthLabel(month)}</td><td class="r">{formatEur(-s.charged)}</td></tr>{/if}
 			{#if s.moved}<tr><td>Остава на бившия собственик</td><td class="r">{formatEur(s.moved, { sign: true })}</td></tr>{/if}
 			<tr class="total"><td>Лична сметка към {dateBg(lastDayOf(month))}</td><td class={['r', s.closing < 0 && 'due']}>{formatEur(s.closing, { sign: true })}</td></tr>

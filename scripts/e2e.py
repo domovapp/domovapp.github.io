@@ -261,7 +261,7 @@ with sync_playwright() as p:
     a.get_by_role('button', name='За всеки имот').click()
     a.get_by_label('Имот', exact=True).select_option(label=[o for o in a.get_by_label('Имот', exact=True).locator('option').all_inner_texts() if 'Г1' in o][0])
     st = a.locator('.st').inner_text()
-    ok('RG-53: извлечението е за всички имоти на собственика', 'Ап. 5 (вх. А), Гараж Г1 (вх. А)' in st and 'Ток гаражи' in st and 'разписка № 9' in st, st)
+    ok('RG-53: извлечението е за всички имоти на собственика', 'Апартамент 5 (вход А), Гараж Г1 (вход А)' in st and 'Ток гаражи' in st and 'разписка № 9' in st, st)
     shot(a, '12-izvlechenie')
     a.evaluate("() => { navigator.share = async (x) => { window.shared = x.text; }; }")
     a.get_by_role('button', name='Сподели като текст').click()

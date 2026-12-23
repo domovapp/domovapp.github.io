@@ -1,10 +1,11 @@
 /**
- * Как се наричат имотът и входът пред хората, навсякъде еднакво: „Ап. 5“, „Гараж Г1“, „вх. А“.
+ * Как се наричат имотът и входът пред хората. На екрана накратко: „Ап. 5“, „вх. А“. В документите — разписка, извлечение,
+ * месечен отчет и протокол — с цели думи: „Апартамент 5“, „вход А“.
  * „Имот“ остава общата дума, когато се говори за всички видове наведнъж.
  */
 import type { Book, Entrance, Unit, UnitKind } from './types.ts';
 
-const SHORT: Record<UnitKind, string> = { apartment: 'Ап.', shop: 'Магазин', office: 'Офис', studio: 'Ателие', garage: 'Гараж', parking: 'Паркомясто', storage: 'Мазе', other: 'Имот' };
+const SHORT: Record<UnitKind, string> = { apartment: 'Ап.', shop: 'Магазин', office: 'Офис', studio: 'Ателие', garage: 'Гараж', parking: 'Паркинг', storage: 'Мазе', other: 'Имот' };
 
 /** Първата буква главна — за начало на ред. */
 export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -18,5 +19,11 @@ export const entranceName = (e: Pick<Entrance, 'name'> | undefined): string => (
 
 /** „Ап. 5“ или „Ап. 5 (вх. А)“, когато входовете са повече от един. */
 export const unitLabel = (book: Pick<Book, 'entrances'>, u: Unit): string => `${unitName(u)}${book.entrances.length > 1 ? ` (${entranceName(book.entrances.find((e) => e.id === u.entranceId))})` : ''}`;
+/** За документ: „Апартамент 5“. */
+export const unitFull = (u: Pick<Unit, 'kind' | 'number'>): string => unitName(u).replace(/^ап(\.\s*|\s+)/iu, 'Апартамент ');
+/** За документ: „вход А“. */
+export const entranceFull = (e: Pick<Entrance, 'name'> | undefined): string => entranceName(e).replace(/^вх\.\s*/u, 'вход ');
+/** За документ: „Апартамент 5“ или „Апартамент 5 (вход А)“. */
+export const unitDoc = (book: Pick<Book, 'entrances'>, u: Unit): string => `${unitFull(u)}${book.entrances.length > 1 ? ` (${entranceFull(book.entrances.find((e) => e.id === u.entranceId))})` : ''}`;
 /** Няколко имота по средата на изречение: „ап. 5, гараж Г1“. */
 export const unitLabels = (book: Book, ids: string[]): string => ids.map((id) => book.units.find((u) => u.id === id)).filter((u) => !!u).map((u) => low(unitLabel(book, u))).join(', ');

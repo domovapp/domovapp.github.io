@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { demoBook } from '../sample/demo.ts';
-import { cap, entranceName, low, unitLabel, unitLabels, unitName } from './names.ts';
+import { cap, entranceFull, entranceName, low, unitDoc, unitFull, unitLabel, unitLabels, unitName } from './names.ts';
 import type { UnitKind } from './types.ts';
 
 describe('как се наричат имотите и входовете', () => {
@@ -10,6 +10,7 @@ describe('как се наричат имотите и входовете', () =
 		expect(name('garage', 'Г1')).toBe('Гараж Г1');
 		expect(name('shop', 'М2')).toBe('Магазин М2');
 		expect(name('other', '9')).toBe('Имот 9');
+		expect(name('parking', '4')).toBe('Паркинг 4');
 	});
 	it('думата не се повтаря, ако вече е в номера', () => {
 		expect(name('apartment', 'ап. 5')).toBe('Ап. 5');
@@ -23,6 +24,14 @@ describe('как се наричат имотите и входовете', () =
 		expect(unitLabel(demoBook, u)).toBe('Ап. 1 (вх. А)');
 		expect(unitLabel({ entrances: demoBook.entrances.slice(0, 1) }, u)).toBe('Ап. 1');
 		expect(unitLabels(demoBook, demoBook.units.slice(0, 2).map((x) => x.id))).toBe('ап. 1 (вх. А), ап. 2 (вх. А)');
+	});
+	it('в документите са цели думи', () => {
+		expect(unitFull({ kind: 'apartment', number: '5' })).toBe('Апартамент 5');
+		expect(unitFull({ kind: 'apartment', number: 'ап.5' })).toBe('Апартамент 5');
+		expect(unitFull({ kind: 'garage', number: 'Г1' })).toBe('Гараж Г1');
+		expect(entranceFull({ name: 'А' })).toBe('вход А');
+		expect(entranceFull({ name: 'Вход 2' })).toBe('вход 2');
+		expect(unitDoc(demoBook, demoBook.units[0])).toBe('Апартамент 1 (вход А)');
 	});
 	it('главна в началото, малка по средата', () => {
 		expect([cap('вх. А'), low('Гараж Г1')]).toEqual(['Вх. А', 'гараж Г1']);

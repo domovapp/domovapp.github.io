@@ -8,7 +8,7 @@ import { addMonths, lastDayOf, monthOf } from './months.ts';
 import { isClosed } from './ops.ts';
 import { fundAt } from './timeline.ts';
 import type { Book, Category, Expense, IncomeKind, Month, Payment, ReportGroup, Unit } from './types.ts';
-import { entranceName } from './names.ts';
+import { entranceFull, entranceName } from './names.ts';
 
 /** Приходите в образеца. I и II са вноските на имотите. */
 const INCOME_ROWS: Array<[string, string, IncomeKind | null]> = [
@@ -137,11 +137,11 @@ export interface MonthReport {
 const sum = (list: Array<{ amount: Cents }>) => list.reduce((s, x) => s + x.amount, 0);
 const inMonth = (iso: string | null, m: Month) => !!iso && monthOf(iso) === m;
 
-/** Името на сметката: категория, за кого е и за кой период. */
-export function billName(book: Book, e: Expense): string {
+/** Името на сметката: категория, за кого е и за кой период. В документ входът е с цяла дума (entranceFull). */
+export function billName(book: Book, e: Expense, entrance = entranceName): string {
 	const cat = book.categories.find((c) => c.id === e.categoryId)?.name ?? 'Разход';
 	const scope = e.scope;
-	const where = scope.level === 'entrance' ? entranceName(book.entrances.find((x) => x.id === scope.id)) : scope.level === 'building' ? book.buildings.find((x) => x.id === scope.id)?.name : '';
+	const where = scope.level === 'entrance' ? entrance(book.entrances.find((x) => x.id === scope.id)) : scope.level === 'building' ? book.buildings.find((x) => x.id === scope.id)?.name : '';
 	return [cat, [where, e.period].filter(Boolean).join(', ')].filter(Boolean).join(' — ');
 }
 
@@ -175,7 +175,7 @@ export function monthReport(book: Book, month: Month): MonthReport {
 	const cats = new Map(book.categories.map((c) => [c.id, c]));
 	const expenses: ReportSection[] = EXPENSE_ROWS.map(([no, label, rows]) => {
 		const list = rows.map(([id, name]): ReportRow => {
-			const lines = bills.filter((e) => groupOf(cats.get(e.categoryId) ?? { name: '' }) === id).map((e) => ({ text: billName(book, e), amount: e.amount }));
+			const lines = bills.filter((e) => groupOf(cats.get(e.categoryId) ?? { name: '' }) === id).map((e) => ({ text: billName(book, e, entranceFull), amount: e.amount }));
 			if (id === '5' && refunds) lines.push({ text: 'Върнати надплатени суми на бивши собственици', amount: refunds });
 			return { no: id.includes('.') ? id.slice(2) : '', label: name, amount: sum(lines), lines };
 		});
@@ -256,7 +256,7 @@ export function statements(book: Book, month: Month): Statement[] {
 			units,
 			bills: bills
 				.filter((e) => units.some((u) => inScope(book, u, e.scope)))
-				.map((e) => ({ id: e.id, name: billName(book, e), total: e.amount, fromFund: e.paid.from === 'fund', shares: new Map(charges.filter((c) => c.expenseId === e.id && ids.has(c.unitId)).map((c) => [c.unitId, { amount: c.amount, weight: c.weight, totalWeight: c.totalWeight }])) })),
+				.map((e) => ({ id: e.id, name: billName(book, e, entranceFull), total: e.amount, fromFund: e.paid.from === 'fund', shares: new Map(charges.filter((c) => c.expenseId === e.id && ids.has(c.unitId)).map((c) => [c.unitId, { amount: c.amount, weight: c.weight, totalWeight: c.totalWeight }])) })),
 			fund: new Map(charges.filter((c) => c.source === 'fund' && ids.has(c.unitId)).map((c) => [c.unitId, c.amount])),
 			payments: book.payments.filter((p) => ids.has(p.unitId) && !p.reversed && inMonth(p.date, month)),
 			opening: total((_, was) => was.balance),

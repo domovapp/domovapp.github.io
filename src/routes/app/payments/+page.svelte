@@ -7,7 +7,7 @@
 	import { INCOME } from '#lib/core/report.ts';
 	import type { Income, IncomeKind, Payment, Transfer } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
-	import { cap, dateBg, entranceName, eurInput, low, todayIso, unitLabel, unitName } from '#lib/ui/labels.ts';
+	import { cap, dateBg, entranceName, eurInput, low, todayIso, unitDoc, unitLabel, unitName } from '#lib/ui/labels.ts';
 	import Receipt from '#lib/ui/Receipt.svelte';
 
 	const book = $derived(store.book!);
@@ -235,7 +235,7 @@
 		</form>
 		{#if receipt.length}
 			<div aria-live="polite">
-				<Receipt {book} lines={receipt} after={receipt[0].reversed ? '' : `Лична сметка сега: ${[...new Set(receipt.map((r) => r.unitId))].map((id) => `${label(id)}: ${formatEur(s.accounts.get(id)?.balance ?? 0, { sign: true })}`).join('; ')}`} onclose={() => (shown = null)} />
+				<Receipt {book} lines={receipt} after={receipt[0].reversed ? '' : `Лична сметка сега: ${[...new Set(receipt.map((r) => r.unitId))].map((id) => `${unitDoc(book, unit(id)!)}: ${formatEur(s.accounts.get(id)?.balance ?? 0, { sign: true }).replace(' ', '\u00a0')}`).join('; ')}`} onclose={() => (shown = null)} />
 			</div>
 		{/if}
 	</section>

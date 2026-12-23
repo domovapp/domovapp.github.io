@@ -9,7 +9,7 @@
 	import { store } from '#lib/store/book.svelte.ts';
 	import { role } from '#lib/store/role.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
-	import { KIND, OCCUPANCY, stateChanges, STATUS_SIGN, unitHistory } from '#lib/ui/labels.ts';
+	import { KIND, low, OCCUPANCY, stateChanges, STATUS_SIGN, unitHistory, unitName } from '#lib/ui/labels.ts';
 
 	const book = $derived(store.book!);
 	const s = $derived(store.sum!);
@@ -67,14 +67,14 @@
 			return;
 		}
 		if (value !== undefined && (!Number.isFinite(value) || (field === 'idealPart' && (value < 0 || value > 100)))) {
-			err = `Имот ${u.number}: невалидна стойност за ${label}.`;
+			err = `${unitName(u)}: невалидна стойност за ${label}.`;
 			return;
 		}
 		if (u[field] === value) return;
 		const shown = field === 'opening' ? formatEur(value ?? 0, { sign: true }) : String(value ?? '—');
 		const full = book.units.find((x) => x.id === u.id)!;
-		if (field === 'idealPart' || field === 'opening') return save({ ...$state.snapshot(full), [field]: value } as Unit, `Имот ${u.number}: ${label} → ${shown}`);
-		save(changeUnit($state.snapshot(full) as Unit, { [field]: value }, from, start), `Имот ${u.number}: ${label} → ${shown}${since}`);
+		if (field === 'idealPart' || field === 'opening') return save({ ...$state.snapshot(full), [field]: value } as Unit, `${unitName(u)}: ${label} → ${shown}`);
+		save(changeUnit($state.snapshot(full) as Unit, { [field]: value }, from, start), `${unitName(u)}: ${label} → ${shown}${since}`);
 	}
 
 	function addUnit() {
@@ -114,15 +114,15 @@
 		const what = was ? stateChanges(was, next, book.categories) : [];
 		if (moved && was && !what.some((x) => x.startsWith('освободен'))) what.push('освобождаване');
 		const until = next.exempt && exemptTo && what.length ? ` до ${monthLabel(exemptTo)}` : '';
-		await save(r, `${was ? `Имот ${next.number}: ${what.join('; ') || 'промени'}${until}` : `Добавен имот ${next.number}`}${what.length || !was ? since : ''}`);
+		await save(r, `${was ? `${unitName(next)}: ${what.join('; ') || 'промени'}${until}` : `Добавен имот: ${low(unitName(next))}`}${what.length || !was ? since : ''}`);
 		if (!err) editing = null;
 	}
 
 	async function remove() {
 		if (!editing) return;
-		const reason = prompt(`Защо изтривате имот ${editing.number}?`);
+		const reason = prompt(`Защо изтривате ${low(unitName(editing))}?`);
 		if (!reason) return;
-		const e = await store.run([{ op: { t: 'del', c: 'units', id: editing.id, reason }, text: `Изтрит имот ${editing.number}: ${reason}` }]);
+		const e = await store.run([{ op: { t: 'del', c: 'units', id: editing.id, reason }, text: `Изтрит имот, ${low(unitName(editing))}: ${reason}` }]);
 		if (e) err = e;
 		else editing = null;
 	}
@@ -157,7 +157,7 @@
 
 	{#if editing}
 		<form class="card stack" onsubmit={submitEdit}>
-			<h2>{known ? `Имот ${editing.number}` : 'Нов имот'}{#if since}<span class="muted since">{since}</span>{/if}</h2>
+			<h2>{known ? unitName(editing) : 'Нов имот'}{#if since}<span class="muted since">{since}</span>{/if}</h2>
 			<div class="fields">
 				<label class="field">Номер<input bind:value={editing.number} required /></label>
 				<label class="field">Вход<select bind:value={editing.entranceId}>{#each book.entrances as e (e.id)}<option value={e.id}>{entranceName.get(e.id)}</option>{/each}</select></label>

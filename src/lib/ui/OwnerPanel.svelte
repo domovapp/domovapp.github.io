@@ -3,6 +3,7 @@
 	import { ownerAccounts, type Account } from '../core/ledger.ts';
 	import { formatEur } from '../core/money.ts';
 	import type { Book, Charge } from '../core/types.ts';
+	import { unitName } from './labels.ts';
 
 	interface Props {
 		book: Book;
@@ -46,7 +47,7 @@
 	</div>
 	<div class="tbl-wrap">
 		<table class="tbl">
-			<thead><tr><th>За какво</th>{#each units as u (u.id)}<th class="r">{#if u.id === unitId}{u.number}{:else}<a href="{resolve('/app/unit')}?id={u.id}">{u.number}</a>{/if}</th>{/each}<th class="r">Общо</th></tr></thead>
+			<thead><tr><th>За какво</th>{#each units as u (u.id)}<th class="r">{#if u.id === unitId}{unitName(u)}{:else}<a href="{resolve('/app/unit')}?id={u.id}">{unitName(u)}</a>{/if}</th>{/each}<th class="r">Общо</th></tr></thead>
 			<tbody>
 				{#each rows as [name, row] (name)}
 					<tr><td>{name}</td>{#each units as u (u.id)}<td class="r">{row.has(u.id) ? formatEur(row.get(u.id)!) : '—'}</td>{/each}<td class="r">{formatEur(sum(row))}</td></tr>

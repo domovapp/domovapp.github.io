@@ -9,6 +9,7 @@ import { fileKey, MAX_FILE, usedFiles } from '../src/lib/core/files.ts';
 import { unlock } from '../src/lib/core/fix.ts';
 import { chargesForMonth, summarize } from '../src/lib/core/ledger.ts';
 import { todayIso } from '../src/lib/core/months.ts';
+import { unitLabels } from '../src/lib/core/names.ts';
 import { apply, check, FORMAT_VERSION, replay, type Entry, type Op } from '../src/lib/core/ops.ts';
 import type { Book, OwnerChange } from '../src/lib/core/types.ts';
 import { attach, detach, extract, type People } from '../src/lib/store/people.ts';
@@ -426,7 +427,7 @@ export function createApp(o: Options) {
 				for (const { op } of added)
 					if (op.t === 'put' && op.c === 'ownerChanges' && !start.ownerChanges.some((o) => o.id === op.r.id)) {
 						const unit = (op.r as OwnerChange).unitId;
-						if (store.freeUnit(id, unit)) note(c, 'role', say.log.sold(book.units.find((u) => u.id === unit)?.number ?? ''), id, admin);
+						if (store.freeUnit(id, unit)) note(c, 'role', say.log.sold(unitLabels(book, [unit])), id, admin);
 					}
 			});
 			cache.set(id, { rev: row.rev + 1, book, n: n + added.length });

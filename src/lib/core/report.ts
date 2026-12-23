@@ -8,6 +8,7 @@ import { addMonths, lastDayOf, monthOf } from './months.ts';
 import { isClosed } from './ops.ts';
 import { fundAt } from './timeline.ts';
 import type { Book, Category, Expense, IncomeKind, Month, Payment, ReportGroup, Unit } from './types.ts';
+import { entranceName } from './names.ts';
 
 /** Приходите в образеца. I и II са вноските на имотите. */
 const INCOME_ROWS: Array<[string, string, IncomeKind | null]> = [
@@ -140,7 +141,7 @@ const inMonth = (iso: string | null, m: Month) => !!iso && monthOf(iso) === m;
 export function billName(book: Book, e: Expense): string {
 	const cat = book.categories.find((c) => c.id === e.categoryId)?.name ?? 'Разход';
 	const scope = e.scope;
-	const where = scope.level === 'entrance' ? `вх. ${book.entrances.find((x) => x.id === scope.id)?.name}` : scope.level === 'building' ? book.buildings.find((x) => x.id === scope.id)?.name : '';
+	const where = scope.level === 'entrance' ? entranceName(book.entrances.find((x) => x.id === scope.id)) : scope.level === 'building' ? book.buildings.find((x) => x.id === scope.id)?.name : '';
 	return [cat, [where, e.period].filter(Boolean).join(', ')].filter(Boolean).join(' — ');
 }
 

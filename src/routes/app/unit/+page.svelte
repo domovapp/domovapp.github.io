@@ -13,7 +13,7 @@
 	import { t } from '#lib/texts/index.ts';
 	import PayInfo from '#lib/ui/PayInfo.svelte';
 	import OwnerPanel from '#lib/ui/OwnerPanel.svelte';
-	import { dateBg, KIND, OCCUPANCY, todayIso, unitHistory } from '#lib/ui/labels.ts';
+	import { dateBg, KIND, low, OCCUPANCY, todayIso, unitHistory, unitLabel, unitName } from '#lib/ui/labels.ts';
 
 	const book = $derived(store.book!);
 	const s = $derived(store.sum!);
@@ -29,7 +29,7 @@
 	const changes = $derived(unit ? book.ownerChanges.filter((o) => o.unitId === unit.id).sort((a, b) => b.date.localeCompare(a.date)) : []);
 
 	// Имоти на същия собственик (RG-33)
-	const label = (u: Unit) => `${u.number}${book.entrances.length > 1 ? ` (вх. ${book.entrances.find((e) => e.id === u.entranceId)?.name})` : ''}`;
+	const label = (u: Unit) => unitLabel(book, u);
 	const same = $derived(unit?.owner ? book.units.filter((u) => u.owner === unit.owner && u.id !== unit.id) : []);
 	const free = $derived(book.units.filter((u) => u.id !== unit?.id && !same.some((x) => x.id === u.id)));
 	let addId = $state('');
@@ -45,10 +45,10 @@
 		// Ако другият имот вече е в група, двете групи стават една.
 		const owner = unit.owner ?? other.owner ?? newId('w');
 		const all = book.units.filter((u) => u.id === unit.id || u.id === other.id || (unit.owner && u.owner === unit.owner) || (other.owner && u.owner === other.owner));
-		await link(all.filter((u) => u.owner !== owner).map((u) => u.id), owner, `Имоти ${all.map(label).join(', ')}: общ собственик`);
+		await link(all.filter((u) => u.owner !== owner).map((u) => u.id), owner, `${all.map(label).join(', ')}: общ собственик`);
 		addId = '';
 	}
-	const leaveOwner = (u: Unit) => link([u.id], undefined, `Имот ${label(u)}: вече е отделно от другите имоти на собственика`);
+	const leaveOwner = (u: Unit) => link([u.id], undefined, `${label(u)}: вече е отделно от другите имоти на собственика`);
 
 	// Смяна на собственика (RG-24)
 	let saleOpen = $state(false);
@@ -68,14 +68,14 @@
 		const items: Array<{ op: Op; text: string }> = [
 			{
 				op: { t: 'put', c: 'ownerChanges', r },
-				text: `Смяна на собственика на имот ${unit.number}: ${mode === 'keep' ? 'сметката остава към имота' : `сметката се нулира, ${formatEur(balance, { sign: true })} остават на бившия собственик`}`
+				text: `Смяна на собственика на ${low(unitName(unit))}: ${mode === 'keep' ? 'сметката остава към имота' : `сметката се нулира, ${formatEur(balance, { sign: true })} остават на бившия собственик`}`
 			}
 		];
 		const contact = newName.trim() || newPhone.trim() ? { name: newName.trim() || undefined, phone: newPhone.trim() || undefined } : undefined;
 		if (contact || unit.owner || unit.contact) {
 			// Продаденият имот вече не е към другите имоти на стария собственик, а старият контакт се маха.
 			const next: Unit = { ...$state.snapshot(unit), owner: undefined, contact };
-			items.push({ op: { t: 'put', c: 'units', r: next }, text: `Имот ${unit.number}: ${[contact ? 'нов контакт' : unit.contact && 'махнат е старият контакт', unit.owner && 'отделен от другите имоти на стария собственик'].filter(Boolean).join(', ')}` });
+			items.push({ op: { t: 'put', c: 'units', r: next }, text: `${unitName(unit)}: ${[contact ? 'нов контакт' : unit.contact && 'махнат е старият контакт', unit.owner && 'отделен от другите имоти на стария собственик'].filter(Boolean).join(', ')}` });
 		}
 		const res = await store.run(items);
 		if (res) return (err = res);
@@ -97,7 +97,7 @@
 		const res = await store.run([
 			{
 				op: { t: 'put', c: 'ownerChanges', r: { ...$state.snapshot(o), settled: { date, holder } } },
-				text: `Уредена сметка на бившия собственик на имот ${unit.number}: ${o.balance < 0 ? `платени ${formatEur(-o.balance)}` : `върнати ${formatEur(o.balance)}`}`
+				text: `Уредена сметка на бившия собственик на ${low(unitName(unit))}: ${o.balance < 0 ? `платени ${formatEur(-o.balance)}` : `върнати ${formatEur(o.balance)}`}`
 			}
 		]);
 		if (res) err = res;
@@ -106,19 +106,19 @@
 	/** Името на бившия собственик е лично данно: може да се махне по всяко време (RG-41). */
 	async function forget(o: OwnerChange) {
 		if (!confirm('Името на бившия собственик ще се изтрие и няма да може да се върне. Сумите остават.')) return;
-		err = (await store.run([{ op: { t: 'put', c: 'ownerChanges', r: { ...$state.snapshot(o), formerName: undefined } }, text: `Изтрито е името на бившия собственик на имот ${unit?.number}` }])) ?? '';
+		err = (await store.run([{ op: { t: 'put', c: 'ownerChanges', r: { ...$state.snapshot(o), formerName: undefined } }, text: `Изтрито е името на бившия собственик на ${low(unitName(unit!))}` }])) ?? '';
 	}
 
 	async function removeChange(o: OwnerChange) {
 		if (!unit) return;
 		const reason = prompt('Защо изтривате тази смяна на собственика?');
 		if (!reason) return;
-		const res = await store.run([{ op: { t: 'del', c: 'ownerChanges', id: o.id, reason }, text: `Изтрита смяна на собственика на имот ${unit.number} (${reason})` }]);
+		const res = await store.run([{ op: { t: 'del', c: 'ownerChanges', id: o.id, reason }, text: `Изтрита смяна на собственика на ${low(unitName(unit))} (${reason})` }]);
 		if (res) err = res;
 	}
 </script>
 
-<svelte:head><title>Имот {unit?.number ?? ''} — Domovapp</title></svelte:head>
+<svelte:head><title>{unit ? unitName(unit) : 'Имот'} — Domovapp</title></svelte:head>
 
 {#if unit}
 	<div class="grid">

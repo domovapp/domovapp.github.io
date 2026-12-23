@@ -13,7 +13,7 @@
 	import { t } from '#lib/texts/index.ts';
 	import { decisionItems, describeAll } from '#lib/ui/bank.ts';
 	import DropZone from '#lib/ui/DropZone.svelte';
-	import { dateBg } from '#lib/ui/labels.ts';
+	import { dateBg, entranceName, low, unitName } from '#lib/ui/labels.ts';
 	import MoveCard from '#lib/ui/MoveCard.svelte';
 	import PayInfo from '#lib/ui/PayInfo.svelte';
 	import { printNode } from '#lib/ui/print.ts';
@@ -175,7 +175,7 @@
 		<div hidden><div bind:this={sheet} class="notes">
 			{#each groups as g (g[0].id)}
 				<div class="note">
-					<strong>{book.settings.name}, {g.map((u) => `№ ${u.number}`).join(', ')}{book.entrances.length > 1 ? `, вх. ${book.entrances.find((e) => e.id === g[0].entranceId)?.name}` : ''}</strong>
+					<strong>{book.settings.name}, {g.map((u) => low(unitName(u))).join(', ')}{book.entrances.length > 1 ? `, ${entranceName(book.entrances.find((e) => e.id === g[0].entranceId))}` : ''}</strong>
 					<p>{p.howTo}</p>
 					<PayInfo {book} units={g} small />
 					<p class="hint">{p.qrHint}</p>

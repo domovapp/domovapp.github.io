@@ -37,7 +37,7 @@ export const bg = {
 		themes: { aqua: 'Аква', orange: 'Оранж', clay: 'Глина', green: 'Зелено', blue: 'Синьо', pink: 'Розово' },
 		log: (name: string) => `Цвят на сградата: ${name}`,
 		floor: (n: number) => `ет. ${n}`,
-		perFloor: (entrance: string) => `Вход ${entrance}, имоти по етажи:`,
+		perFloor: (entrance: string) => `${entrance}, имоти по етажи:`,
 		perFloorHint: 'Ако етажите са различни, сменете броя на всеки. Общият брой се смята сам.',
 		preview: 'Така ще изглежда',
 		even: 'Поравно',
@@ -47,7 +47,7 @@ export const bg = {
 		cancel: 'Отказ',
 		left: (n: number) => (n > 0 ? `Още ${n} за разпределяне.` : `С ${-n} повече от имотите във входа.`),
 		editHint: 'Имотите се нареждат по реда си отдолу нагоре. Ако някой етаж не плаща дадена сметка, новият етаж важи за неприключените месеци.',
-		moved: (unit: string, from: number, to: number) => `Имот ${unit}: етаж ${from} → ${to}`
+		moved: (unit: string, from: number, to: number) => `${unit}: етаж ${from} → ${to}`
 	},
 	/** Модул „Плащания по банка“ (RG-67…RG-72). */
 	pay: {
@@ -103,7 +103,7 @@ export const bg = {
 			[added ? `Внесени ${added === 1 ? '1 движение' : `${added} движения`}.` : 'Няма нови движения.', exact ? `Записани сами: ${exact}.` : '', added - exact > 0 ? `Чакат ви: ${added - exact}.` : '', known ? `Вече познати: ${known}.` : '', early ? `Отпреди началото на воденето: ${early}, пропуснати.` : ''].filter(Boolean).join(' '),
 		logCols: 'Запомнени колони на извлечението',
 		logMove: (date: string, sum: string) => `Движение по банката на ${date}: ${sum}`,
-		logPay: (no: number, unit: string, sum: string, fund: boolean) => `Плащане № ${no} по банка: имот ${unit}, ${sum}${fund ? ' за фонда' : ''}`,
+		logPay: (no: number, unit: string, sum: string, fund: boolean) => `Плащане № ${no} по банка: ${unit}, ${sum}${fund ? ' за фонда' : ''}`,
 		logBill: (what: string, sum: string) => `Платена по банка: ${what}, ${sum}`,
 		logIncome: (what: string, sum: string) => `По банка: ${what}, ${sum}`,
 		logTransfer: (from: string, to: string, sum: string) => `Прехвърлени ${sum}: ${from} → ${to}`,
@@ -255,7 +255,6 @@ export const bg = {
 		show: 'Покажи на всички',
 		hide: 'Скрий от другите',
 		visible: 'вижда се от всички',
-		from: (u: string) => `имот ${u}`,
 		remove: 'Изтрий',
 		removeAsk: (n: string) => `Да се изтрие ли сигналът „${n}“ заедно със снимките?`,
 		open: (n: number) => `Отворени (${n})`,
@@ -373,7 +372,7 @@ export const bg = {
 			poll: (title: string, until: string) => `Допитване „${title}“ до ${until}`,
 			extended: (title: string, until: string) => `Допитването „${title}“ е удължено до ${until}`,
 			stopped: (title: string, why: string) => `Допитването „${title}“ е спряно: ${why}`,
-			paper: (title: string, unit: string) => `Вписан глас по „${title}“: имот ${unit}`,
+			paper: (title: string, unit: string) => `Вписан глас по „${title}“: ${unit}`,
 			ruling: (no: number, title: string) => `Решение № ${no}: ${title}`,
 			rulingGone: (no: number, why: string) => `Изтрито решение № ${no}: ${why}`
 		},
@@ -450,7 +449,6 @@ export const bg = {
 	home: {
 		tabs: { account: 'Моята сметка', house: 'Входът', news: 'Новини' },
 		only: 'Профилите на съседите са в Domovapp Server.',
-		unit: (n: number) => (n > 1 ? 'Имоти' : 'Имот'),
 		owe: (sum: string) => `Дължите ${sum}`,
 		ahead: (sum: string) => `Платено напред: ${sum}`,
 		even: 'Сметката е платена',
@@ -464,7 +462,7 @@ export const bg = {
 		voteNow: 'Дайте гласа си',
 		ownerVotes: 'Гласува собственикът на имота.',
 		docs: 'Документи',
-		voteFor: (no: string) => `Глас за имот ${no}`,
+		voteFor: (no: string) => `Глас за ${no}`,
 		changed: 'Гласът може да се смени до края на срока.',
 		resultLater: 'Резултатът се вижда след края. Домоуправителят вижда гласовете по имоти.',
 		group: 'Отвори групата на входа',
@@ -516,7 +514,7 @@ export const bg = {
 		mailSent: (to: string) => `Ако ${to} е в домовата книга, връзката вече пътува. Важи 30 минути. Проверете и в „Спам“.`,
 		noteCode: 'Кодът от бележката',
 		next: 'Напред',
-		noteFor: (house: string, units: string) => `${house}, имот ${units}`,
+		noteFor: (house: string, units: string) => `${house}, ${units}`,
 		noteLead: 'Изберете как ще влизате оттук нататък.',
 		iAm: 'За този имот аз съм',
 		owner: 'Собственик',

@@ -8,7 +8,7 @@ import { billName, GROUP_LABEL, groupOf, INCOME } from '../core/report.ts';
 import { t } from '../texts/index.ts';
 import { CASH_SHARE, type Book, type Charge } from '../core/types.ts';
 import type { Grid } from './grid.ts';
-import { floorsText, KIND, METHOD, OCCUPANCY, unitLabel } from './labels.ts';
+import { floorsText, KIND, low, METHOD, OCCUPANCY, unitLabel } from './labels.ts';
 
 export type RecordKind = FixColl | 'charges' | 'units' | 'categories' | 'closures' | 'movements';
 export const RECORDS: Record<RecordKind, string> = {
@@ -46,7 +46,7 @@ export function recordGrid(book: Book, charges: Charge[], kind: RecordKind, unit
 				rows: book.expenses.map((e) => ({
 					id: e.id,
 					closed: isClosed(book, e.month) || (!!e.paidOn && closedOn(e.paidOn)),
-					cells: [e.month, billName(book, e), e.amount, e.unpaid ? 'още не е платена' : e.paid.from === 'fund' ? 'фонд „Ремонт“' : e.paid.from === 'unit' ? `имот ${no(e.paid.unitId)}` : `${who(e.paid.holder)}${e.paid.refundTo ? `, върнати на имот ${no(e.paid.refundTo)}` : ''}`, e.paidOn, e.doc, e.note]
+					cells: [e.month, billName(book, e), e.amount, e.unpaid ? 'още не е платена' : e.paid.from === 'fund' ? 'фонд „Ремонт“' : e.paid.from === 'unit' ? low(no(e.paid.unitId)) : `${who(e.paid.holder)}${e.paid.refundTo ? `, върнати на ${low(no(e.paid.refundTo))}` : ''}`, e.paidOn, e.doc, e.note]
 				}))
 			};
 		case 'payments':
@@ -93,7 +93,7 @@ export function recordGrid(book: Book, charges: Charge[], kind: RecordKind, unit
 		case 'categories':
 			return {
 				cols: [{ label: 'Категория' }, { label: 'Как се дели' }, { label: 'Само за' }, { label: 'Без етажи' }, { label: 'Решение' }, { label: 'Ред в месечния отчет' }],
-				rows: book.categories.map((c) => ({ id: c.id, cells: [c.name, METHOD[c.method], [...(c.onlyKinds ?? []).map((k) => KIND[k]), ...(c.onlyUnits ?? []).map((id) => `имот ${no(id)}`)].join(', '), floorsText(c.exceptFloors), c.decision, GROUP_LABEL[groupOf(c)]] }))
+				rows: book.categories.map((c) => ({ id: c.id, cells: [c.name, METHOD[c.method], [...(c.onlyKinds ?? []).map((k) => KIND[k]), ...(c.onlyUnits ?? []).map((id) => low(no(id)))].join(', '), floorsText(c.exceptFloors), c.decision, GROUP_LABEL[groupOf(c)]] }))
 			};
 		case 'movements': {
 			const l = t.pay.recordCols;

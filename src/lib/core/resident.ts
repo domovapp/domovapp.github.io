@@ -8,7 +8,7 @@ import { pollState, tally, voters, type PollState } from './polls.ts';
 import { unitLabel } from './names.ts';
 import { groupOf } from './report.ts';
 import type { Cents } from './money.ts';
-import type { Book, Charge, Choice, Doc, Issue, Poll, Post, Ruling, Settings, Unit } from './types.ts';
+import type { Book, Charge, Choice, Doc, Issue, Poll, Post, Ruling, Settings, Unit, UnitKind } from './types.ts';
 
 export interface PollView {
 	poll: Poll;
@@ -28,7 +28,7 @@ export interface ResidentView {
 	accounts: Account[];
 	charges: Charge[];
 	/** За фасадата: номер, етаж и — ако е решено да се вижда — дали дължи. */
-	facade: Array<{ id: string; entranceId: string; number: string; floor: number; status?: Status }>;
+	facade: Array<{ id: string; entranceId: string; kind: UnitKind; number: string; floor: number; status?: Status }>;
 	cash: Cents;
 	fund: Cents | null;
 	posts: Post[];
@@ -101,7 +101,7 @@ export function residentView(book: Book, unitIds: string[], today: string, owned
 		book: reduced,
 		accounts: [...all.values()].filter((a) => mine.has(a.unitId)),
 		charges: own(charges),
-		facade: book.units.map((u) => ({ id: u.id, entranceId: u.entranceId, number: u.number, floor: u.floor, ...(book.settings.showDebts || mine.has(u.id) ? { status: all.get(u.id)!.status } : {}) })),
+		facade: book.units.map((u) => ({ id: u.id, entranceId: u.entranceId, kind: u.kind, number: u.number, floor: u.floor, ...(book.settings.showDebts || mine.has(u.id) ? { status: all.get(u.id)!.status } : {}) })),
 		cash: cashOnHand(book),
 		fund: hasFund(book) ? fundState(book, all).inHand : null,
 		posts: byDate(book.posts.filter((p) => !p.until || p.until >= today)).sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent)),

@@ -5,6 +5,7 @@
 	import type { Book, Building, Entrance } from '../core/types.ts';
 	import { t } from '../texts/index.ts';
 	import FloorsInput from './FloorsInput.svelte';
+	import { cap, entranceName, unitName } from './labels.ts';
 
 	interface Props {
 		book: Book;
@@ -34,7 +35,7 @@
 		const next = moveFloors(units, $state.snapshot(plan));
 		if (!next) return;
 		const was = new Map(units.map((u) => [u.id, u.floor]));
-		if (!next.length || (await put(next.map((u) => ({ op: { t: 'put', c: 'units', r: $state.snapshot(u) } as Op, text: t.look.moved(u.number, was.get(u.id)!, u.floor) }))))) moving = null;
+		if (!next.length || (await put(next.map((u) => ({ op: { t: 'put', c: 'units', r: $state.snapshot(u) } as Op, text: t.look.moved(unitName(u), was.get(u.id)!, u.floor) }))))) moving = null;
 	}
 
 	const inside = (b: Building) => book.entrances.filter((e) => e.buildingId === b.id);
@@ -61,8 +62,8 @@
 		const at = (perFloor ?? evenFloors(total, floors)).flatMap((n, i) => Array<number>(n).fill(i + 1));
 		const units = Array.from({ length: total }, (_, i) => newUnit(id, String(from + i), at[i] ?? 1));
 		const done = await put([
-			{ op: { t: 'put', c: 'entrances', r: { id, buildingId: adding, name: name.trim() } }, text: `Вход „${name.trim()}“` },
-			...units.map((u) => ({ op: { t: 'put', c: 'units', r: u } as Op, text: `Имот ${u.number}` }))
+			{ op: { t: 'put', c: 'entrances', r: { id, buildingId: adding, name: name.trim() } }, text: cap(entranceName({ name: name.trim() })) },
+			...units.map((u) => ({ op: { t: 'put', c: 'units', r: u } as Op, text: unitName(u) }))
 		]);
 		if (done) {
 			adding = null;

@@ -5,6 +5,7 @@
 import { accounts, allCharges, chargesForMonth } from '../core/ledger.ts';
 import { formatEur, type Cents } from '../core/money.ts';
 import { monthLabel } from '../core/months.ts';
+import { low, unitName } from '../core/names.ts';
 import { LIVING_KINDS } from '../core/setup.ts';
 import { SHARES_DEFAULT, type SharesRule } from '../core/timeline.ts';
 import type { Book, FundMethod, Method, UnitKind } from '../core/types.ts';
@@ -933,7 +934,7 @@ export function compareBalances(book: Book, balances: Balance[], upTo: string | 
 	const off = rows.filter((x) => Math.abs(x.old - x.now) > slack);
 	if (!rows.length) return null;
 	if (!off.length) return { level: 'info', text: `Сверка: остатъците съвпадат с вашата таблица за всички ${rows.length} имота (до ${formatEur(slack)} от закръгляне).` };
-	return { level: 'warn', text: `Сверка: остатъкът е различен при ${off.length} от ${rows.length} имота (${off.slice(0, 3).map((x) => `имот ${x.u.number}: при вас ${formatEur(x.old, { sign: true })}, тук ${formatEur(x.now, { sign: true })}`).join('; ')}).` };
+	return { level: 'warn', text: `Сверка: остатъкът е различен при ${off.length} от ${rows.length} имота (${off.slice(0, 3).map((x) => `${low(unitName(x.u))}: при вас ${formatEur(x.old, { sign: true })}, тук ${formatEur(x.now, { sign: true })}`).join('; ')}).` };
 }
 
 /** Всяка сметка се закръгля до цент: толкова цента разлика за n сметки е в реда на нещата. */
@@ -968,7 +969,7 @@ function dueGap(book: Book, dues: Due[]): { off: number; text: string } | null {
 	const best = b.gap < a.gap ? b : a;
 	const n = best.units.length;
 	if (!best.off.length) return { off: 0, text: `Сверка: дяловете съвпадат с вашата таблица за всички ${n} имота и ${months.length} ${months.length === 1 ? 'месец' : 'месеца'}.` };
-	const sample = best.off.slice(0, 3).map((x) => `имот ${x.u.number}: при вас ${formatEur(Math.round(x.old))}, тук ${formatEur(x.now)}`).join('; ');
+	const sample = best.off.slice(0, 3).map((x) => `${low(unitName(x.u))}: при вас ${formatEur(Math.round(x.old))}, тук ${formatEur(x.now)}`).join('; ');
 	const where = best.badMonths.length
 		? ` Общият сбор се различава за ${best.badMonths.slice(0, 4).map(monthLabel).join(', ')}${best.badMonths.length > 4 ? ` и още ${best.badMonths.length - 4}` : ''}: вероятно липсва сметка, въведена е два пъти или е делена на друг брой имоти.`
 		: ' Общите сборове съвпадат, значи правилото за някоя сметка е друго: на имот, на човек, без първия етаж.';

@@ -5,7 +5,7 @@ import { holdersOf, type Op } from '../core/ops.ts';
 import { billName, INCOME } from '../core/report.ts';
 import type { Book, Expense, Income, Movement, Payment, Transfer } from '../core/types.ts';
 import { t } from '../texts/index.ts';
-import { dateBg, unitLabel } from './labels.ts';
+import { dateBg, low, unitLabel } from './labels.ts';
 
 export type Item = { op: Op; text: string };
 
@@ -20,7 +20,7 @@ export function describe(book: Book, op: Op, m: Movement): Item {
 	switch (op.c) {
 		case 'payments': {
 			const p = op.r as Payment;
-			return { op, text: t.pay.logPay(p.receipt, unit(p.unitId), formatEur(p.amount), !!p.forFund) };
+			return { op, text: t.pay.logPay(p.receipt, low(unit(p.unitId)), formatEur(p.amount), !!p.forFund) };
 		}
 		case 'expenses':
 			return { op, text: t.pay.logBill(billName(book, op.r as Expense), formatEur((op.r as Expense).amount)) };

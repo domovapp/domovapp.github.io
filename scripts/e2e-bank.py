@@ -11,6 +11,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from screens import catch
+
 URL = 'http://localhost:4173'
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -37,7 +39,7 @@ with sync_playwright() as p:
     ctx.clock.set_fixed_time('2027-03-20T12:00:00+02:00')
     a = ctx.new_page()
     errors = []
-    a.on('pageerror', lambda e: errors.append(str(e)))
+    catch(a, errors)
 
     def shot(name):
         if SHOTS:

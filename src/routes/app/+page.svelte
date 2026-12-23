@@ -8,7 +8,7 @@
 	import { t } from '#lib/texts/index.ts';
 	import { tableYears } from '#lib/core/table.ts';
 	import { fundAt } from '#lib/core/timeline.ts';
-	import { dateBg, todayIso } from '#lib/ui/labels.ts';
+	import { dateBg, entranceName, todayIso, unitName } from '#lib/ui/labels.ts';
 	import { formatEur } from '#lib/core/money.ts';
 	import { store } from '#lib/store/book.svelte.ts';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
@@ -73,7 +73,7 @@
 		{#if book.entrances.length > 1}
 			<div class="row ents" role="group" aria-label="Вход">
 				<button class={['btn', 'small', entrance === 'all' && 'primary']} onclick={() => (entrance = 'all')}>Всички входове</button>
-				{#each book.entrances as e (e.id)}<button class={['btn', 'small', entrance === e.id && 'primary']} onclick={() => (entrance = e.id)}>{book.buildings.length > 1 ? `${book.buildings.find((b) => b.id === e.buildingId)?.name}, ` : ''}вход {e.name}</button>{/each}
+				{#each book.entrances as e (e.id)}<button class={['btn', 'small', entrance === e.id && 'primary']} onclick={() => (entrance = e.id)}>{book.buildings.length > 1 ? `${book.buildings.find((b) => b.id === e.buildingId)?.name}, ` : ''}{entranceName(e)}</button>{/each}
 			</div>
 		{/if}
 		{#if table}
@@ -128,7 +128,7 @@
 				<p class="label muted">Бивши собственици с неуредени сметки</p>
 				{#each formerOpen as f (f.change.id)}
 					<a class="spread former" href="{resolve('/app/unit')}?id={f.change.unitId}">
-						<span>Имот {f.unit?.number}{f.change.formerName ? `, ${f.change.formerName}` : ''}</span>
+						<span>{f.unit ? unitName(f.unit) : ''}{f.change.formerName ? `, ${f.change.formerName}` : ''}</span>
 						<span class={['num', f.balance < 0 ? 'due' : 'ok']}>{f.balance < 0 ? `дължи ${formatEur(-f.balance)}` : `да му се върнат ${formatEur(f.balance)}`}</span>
 					</a>
 				{/each}

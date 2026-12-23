@@ -177,7 +177,7 @@ describe('домашна таблица', () => {
 		expect(x.r.book!.units.map((u) => u.occupancy)).toEqual(['occupied', 'empty', 'occupied']);
 		expect(compareDues(x.r.book!, x.dues)).toEqual({ level: 'info', text: 'Сверка: дяловете съвпадат с вашата таблица за всички 3 имота и 2 месеца.' });
 		const y = run([exp, due(3, 1)], { startMonth: '2026-01' });
-		expect(compareDues(y.r.book!, y.dues)!.text).toMatch(/при 2 от 3 имота.*имот 1: при вас 6,00 €, тук 5,00 €.*правилото за някоя сметка е друго/s);
+		expect(compareDues(y.r.book!, y.dues)!.text).toMatch(/при 2 от 3 имота.*ап. 1: при вас 6,00 €, тук 5,00 €.*правилото за някоя сметка е друго/s);
 		const z = run([exp, due(9, 9)], { startMonth: '2026-01' });
 		expect(compareDues(z.r.book!, z.dues)!.text).toMatch(/сбор се различава за януари 2026.*липсва сметка/s);
 	});

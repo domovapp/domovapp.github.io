@@ -8,7 +8,7 @@
 	import FileLinks from '#lib/ui/FileLinks.svelte';
 	import FilePicker from '#lib/ui/FilePicker.svelte';
 	import IssueSteps from '#lib/ui/IssueSteps.svelte';
-	import { dateBg, todayIso, unitLabel } from '#lib/ui/labels.ts';
+	import { dateBg, low, todayIso, unitLabel } from '#lib/ui/labels.ts';
 	import PushToggle from '#lib/ui/PushToggle.svelte';
 
 	const n = t.issues;
@@ -21,7 +21,7 @@
 	const done = $derived(newest.filter((i) => i.state === 'done'));
 	const label = (i: Issue) => {
 		const u = book.units.find((x) => x.id === i.unitId);
-		return u ? n.from(unitLabel(book, u)) : '';
+		return u ? low(unitLabel(book, u)) : '';
 	};
 
 	let err = $state('');

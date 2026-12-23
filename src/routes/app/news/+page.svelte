@@ -7,7 +7,7 @@
 	import { store } from '#lib/store/book.svelte.ts';
 	import { SERVER } from '#lib/store/remote.ts';
 	import { t } from '#lib/texts/index.ts';
-	import { dateBg, kindsIn, todayIso, unitLabel } from '#lib/ui/labels.ts';
+	import { dateBg, kindsIn, low, todayIso, unitLabel } from '#lib/ui/labels.ts';
 	import PollBoard from '#lib/ui/PollBoard.svelte';
 	import PollResult from '#lib/ui/PollResult.svelte';
 	import PollSheet from '#lib/ui/PollSheet.svelte';
@@ -101,7 +101,7 @@
 		e.preventDefault();
 		const u = book.units.find((x) => x.id === paperUnit);
 		if (!u) return;
-		if (await run({ t: 'put', c: 'votes', r: { id: voteId(p.id, u.id), pollId: p.id, unitId: u.id, choice: paperChoice, date: today, paper: true } }, n.log.paper(p.title, unitLabel(book, u)))) paperUnit = '';
+		if (await run({ t: 'put', c: 'votes', r: { id: voteId(p.id, u.id), pollId: p.id, unitId: u.id, choice: paperChoice, date: today, paper: true } }, n.log.paper(p.title, low(unitLabel(book, u))))) paperUnit = '';
 	}
 
 	async function share(s: string) {

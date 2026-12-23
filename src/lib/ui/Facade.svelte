@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Account, Status } from '../core/ledger.ts';
 	import type { Book } from '../core/types.ts';
-	import { STATUS_SIGN, STATUS_TEXT } from './labels.ts';
+	import { entranceName, STATUS_SIGN, STATUS_TEXT, unitName } from './labels.ts';
 
 	interface Props {
 		book: Book;
@@ -27,7 +27,7 @@
 			const building = book.buildings.find((b) => b.id === e.buildingId);
 			return {
 				id: e.id,
-				title: book.entrances.length > 1 || book.buildings.length > 1 ? `${building?.name ?? ''}, вход ${e.name}` : '',
+				title: book.entrances.length > 1 || book.buildings.length > 1 ? `${building?.name ?? ''}, ${entranceName(e)}` : '',
 				floors: floors.map((f) => ({ floor: f, units: units.filter((u) => u.floor === f) }))
 			};
 		})
@@ -49,7 +49,7 @@
 								{#if plain}<span class="win paid"><span class="no">{u.number}</span></span>{:else}<button
 									class={['win', unknown?.has(u.id) ? 'unknown' : statusOf(u.id), filter !== 'all' && filter !== statusOf(u.id) && 'dim', selected === u.id && 'sel']}
 									disabled={!onselect}
-									aria-label="Имот {u.number}{unknown?.has(u.id) ? '' : `: ${STATUS_TEXT[statusOf(u.id)]}`}{marked?.has(u.id) ? ', годишната вноска не е внесена' : ''}"
+									aria-label="{unitName(u)}{unknown?.has(u.id) ? '' : `: ${STATUS_TEXT[statusOf(u.id)]}`}{marked?.has(u.id) ? ', годишната вноска не е внесена' : ''}"
 									aria-pressed={selected === u.id}
 									onclick={() => onselect?.(u.id)}
 								>

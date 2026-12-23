@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { demoBook } from '../sample/demo.ts';
+import { cap, entranceName, low, unitLabel, unitLabels, unitName } from './names.ts';
+import type { UnitKind } from './types.ts';
+
+describe('как се наричат имотите и входовете', () => {
+	const name = (kind: UnitKind, number: string) => unitName({ kind, number });
+	it('апартаментът е „Ап.“, другите са с думата си', () => {
+		expect(name('apartment', '5')).toBe('Ап. 5');
+		expect(name('garage', 'Г1')).toBe('Гараж Г1');
+		expect(name('shop', 'М2')).toBe('Магазин М2');
+		expect(name('other', '9')).toBe('Имот 9');
+	});
+	it('думата не се повтаря, ако вече е в номера', () => {
+		expect(name('apartment', 'ап. 5')).toBe('Ап. 5');
+		expect(name('shop', 'Магазин 2')).toBe('Магазин 2');
+		expect(name('apartment', 'А5')).toBe('Ап. А5');
+		expect(entranceName({ name: 'А' })).toBe('вх. А');
+		expect(entranceName({ name: 'Вход 2' })).toBe('вход 2');
+	});
+	it('входът се казва само когато е повече от един', () => {
+		const u = demoBook.units[0];
+		expect(unitLabel(demoBook, u)).toBe('Ап. 1 (вх. А)');
+		expect(unitLabel({ entrances: demoBook.entrances.slice(0, 1) }, u)).toBe('Ап. 1');
+		expect(unitLabels(demoBook, demoBook.units.slice(0, 2).map((x) => x.id))).toBe('ап. 1 (вх. А), ап. 2 (вх. А)');
+	});
+	it('главна в началото, малка по средата', () => {
+		expect([cap('вх. А'), low('Гараж Г1')]).toEqual(['Вх. А', 'гараж Г1']);
+	});
+});

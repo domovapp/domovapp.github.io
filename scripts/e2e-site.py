@@ -18,7 +18,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import github, watch
+from screens import catch, github, watch
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,7 +55,7 @@ with sync_playwright() as p:
     def tab(**kw):
         ctx = browser.new_context(**{'viewport': {'width': 1280, 'height': 800}, 'locale': 'bg-BG', **kw})
         a = ctx.new_page()
-        a.on('pageerror', lambda e: errors.append(str(e)))
+        catch(a, errors)
         a.on('response', lambda r: r.status >= 400 and missing.append(f'{r.status} {r.url}'))
         return ctx, a
 

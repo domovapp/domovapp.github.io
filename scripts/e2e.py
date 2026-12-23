@@ -13,6 +13,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from screens import catch
+
 URL = 'http://localhost:4173'
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -48,7 +50,7 @@ with sync_playwright() as p:
     a = ctx.new_page()
     outside, errors = set(), []
     ctx.on('request', lambda r: outside.add(r.url) if not r.url.startswith((URL, 'data:', 'blob:')) else None)
-    a.on('pageerror', lambda e: errors.append(str(e)))
+    catch(a, errors)
 
     # Импорт на примера
     a.goto(URL + '/import')
@@ -146,7 +148,7 @@ with sync_playwright() as p:
     a.get_by_label('Живущи 1', exact=True).first.fill('5')
     a.get_by_label('Живущи 1', exact=True).first.press('Tab')
     a.wait_for_timeout(300)
-    ok('RG-39: промяната носи месеца си', a.evaluate(DB)['last'] == 'Имот 1: живущи → 5, от декември 2026 г.', a.evaluate(DB)['last'])
+    ok('RG-39: промяната носи месеца си', a.evaluate(DB)['last'] == 'Ап. 1: живущи → 5, от декември 2026 г.', a.evaluate(DB)['last'])
     a.get_by_label('Промените важат от').fill('2026-11')
     a.wait_for_timeout(200)
     ok('RG-39: по-ранният месец остава както е бил', a.get_by_label('Живущи 1', exact=True).first.input_value() == '2')
@@ -162,7 +164,7 @@ with sync_playwright() as p:
     a.get_by_role('button', name='Запази').click()
     a.wait_for_timeout(300)
     s = a.evaluate(DB)
-    ok('RG-39: освобождаване от–до', s['last'] == 'Имот 2: освободен: Ремонт на имота до декември 2026 г., от ноември 2026 г.', s['last'])
+    ok('RG-39: освобождаване от–до', s['last'] == 'Ап. 2: освободен: Ремонт на имота до декември 2026 г., от ноември 2026 г.', s['last'])
     ok('RG-41: изтритият контакт изчезва', len(s['people']) == 13 and 'Образцова' not in str(s))
 
     # RG-40: неплатена сметка
@@ -180,9 +182,9 @@ with sync_playwright() as p:
     a.wait_for_timeout(400)
     a.goto(URL + '/app')
     a.wait_for_timeout(400)
-    a.get_by_role('button', name='Имот Г1').click()
+    a.get_by_role('button', name='Гараж Г1').click()
     a.wait_for_timeout(200)
-    ok('RG-33: гаражът показва общия собственик', a.get_by_text('Общ собственик с 5').count() == 1)
+    ok('RG-33: гаражът показва общия собственик', a.get_by_text('Общ собственик с ап. 5').count() == 1)
     a.locator('a[href*="unit?id="]').first.click()
     a.wait_for_timeout(500)
     shot(a, '3-obsht-sobstvenik')
@@ -224,7 +226,7 @@ with sync_playwright() as p:
     a.get_by_label('до №', exact=True).fill('6')
     a.get_by_role('button', name='Добави входа').click()
     a.wait_for_timeout(300)
-    ok('А10: вход се добавя от настройките', a.evaluate(DB)['last'] == 'Имот 6', a.evaluate(DB)['last'])
+    ok('А10: вход се добавя от настройките', a.evaluate(DB)['last'] == 'Ап. 6', a.evaluate(DB)['last'])
     ok('А5: началните суми са заключени', a.get_by_label('Пари в касата при старта').is_disabled())
     shot(a, '6-nastroyki')
 
@@ -259,7 +261,7 @@ with sync_playwright() as p:
     a.get_by_role('button', name='За всеки имот').click()
     a.get_by_label('Имот', exact=True).select_option(label=[o for o in a.get_by_label('Имот', exact=True).locator('option').all_inner_texts() if 'Г1' in o][0])
     st = a.locator('.st').inner_text()
-    ok('RG-53: извлечението е за всички имоти на собственика', '5 (вх. А), Г1 (вх. А)' in st and 'Ток гаражи' in st and 'разписка № 9' in st, st)
+    ok('RG-53: извлечението е за всички имоти на собственика', 'Ап. 5 (вх. А), Гараж Г1 (вх. А)' in st and 'Ток гаражи' in st and 'разписка № 9' in st, st)
     shot(a, '12-izvlechenie')
     a.evaluate("() => { navigator.share = async (x) => { window.shared = x.text; }; }")
     a.get_by_role('button', name='Сподели като текст').click()

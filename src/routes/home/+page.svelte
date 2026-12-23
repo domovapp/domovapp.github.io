@@ -18,7 +18,7 @@
 	import IssueSteps from '#lib/ui/IssueSteps.svelte';
 	import ReportIssue from '#lib/ui/ReportIssue.svelte';
 	import Facade from '#lib/ui/Facade.svelte';
-	import { dateBg, unitLabel } from '#lib/ui/labels.ts';
+	import { dateBg, low, unitLabel } from '#lib/ui/labels.ts';
 	import Me, { type Info } from '#lib/ui/Me.svelte';
 	import MonthReport from '#lib/ui/MonthReport.svelte';
 	import PayInfo from '#lib/ui/PayInfo.svelte';
@@ -80,7 +80,7 @@
 	const exempt = $derived(!!v?.accounts.length && v.accounts.every((a) => a.status === 'exempt'));
 	const units = $derived(v?.book.units ?? []);
 	/** За фасадата: всички имоти само с номер и етаж. */
-	const house = $derived(v && ({ ...v.book, units: v.facade.map((u) => ({ ...u, kind: 'apartment', residents: 0, kidsUnder6: 0, pets: 0, occupancy: 'occupied', participates: true, opening: 0 })) } as Book));
+	const house = $derived(v && ({ ...v.book, units: v.facade.map((u) => ({ ...u, residents: 0, kidsUnder6: 0, pets: 0, occupancy: 'occupied', participates: true, opening: 0 })) } as Book));
 	const states = $derived(new Map((v?.facade ?? []).filter((u) => u.status).map((u) => [u.id, { status: u.status } as Account])));
 	const unknown = $derived(new Set((v?.facade ?? []).filter((u) => !u.status).map((u) => u.id)));
 	const mine = $derived(units[0]?.id ?? null);
@@ -139,7 +139,7 @@
 
 		{#if tab === 'account'}
 			<section class={['card', 'sum', balance < 0 && 'owes']}>
-				<p class="muted">{h.unit(units.length)} {units.map((u) => unitLabel(v!.book, u)).join(', ')}</p>
+				<p class="muted">{units.map((u) => unitLabel(v!.book, u)).join(', ')}</p>
 				<p class="big num">{balance < 0 ? h.owe(sum(-balance)) : exempt ? h.exempt : balance > 0 ? h.ahead(sum(balance)) : h.even}</p>
 			</section>
 			{#if waiting}<button class="notice ask" onclick={() => go('news')}>{n.dash(waiting)}. {h.voteNow}</button>{/if}
@@ -177,8 +177,8 @@
 					{#if x.poll.stopped}<p class="muted small">{x.poll.stopped.reason}</p>{/if}
 					{#if x.state === 'open'}
 						{#each x.mine as m (m.unitId)}
-							<div class="vote" role="group" aria-label={h.voteFor(m.number)}>
-								{#if x.mine.length > 1}<span class="small">{h.voteFor(m.number)}</span>{/if}
+							<div class="vote" role="group" aria-label={h.voteFor(low(m.number))}>
+								{#if x.mine.length > 1}<span class="small">{h.voteFor(low(m.number))}</span>{/if}
 								<div class="choices">{#each CHOICES as c (c)}<button class={['btn', c, m.choice === c && 'on']} aria-pressed={m.choice === c} onclick={() => vote(x.poll.id, m.unitId, c)}>{n.sign[c]} {n.choice[c]}</button>{/each}</div>
 							</div>
 						{/each}
@@ -186,7 +186,7 @@
 						<p class="muted small">{n.voted(x.voted, x.total)}. {h.resultLater} {x.mine.some((m) => m.choice) ? h.changed : ''}</p>
 					{:else if x.count}
 						<PollResult count={x.count} ideal={x.ideal} total={x.total} />
-						<p class="small">{n.voted(x.voted, x.total)}. {#each x.mine as m (m.unitId)}{#if m.choice}{h.vote}{x.mine.length > 1 ? ` (${m.number})` : ''}: {n.choice[m.choice].toLowerCase()}. {/if}{/each}</p>
+						<p class="small">{n.voted(x.voted, x.total)}. {#each x.mine as m (m.unitId)}{#if m.choice}{h.vote}{x.mine.length > 1 ? ` (${low(m.number)})` : ''}: {n.choice[m.choice].toLowerCase()}. {/if}{/each}</p>
 					{/if}
 					<p class="muted small">{n.notAssembly}</p>
 				</article>

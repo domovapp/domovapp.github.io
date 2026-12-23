@@ -3,7 +3,7 @@
 	import { formatEur } from '../core/money.ts';
 	import { holderOrFirst, holdersOf } from '../core/ops.ts';
 	import type { Book, Payment } from '../core/types.ts';
-	import { dateBg } from './labels.ts';
+	import { dateBg, unitLabel } from './labels.ts';
 	import { printNode } from './print.ts';
 
 	interface Props {
@@ -24,8 +24,7 @@
 	const unit = (id: string) => book.units.find((u) => u.id === id);
 	function label(id: string) {
 		const u = unit(id);
-		const e = book.entrances.find((x) => x.id === u?.entranceId);
-		return `Имот ${u?.number ?? ''}${book.entrances.length > 1 ? `, вх. ${e?.name}` : ''}`;
+		return u ? unitLabel(book, u) : '';
 	}
 	const payer = $derived([...new Set(lines.map((l) => unit(l.unitId)?.contact?.name).filter(Boolean))].join(', '));
 </script>

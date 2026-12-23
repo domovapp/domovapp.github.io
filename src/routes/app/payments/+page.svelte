@@ -7,7 +7,7 @@
 	import { INCOME } from '#lib/core/report.ts';
 	import type { Income, IncomeKind, Payment, Transfer } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
-	import { dateBg, eurInput, todayIso } from '#lib/ui/labels.ts';
+	import { cap, dateBg, entranceName, eurInput, low, todayIso, unitLabel, unitName } from '#lib/ui/labels.ts';
 	import Receipt from '#lib/ui/Receipt.svelte';
 
 	const book = $derived(store.book!);
@@ -43,9 +43,7 @@
 	const unit = (id: string) => book.units.find((u) => u.id === id);
 	const label = (id: string) => {
 		const u = unit(id);
-		if (!u) return '';
-		const e = book.entrances.find((x) => x.id === u.entranceId);
-		return book.entrances.length > 1 ? `${u.number} (вх. ${e?.name})` : u.number;
+		return u ? unitLabel(book, u) : '';
 	};
 	const year = $derived(Number(date.slice(0, 4)) || new Date().getFullYear());
 	/** Наесен вноската често е вече за следващата година (RG-42). */
@@ -90,7 +88,7 @@
 		return [...map.entries()]
 			.sort(([a], [b]) => b - a)
 			.map(([no, ps]) => ({ no, ps, total: ps.reduce((t, p) => t + p.amount, 0), reversed: ps.every((p) => p.reversed) }))
-			.filter((r) => !q || String(r.no) === q.trim() || r.ps.some((p) => label(p.unitId).includes(q.trim())));
+			.filter((r) => !q || String(r.no) === q.trim() || r.ps.some((p) => label(p.unitId).toLowerCase().includes(q.trim().toLowerCase())));
 	});
 
 	async function add(e: SubmitEvent) {
@@ -109,7 +107,7 @@
 			return (err = (x as Error).message);
 		}
 		const res = await store.run(
-			recs.map((r) => ({ op: { t: 'put', c: 'payments', r } as Op, text: `Плащане № ${no}: имот ${label(r.unitId)}, ${formatEur(r.amount)}${r.forFund ? ' за фонда' : ''}${r.forYear ? `, за ${r.forYear} г.` : ''}${h ? `, прибрал ${holderName(h)}` : ''}` }))
+			recs.map((r) => ({ op: { t: 'put', c: 'payments', r } as Op, text: `Плащане № ${no}: ${low(label(r.unitId))}, ${formatEur(r.amount)}${r.forFund ? ' за фонда' : ''}${r.forYear ? `, за ${r.forYear} г.` : ''}${h ? `, прибрал ${holderName(h)}` : ''}` }))
 		);
 		if (res) return (err = res);
 		shown = no;
@@ -123,7 +121,7 @@
 		const reason = prompt(`Сторно на разписка № ${no} (${formatEur(open.reduce((t, p) => t + p.amount, 0))}). Причина:`);
 		if (!reason) return;
 		const at = new Date().toISOString();
-		const res = await store.run(open.map((p) => ({ op: { t: 'reverse', id: p.id, reason, at } as Op, text: `Сторно на разписка № ${no}, имот ${label(p.unitId)}: ${reason}` })));
+		const res = await store.run(open.map((p) => ({ op: { t: 'reverse', id: p.id, reason, at } as Op, text: `Сторно на разписка № ${no}, ${low(label(p.unitId))}: ${reason}` })));
 		if (res) err = res;
 	}
 
@@ -200,9 +198,9 @@
 							<select bind:value={l.unitId}>
 								<option value="" disabled>Изберете имот</option>
 								{#each book.entrances as en (en.id)}
-									<optgroup label={book.entrances.length > 1 ? `Вход ${en.name}` : 'Имоти'}>
+									<optgroup label={book.entrances.length > 1 ? cap(entranceName(en)) : 'Имоти'}>
 										{#each book.units.filter((u) => u.entranceId === en.id) as u (u.id)}
-											<option value={u.id}>{u.number}{u.contact?.name ? `, ${u.contact.name}` : ''} ({formatEur(s.accounts.get(u.id)?.balance ?? 0, { sign: true })})</option>
+											<option value={u.id}>{unitName(u)}{u.contact?.name ? `, ${u.contact.name}` : ''} ({formatEur(s.accounts.get(u.id)?.balance ?? 0, { sign: true })})</option>
 										{/each}
 									</optgroup>
 								{/each}
@@ -218,7 +216,7 @@
 							{#if annualText(l.unitId)}<span class="muted"> · {annualText(l.unitId)}</span>{/if}
 						</p>
 						{#if lines.length === 1 && siblings(l.unitId).length}
-							<p class="small hint row"><span class="muted">Собственикът има и {siblings(l.unitId).map((u) => label(u.id)).join(', ')}.</span><button type="button" class="btn small" onclick={() => split(l)}>Раздели сумата между имотите</button></p>
+							<p class="small hint row"><span class="muted">Собственикът има и {siblings(l.unitId).map((u) => low(label(u.id))).join(', ')}.</span><button type="button" class="btn small" onclick={() => split(l)}>Раздели сумата между имотите</button></p>
 						{/if}
 					{/if}
 				</div>

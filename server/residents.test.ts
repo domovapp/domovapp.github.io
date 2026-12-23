@@ -198,7 +198,7 @@ describe('вход на съседа (RG-77)', () => {
 		expect((await a.post('books/es-1/invites')).body).toEqual({ sent: 2 });
 		await app.settle();
 		const l = inbox.find((x) => x.to === 'vtori@example.com')!;
-		expect(l.text).toContain('имот 2');
+		expect(l.text).toContain('за ап. 2');
 		const b = browser();
 		const key = linkIn(l);
 		expect((await b.post('enter', { token: key })).body.user).toMatchObject({ manages: false, resident: true, name: 'Втори Съсед' });
@@ -235,7 +235,7 @@ describe('вход на съседа (RG-77)', () => {
 		const mine = notes.find((x) => x.units.includes(unit('1')))!;
 		expect(mine.units).toHaveLength(2);
 		const b = browser();
-		expect((await b.post('note', { code: mine.code.toLowerCase().replace('-', ' ') })).body).toEqual({ name: 'бл. 7, вх. А', units: '1, Г1', mail: false });
+		expect((await b.post('note', { code: mine.code.toLowerCase().replace('-', ' ') })).body).toEqual({ name: 'бл. 7, вх. А', units: 'ап. 1, гараж Г1', mail: false });
 		for (const pin of ['1234', '7777', '12', '43210']) expect((await b.post('claim', { code: mine.code, phone: '0888123456', pin })).status).toBe(400);
 		expect((await b.post('claim', { code: mine.code, phone: '0888 123 456', pin: '4826' })).body.user.resident).toBe(true);
 		expect((await b.get('home/es-1')).body.book.units).toHaveLength(2);
@@ -350,7 +350,7 @@ describe('допитвания през сървъра (RG-74, RG-80)', () => {
 		expect(JSON.parse(open(Buffer.from(pushed[0].init.body as Uint8Array), e, sub.auth))).toMatchObject({ title: 'Допитване: Да сменим ли вратата?', url: '/home?t=news' });
 
 		const view = await b.post('home/es-1/vote', { poll: 'q1', unit: unit('2'), choice: 'yes' });
-		expect(view.body.polls[0]).toMatchObject({ voted: 1, total: 4, mine: [{ number: '2', choice: 'yes' }] });
+		expect(view.body.polls[0]).toMatchObject({ voted: 1, total: 4, mine: [{ number: 'Ап. 2', choice: 'yes' }] });
 		expect(view.body.polls[0].count).toBeUndefined();
 		expect((await b.post('home/es-1/vote', { poll: 'q1', unit: unit('3'), choice: 'yes' })).status).toBe(404);
 		expect((await b.post('home/es-1/vote', { poll: 'q1', unit: unit('2'), choice: 'може би' })).status).toBe(409);
@@ -520,7 +520,7 @@ describe('сигнали за повреди (RG-84)', () => {
 		expect(sent.issues[0].from).toBeUndefined();
 		await app.settle();
 		expect(inbox.map((l) => l.to)).toEqual(['dom@example.com']);
-		expect(inbox[0].subject).toContain('Сигнал от имот 3');
+		expect(inbox[0].subject).toContain('Сигнал от ап. 3');
 		// Текстът не е в историята, а при личните данни.
 		const row = (await a.get('books/es-1')).body;
 		const last = row.entries.at(-1);

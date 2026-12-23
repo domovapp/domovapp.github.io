@@ -21,6 +21,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from screens import catch
+
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 PORT = 4180
@@ -59,7 +61,7 @@ try:
         errors = []
         one = ctx()
         a = one.new_page()
-        a.on('pageerror', lambda e: errors.append(str(e)))
+        catch(a, errors)
 
         a.goto(URL + '/app')
         a.wait_for_url('**/login')
@@ -100,7 +102,7 @@ try:
 
         two = ctx()
         b = two.new_page()
-        b.on('pageerror', lambda e: errors.append(str(e)))
+        catch(b, errors)
         b.goto(link)
         b.get_by_role('heading', name='Здравейте, Мария Домоуправителева').wait_for()
         ok('ключът от поканата не остава в адреса', '#' not in b.url, b.url)

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { GROUP_LABEL, guessGroup } from '../core/report.ts';
 	import type { Category, Method, ReportGroup, Unit, UnitKind } from '../core/types.ts';
-	import { floorsText, METHOD, parseFloors } from './labels.ts';
+	import { floorsText, METHOD, parseFloors, unitName } from './labels.ts';
 	import KindPicker from './KindPicker.svelte';
 
 	interface Props {
@@ -48,7 +48,7 @@
 	<div class="row"><span class="muted small">Плащат я:</span><KindPicker {kinds} bind:value={c.onlyKinds} label="Видове имоти за {c.name}" /></div>
 	<label class="check small"><input type="checkbox" bind:checked={some} /> Само избрани имоти</label>
 	{#if some}
-		<div class="row units">{#each units as u (u.id)}<label class="check small"><input type="checkbox" checked={c.onlyUnits?.includes(u.id)} onchange={(e) => pick(u.id, e.currentTarget.checked)} /> {u.number}</label>{/each}</div>
+		<div class="row units">{#each units as u (u.id)}<label class="check small"><input type="checkbox" checked={c.onlyUnits?.includes(u.id)} onchange={(e) => pick(u.id, e.currentTarget.checked)} /> {unitName(u)}</label>{/each}</div>
 	{/if}
 	{#if err}<p class="notice err">{err}</p>{/if}
 	<div class="spread">

@@ -5,6 +5,7 @@ import { holderOrFirst, holdersOf } from './ops.ts';
 import { CASH_SHARE, type Book, type Category, type Charge, type Expense, type Method, type Month, type OwnerChange, type Scope, type Unit } from './types.ts';
 import { categoryAt, fundAt, sharesAt, unitAt } from './timeline.ts';
 import { MIN_WAGE } from './wage.ts';
+import { low, unitName } from './names.ts';
 
 /** Тегло на имот по правило (RG-04). 0 значи, че не участва. */
 export function weightOf(unit: Unit, method: Method): number {
@@ -530,11 +531,11 @@ export interface Issue {
 export function checks(book: Book, month?: Month, today: Date = new Date()): Issue[] {
 	const issues: Issue[] = [];
 	const cats = new Map(book.categories.map((c) => [c.id, c]));
-	const names = (us: Unit[]) => (us.length > 8 ? `${us.slice(0, 8).map((u) => u.number).join(', ')} и още ${us.length - 8}` : us.map((u) => u.number).join(', '));
+	const names = (us: Unit[]) => (us.length > 8 ? `${us.slice(0, 8).map((u) => low(unitName(u))).join(', ')} и още ${us.length - 8}` : us.map((u) => low(unitName(u))).join(', '));
 	const now = month ?? monthOf(today);
 	if (fundAt(book.settings, now).method === 'idealParts') {
 		const none = fundUnits(book, now).filter((u) => !u.idealPart);
-		if (none.length) issues.push({ text: `Фонд „Ремонт“ се дели по идеални части, а имоти ${names(none)} нямат въведени. Техният дял се плаща от другите.`, missingParts: true });
+		if (none.length) issues.push({ text: `Фонд „Ремонт“ се дели по идеални части, а без въведени са ${names(none)}. Делът им се плаща от другите.`, missingParts: true });
 	}
 	for (const e of book.expenses.filter((x) => !month || x.month === month)) {
 		const current = cats.get(e.categoryId);
@@ -547,7 +548,7 @@ export function checks(book: Book, month?: Month, today: Date = new Date()): Iss
 		if (cat.method === 'idealParts' && !book.closures.some((c) => c.month === e.month)) {
 			const all = sharers(book, e, cat).map((x) => x.unit);
 			const none = all.filter((u) => !u.idealPart);
-			if (none.length && none.length < all.length) issues.push({ text: `„${cat.name}“ (${e.month}): имоти ${names(none)} нямат идеални части. Техният дял се плаща от другите.`, missingParts: true });
+			if (none.length && none.length < all.length) issues.push({ text: `„${cat.name}“ (${e.month}): без идеални части са ${names(none)}. Делът им се плаща от другите.`, missingParts: true });
 		}
 		const sum = chargesForMonth(book, e.month)
 			.filter((c) => c.expenseId === e.id)

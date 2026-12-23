@@ -12,7 +12,7 @@
 	import CategoryForm from '#lib/ui/CategoryForm.svelte';
 	import FileLinks from '#lib/ui/FileLinks.svelte';
 	import FilePicker from '#lib/ui/FilePicker.svelte';
-	import { dateBg, floorsText, KIND, kindsIn, METHOD, todayIso } from '#lib/ui/labels.ts';
+	import { dateBg, entranceName, floorsText, KIND, kindsIn, low, METHOD, todayIso, unitName } from '#lib/ui/labels.ts';
 
 	const book = $derived(store.book!);
 	let month = $state(monthOf(new Date()));
@@ -53,14 +53,14 @@
 	let err = $state('');
 	const holders = $derived(holdersOf(book.settings));
 	const holderName = (id?: string) => holders.find((h) => h.id === holderOrFirst(book.settings, id))?.name ?? '';
-	const unitNo = (id: string) => book.units.find((u) => u.id === id)?.number ?? '';
+	const unitNo = (id: string) => { const u = book.units.find((x) => x.id === id); return u ? low(unitName(u)) : ''; };
 	function paidText(x: Expense): string {
 		const p = x.paid;
-		if (p.from === 'unit') return `Съсед от имот ${unitNo(p.unitId)} (в негова полза)`;
+		if (p.from === 'unit') return `Съсед от ${unitNo(p.unitId)} (в негова полза)`;
 		const who = holders.length > 1 ? `, ${holderName(p.holder)}` : '';
-		if (x.unpaid) return p.from === 'cash' && p.refundTo ? `Съсед от имот ${unitNo(p.refundTo)}, още не са му върнати` : 'Още не е платена';
+		if (x.unpaid) return p.from === 'cash' && p.refundTo ? `Съсед от ${unitNo(p.refundTo)}, още не са му върнати` : 'Още не е платена';
 		if (p.from === 'fund') return `Фонд „Ремонт“${who}`;
-		return p.refundTo ? `Каса — върнати на съсед от имот ${unitNo(p.refundTo)}${who}` : `Каса${who}`;
+		return p.refundTo ? `Каса — върнати на съсед от ${unitNo(p.refundTo)}${who}` : `Каса${who}`;
 	}
 	let msg = $state('');
 
@@ -68,7 +68,7 @@
 		{ key: 'all', label: 'Цялата етажна собственост', scope: { level: 'all' } as Scope },
 		...(book.buildings.length > 1 ? book.buildings.map((b) => ({ key: `b:${b.id}`, label: `Сграда ${b.name}`, scope: { level: 'building', id: b.id } as Scope })) : []),
 		...(book.entrances.length > 1
-			? book.entrances.map((e) => ({ key: `e:${e.id}`, label: `${book.buildings.find((b) => b.id === e.buildingId)?.name ?? ''}, вход ${e.name}`, scope: { level: 'entrance', id: e.id } as Scope }))
+			? book.entrances.map((e) => ({ key: `e:${e.id}`, label: `${book.buildings.find((b) => b.id === e.buildingId)?.name ?? ''}, ${entranceName(e)}`, scope: { level: 'entrance', id: e.id } as Scope }))
 			: [])
 	]);
 	const scopeLabel = (sc: Scope) => scopes.find((x) => JSON.stringify(x.scope) === JSON.stringify(sc))?.label ?? '';
@@ -102,7 +102,7 @@
 		const res = await store.run(items);
 		if (res) return (err = res);
 		receipt = [];
-		msg = unpaid ? `Добавено в „Чака плащане“: ${catName.get(categoryId)} ${formatEur(cents)}` : paidFrom === 'neighbor' ? `Добавено. Върнете ${formatEur(cents)} на съседа от имот ${unitNo(neighbor)} от касата.` : `Добавено: ${catName.get(categoryId)} ${formatEur(cents)}`;
+		msg = unpaid ? `Добавено в „Чака плащане“: ${catName.get(categoryId)} ${formatEur(cents)}` : paidFrom === 'neighbor' ? `Добавено. Върнете ${formatEur(cents)} на съседа от ${unitNo(neighbor)} от касата.` : `Добавено: ${catName.get(categoryId)} ${formatEur(cents)}`;
 		amount = period = note = doc = paidOn = decision = '';
 		unpaid = false;
 		neighbor = '';
@@ -210,7 +210,7 @@
 				{#each waiting as x (x.id)}
 					<li>
 						<div class="spread">
-							<span>{catName.get(x.categoryId)}, {monthLabel(x.month)}{x.paid.from === 'cash' && x.paid.refundTo ? ` — да се върнат на съсед от имот ${unitNo(x.paid.refundTo)}` : ''}</span>
+							<span>{catName.get(x.categoryId)}, {monthLabel(x.month)}{x.paid.from === 'cash' && x.paid.refundTo ? ` — да се върнат на съсед от ${unitNo(x.paid.refundTo)}` : ''}</span>
 							<span class="row"><strong class="num">{formatEur(x.amount)}</strong>{#if paying?.id !== x.id}<button class="btn small" onclick={() => ((paying = x), (payOn = todayIso()), (payHolder = ''))}>Платена</button>{/if}</span>
 						</div>
 						{#if paying?.id === x.id}

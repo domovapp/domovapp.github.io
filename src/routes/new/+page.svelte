@@ -20,7 +20,7 @@
 	import { showTheme } from '#lib/ui/theme.ts';
 	import { resizeFloors } from '#lib/core/floors.ts';
 	import { apply } from '#lib/core/ops.ts';
-	import { COLLECT, FUND, METHOD, MONTH_NAMES, parseFloors } from '#lib/ui/labels.ts';
+	import { cap, COLLECT, entranceName, FUND, METHOD, MONTH_NAMES, parseFloors } from '#lib/ui/labels.ts';
 
 	const EXTRA: Array<[UnitKind, string]> = [['garage', 'Гаражи'], ['parking', 'Паркоместа'], ['storage', 'Мазета'], ['shop', 'Магазини']];
 	const noExtra = (): Partial<Record<UnitKind, number>> => ({ garage: 0, parking: 0, storage: 0, shop: 0 });
@@ -100,7 +100,7 @@
 		if (!isMonth(startMonth)) return (error = 'Изберете месец на началото.');
 		if (total < 1) return (error = 'Добавете поне един имот.');
 		if (total > 2000) return (error = 'Най-много 2000 имота.');
-		for (const b of buildings) for (const en of b.entrances) if (en.to < en.from) return (error = `Вход „${en.name}“: последният номер е по-малък от първия.`);
+		for (const b of buildings) for (const en of b.entrances) if (en.to < en.from) return (error = `${cap(entranceName(en))}: последният номер е по-малък от първия.`);
 		let cash = 0;
 		let amount = 0;
 		let opening = 0;
@@ -199,7 +199,7 @@
 						</table>
 					</div>
 					{#each b.entrances as en, ei (ei)}
-						<FloorsInput label={t.look.perFloor(en.name)} bind:value={en.perFloor} total={Math.max(0, en.to - en.from + 1)} floors={en.floors || 1} first={en.firstFloor} onchange={(n) => (en.to = en.from + n - 1)} />
+						<FloorsInput label={t.look.perFloor(cap(entranceName(en)))} bind:value={en.perFloor} total={Math.max(0, en.to - en.from + 1)} floors={en.floors || 1} first={en.firstFloor} onchange={(n) => (en.to = en.from + n - 1)} />
 					{/each}
 					<div><button type="button" class="btn small" onclick={() => addEntrance(b)}>+ Вход</button></div>
 				</div>

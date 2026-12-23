@@ -5,7 +5,7 @@
 	import { holderOrFirst, holdersOf, type Op } from '../core/ops.ts';
 	import { INCOME } from '../core/report.ts';
 	import type { Book, Expense, Income, IncomeKind, Payment, Transfer } from '../core/types.ts';
-	import { dateBg, eurInput, unitLabel } from './labels.ts';
+	import { dateBg, eurInput, low, unitLabel } from './labels.ts';
 
 	interface Props {
 		book: Book;
@@ -47,7 +47,7 @@
 	const opt = (v: string) => v.trim() || undefined;
 	/** Кой запис е — за историята. */
 	// svelte-ignore state_referenced_locally
-	const name = kind === 'expenses' ? `сметка ${cat(any.categoryId!)} ${monthLabel(any.month!)}` : kind === 'payments' ? `разписка № ${any.receipt}, имот ${unit(any.unitId!)}` : kind === 'incomes' ? `приход ${INCOME[any.kind!].toLowerCase()} ${dateBg(any.date!)}` : `предаване от ${dateBg(any.date!)}`;
+	const name = kind === 'expenses' ? `сметка ${cat(any.categoryId!)} ${monthLabel(any.month!)}` : kind === 'payments' ? `разписка № ${any.receipt}, ${low(unit(any.unitId!))}` : kind === 'incomes' ? `приход ${INCOME[any.kind!].toLowerCase()} ${dateBg(any.date!)}` : `предаване от ${dateBg(any.date!)}`;
 
 	function build(): FixRecord {
 		const base = { ...(old as object), amount: parseEur(amount), note: opt(note) };

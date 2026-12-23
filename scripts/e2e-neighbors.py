@@ -20,7 +20,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import CHECK, SIZES, children, done, github, watch
+from screens import CHECK, SIZES, catch, children, done, github, watch
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -107,8 +107,7 @@ try:
 
         def person(w=390, h=844, **k):
             page = browser.new_context(viewport={'width': w, 'height': h}, locale='bg-BG', timezone_id='Europe/Sofia', **k).new_page()
-            # WebKit нарича така заявка, прекъсната от отварянето на друга страница; не е грешка в програмата.
-            page.on('pageerror', lambda e: 'due to access control checks' in str(e) or errors.append(str(e)))
+            catch(page, errors)
             return page
 
         # Домоуправителят: профил и книга
@@ -149,7 +148,7 @@ try:
         c = person()
         c.goto(f"{URL}/login#k-{by['3'].replace('-', '')}")
         c.get_by_label('Измислете ПИН').wait_for()
-        ok('кодът не остава в адреса и се вижда чий е имотът', '#' not in c.url and 'имот 3 (вх. Б)' in c.locator('h1').inner_text(), c.locator('h1').inner_text())
+        ok('кодът не остава в адреса и се вижда чий е имотът', '#' not in c.url and 'ап. 3 (вх. Б)' in c.locator('h1').inner_text(), c.locator('h1').inner_text())
         shot(c, '1-belezhka')
         ok('пита собственик или наемател е', c.get_by_label('Собственик').is_checked())
         c.get_by_label('Как се казвате').fill('Петя Измислена')
@@ -164,7 +163,7 @@ try:
         shot(c, '2-lichni-danni')
         c.get_by_role('button', name='Разбрах').click()
         c.locator('.sum').wait_for()
-        ok('съседът е при своята сметка', c.url.endswith('/home') and 'Имот 3' in c.locator('.sum').inner_text(), (c.url, c.locator('.sum').inner_text()))
+        ok('съседът е при своята сметка', c.url.endswith('/home') and 'Ап. 3' in c.locator('.sum').inner_text(), (c.url, c.locator('.sum').inner_text()))
         shot(c, '3-moyata-smetka')
         seen = json.dumps(c.evaluate("async (id) => (await fetch('/api/home/' + id)).json()", book), ensure_ascii=False)
         ok('съседът не получава чужди имена и телефони', 'example.com' not in seen and 'phone' not in seen and len(re.findall('"contact"', seen)) <= 1, seen[:300])
@@ -298,7 +297,7 @@ try:
         a.goto(URL + '/app')
         a.get_by_text('Има 1 нов сигнал').click()
         a.get_by_role('heading', name='Не свети на етаж 2').wait_for()
-        ok('домоуправителят вижда подробностите и имота', a.get_by_text('От вчера.').count() == 1 and a.get_by_text('имот 3 (вх. Б)').count() == 1)
+        ok('домоуправителят вижда подробностите и имота', a.get_by_text('От вчера.').count() == 1 and a.get_by_text('ап. 3 (вх. Б)').count() == 1)
         a.get_by_role('button', name='В работа').click()
         a.get_by_label('Отговор').fill('Утре идва техник.')
         a.locator('article form button.primary').click()
@@ -352,7 +351,7 @@ try:
         c.goto(f"{URL}/login#k-{by['4'].replace('-', '')}")
         c.get_by_role('button', name='Добави имота').click()
         c.locator('.sum').wait_for()
-        ok('втора бележка добавя имот', 'Имоти 3 (вх. Б), 4 (вх. Б)' in c.locator('.sum').inner_text(), c.locator('.sum').inner_text())
+        ok('втора бележка добавя имот', 'Ап. 3 (вх. Б), Ап. 4 (вх. Б)' in c.locator('.sum').inner_text(), c.locator('.sum').inner_text())
 
         # Всички екрани във всички размери
         for name, (w, h, font) in SIZES.items():

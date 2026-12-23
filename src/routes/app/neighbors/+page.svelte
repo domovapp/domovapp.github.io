@@ -168,7 +168,7 @@
 			{#each notes as n (n.code)}
 				<div class="note">
 					<p class="small">{book.settings.name}</p>
-					<h3>{t.home.unit(n.units.length)} {label(n.units)}. {f.noteTitle}</h3>
+					<h3>{label(n.units)}. {f.noteTitle}</h3>
 					<p>{f.noteText}</p>
 					<div class="in">
 						<Qr text="{location.origin}{resolve('/login')}#k-{n.code.replace('-', '')}" label={f.noteQr} size={118} />

@@ -4,7 +4,7 @@
  */
 import { fileKey, IMAGES, isRef } from '../src/lib/core/files.ts';
 import { addMonths, isMonth, monthOf, todayIso } from '../src/lib/core/months.ts';
-import { unitLabels } from '../src/lib/core/names.ts';
+import { cap, low, unitLabels, unitName } from '../src/lib/core/names.ts';
 import { check, newId, type Op } from '../src/lib/core/ops.ts';
 import { pollState, tally, voteId } from '../src/lib/core/polls.ts';
 import { monthReport } from '../src/lib/core/report.ts';
@@ -299,7 +299,7 @@ export function residents(k: Kit) {
 		},
 		'POST claim': async (c) => {
 			const n = byNote(c);
-			const name = str(c.body.name, 100) || say.unitName(n.numbers);
+			const name = str(c.body.name, 100) || cap(n.numbers);
 			// Вече влязъл човек само добавя имота.
 			if (c.user) {
 				store.tx(() => {
@@ -484,7 +484,7 @@ export function residents(k: Kit) {
 			}
 			for (const [email, g] of by) {
 				const numbers = unitLabels(book, g.units);
-				const u = store.userByEmail(email) ?? store.addUser(email, g.name || say.unitName(numbers), null);
+				const u = store.userByEmail(email) ?? store.addUser(email, g.name || cap(numbers), null);
 				for (const unit of g.units) store.addResident(id, unit, u.id);
 				const link = `${url}/login#v-${store.addEntry(u.id, INVITE_MINUTES, {})}`;
 				const l = say.letter.invite(book.settings.name, numbers, user.name);
@@ -511,7 +511,7 @@ export function residents(k: Kit) {
 			k.access(c, id, true);
 			const r = store.residents(id).find((x) => x.id === c.body.resident);
 			if (!r || !store.endResident(id, r.id)) throw fail(404, say.notFound);
-			k.note(c, 'role', say.log.unresident(k.bookNow(id).book.units.find((u) => u.id === r.unit)?.number ?? ''), id);
+			k.note(c, 'role', say.log.unresident(unitLabels(k.bookNow(id).book, [r.unit])), id);
 			return {};
 		},
 		'POST books/:id/residentkind': (c, id) => {

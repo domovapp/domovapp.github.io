@@ -26,6 +26,11 @@ CHECK = """() => {
 }"""
 
 
+def catch(page, errors):
+    """Събира грешките в страницата. WebKit нарича „access control checks“ заявка, прекъсната от отварянето на друга страница: не е грешка в програмата."""
+    page.on('pageerror', lambda e: 'due to access control checks' in str(e) or errors.append(str(e)))
+
+
 children = []
 #: Последното, което е минало — за съобщението, ако проверката увисне.
 done = ['начало']

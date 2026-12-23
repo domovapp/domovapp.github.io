@@ -94,7 +94,7 @@ describe('правила на категориите (RG-34)', () => {
 	it('липсващи идеални части се казват, вместо другите да платят мълчаливо', () => {
 		const k = new Kit([{ idealPart: 40 }, { idealPart: 40 }, {}], {}, [{ id: 'r', name: 'Ремонти', method: 'idealParts' }]);
 		k.exp('2027-01', 30000, 'r');
-		expect(checks(k.b).map((i) => i.text).join()).toContain('имоти 3 нямат идеални части');
+		expect(checks(k.b).map((i) => i.text).join()).toContain('без идеални части са ап. 3');
 	});
 });
 

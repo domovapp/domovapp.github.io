@@ -2,6 +2,7 @@
 import { evenFloors } from './floors.ts';
 import { newId, type Entry, type Op } from './ops.ts';
 import type { Category, Settings, Unit, UnitKind } from './types.ts';
+import { cap, entranceName, unitName } from './names.ts';
 
 export { MIN_WAGE } from './wage.ts';
 
@@ -82,17 +83,17 @@ export function setupOps(input: SetupInput): Array<{ op: Op; text: string }> {
 		out.push({ op: { t: 'put', c: 'buildings', r: { id: buildingId, name: b.name } }, text: `Сграда „${b.name}“` });
 		for (const e of b.entrances) {
 			const entranceId = newId('e');
-			out.push({ op: { t: 'put', c: 'entrances', r: { id: entranceId, buildingId, name: e.name } }, text: `Вход „${e.name}“` });
+			out.push({ op: { t: 'put', c: 'entrances', r: { id: entranceId, buildingId, name: e.name } }, text: cap(entranceName(e)) });
 			const count = Math.max(0, e.to - e.from + 1);
 			const floors = (e.perFloor ?? evenFloors(count, e.floors)).flatMap((n, i) => Array<number>(Math.max(0, n)).fill(e.firstFloor + i));
 			for (let i = 0; i < count; i++) {
 				const unit = newUnit(entranceId, String(e.from + i), floors[i] ?? floors.at(-1) ?? e.firstFloor);
-				out.push({ op: { t: 'put', c: 'units', r: unit }, text: `Имот ${unit.number}` });
+				out.push({ op: { t: 'put', c: 'units', r: unit }, text: unitName(unit) });
 			}
 			for (const [kind, letter, floor] of EXTRA) {
 				for (let i = 1; i <= (e.extra?.[kind] ?? 0); i++) {
 					const unit: Unit = { ...newUnit(entranceId, `${letter}${i}`, floor, kind), ...(kind === 'shop' ? {} : { residents: 0, occupancy: 'empty' as const }) };
-					out.push({ op: { t: 'put', c: 'units', r: unit }, text: `Имот ${unit.number}` });
+					out.push({ op: { t: 'put', c: 'units', r: unit }, text: unitName(unit) });
 				}
 			}
 		}

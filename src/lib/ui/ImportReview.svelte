@@ -10,7 +10,7 @@
 	import { createBook } from '../store/book.svelte.ts';
 	import { SERVER } from '../store/remote.ts';
 	import { t } from '../texts/index.ts';
-	import { STATUS_SIGN, STATUS_TEXT, todayIso } from './labels.ts';
+	import { entranceName, STATUS_SIGN, STATUS_TEXT, todayIso, unitName } from './labels.ts';
 
 	interface Note {
 		level: Level;
@@ -115,7 +115,7 @@
 				<tbody>
 					{#each view.rows as { u, a, entrance } (u.id)}
 						<tr>
-							<td><strong>{u.number}</strong>{#if view.many}<span class="muted small">{` вх. ${entrance}`}</span>{/if}</td>
+							<td><strong>{unitName(u)}</strong>{#if view.many}<span class="muted small">{` ${entranceName({ name: entrance ?? '' })}`}</span>{/if}</td>
 							<td class={['r', a.balance < 0 && 'due']}><strong>{formatEur(a.balance, { sign: true })}</strong></td>
 							<td><span class={['badge', a.status]}>{STATUS_SIGN[a.status]} {STATUS_TEXT[a.status]}</span></td>
 							<td class="r">{formatEur(a.opening)}</td>

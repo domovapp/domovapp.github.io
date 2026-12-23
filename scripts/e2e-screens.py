@@ -13,7 +13,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import CHECK, SIZES, github, watch
+from screens import CHECK, SIZES, catch, github, watch
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -37,7 +37,7 @@ with sync_playwright() as p:
     ctx.clock.set_fixed_time('2027-01-05T12:00:00+02:00')
     a = ctx.new_page()
     errors = []
-    a.on('pageerror', lambda e: errors.append(str(e)))
+    catch(a, errors)
 
     # Нов вход: етажи с различен брой и цвят на сградата (RG-64, RG-65)
     a.goto(URL + '/new')

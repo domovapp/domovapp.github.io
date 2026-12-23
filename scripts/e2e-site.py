@@ -206,8 +206,9 @@ with sync_playwright() as p:
     a.locator('a[href$="/new"]').first.click()
     a.wait_for_url('**/new')
     ok('вътре в приложението няма ново зареждане', a.evaluate('window.__same === 1'))
+    # Сайтът наистина спира да отговаря. set_offline в WebKit отказва и запазените страници (microsoft/playwright#42775).
     server.shutdown()
-    ctx.set_offline(True)
+    server.server_close()
     ok('без интернет сайтът се отваря от запазеното', 'Domovapp: безплатна' in a.goto(here + '/').text())
     ctx.close()
 

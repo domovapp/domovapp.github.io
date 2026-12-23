@@ -68,7 +68,8 @@
 | `photo-voting.webp`, `photo-lamp.webp`, `photo-meeting.webp` | начална страница: гласуване, сигнал за повреда, решения |
 | `spot-personal.svg`, `spot-server.svg`, `spot-cloud.svg` | трите варианта |
 | `sheet-empty.svg`, `sheet-filled.svg` | двата Excel файла на „Изтегляне“ |
-| `screen-dashboard.webp`, `screen-poll.webp` | екрани от приложението с измислени данни |
+| `screen-windows.webp`, `screen-mac.webp`, `screen-linux.webp`, `screen-nas.webp`, `screen-phone-1…3.webp` | „Така изглежда Domovapp“ на началната страница. Правят се наново с `python3 scripts/make-screens.py`; измисленият вход е в `scripts/sample-year.ts` |
+| `screen-poll.webp` | допитване на телефон, до снимката на съседката |
 
 Снимките и първите четири илюстрации са генерирани с модели на Google (Gemini, Nano Banana). Хората на снимките не са реални и сайтът го казва. Новите файлове `.svg` са рисувани с код в същия стил: линия `#13212B`, плоски аква цветове.
 

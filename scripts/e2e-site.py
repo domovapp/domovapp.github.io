@@ -71,14 +71,28 @@ with sync_playwright() as p:
     ctx, a = tab()
     a.goto(URL + '/')
     box = a.locator('.account')
-    ok('първо се вижда имотът, който дължи', 'Апартамент 5' in box.inner_text() and 'Дължи 17,65 €' in box.inner_text(), box.inner_text())
-    a.get_by_role('button', name='Апартамент 7: 2,35 € напред').click()
-    ok('друг прозорец показва своята сметка', 'Апартамент 7' in box.inner_text() and '2,35 € напред' in box.inner_text(), box.inner_text())
-    a.get_by_role('button', name='Апартамент 3: Платено').click()
+    ok('първо се вижда имотът, който дължи', 'Ап. 5' in box.inner_text() and 'Дължи 17,65 €' in box.inner_text(), box.inner_text())
+    a.get_by_role('button', name='Ап. 7: 2,35 € напред').click()
+    ok('друг прозорец показва своята сметка', 'Ап. 7' in box.inner_text() and '2,35 € напред' in box.inner_text(), box.inner_text())
+    a.get_by_role('button', name='Ап. 3: Платено').click()
     ok('платеното е „Платено“', 'Платено' in box.inner_text())
     sums = [int(x.replace(',', '')) for x in re.findall(r'(\d+,\d\d) €', a.locator('.account li').all_inner_texts().__str__())]
     ok('сборът на четирите сметки е 17,65 €', sum(sums) == 1765, sums)
+
     ok('нито един прозорец не е скрит под картата', a.evaluate("() => [...document.querySelectorAll('.pane')].every(e => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e.contains(t); })"))
+
+    # Екраните на програмата, по един за всяка система
+    looks = a.locator('section', has=a.locator('.stage'))
+    seen = set()
+    for name, frame, n in (('Windows', '.window.Windows', 1), ('Mac', '.window.Mac', 1), ('Linux', '.window.Linux', 1), ('NAS', '.window.NAS', 1), ('Телефон', '.phones', 3)):
+        looks.get_by_role('button', name=name, exact=True).click()
+        pics = looks.locator(f'{frame} .view img, {frame} .phone img')
+        pics.first.scroll_into_view_if_needed()
+        a.wait_for_function("() => [...document.querySelectorAll('.stage .view img, .stage .phone img')].every(i => i.complete && i.naturalWidth > 0)")
+        seen |= {pics.nth(k).get_attribute('src') for k in range(pics.count())}
+        ok(f'{name} има свой екран', pics.count() == n and all(pics.nth(k).get_attribute('alt') for k in range(n)), pics.count())
+    ok('екраните са различни', len(seen) == 7, seen)
+
     ok('човек без книга не вижда лентата „На това устройство“', a.get_by_text('На това устройство').count() == 0)
     ok('сайтът не прави база на устройството', ENGINE != 'chromium' or a.evaluate("indexedDB.databases().then(d => d.length)") == 0, a.evaluate("indexedDB.databases().then(d => d.map(x => x.name))"))
 

@@ -26,6 +26,8 @@
 	import { showTheme } from '#lib/ui/theme.ts';
 
 	const h = t.home;
+	/** Знакът € не остава сам на нов ред. */
+	const sum = (c: number) => formatEur(c).replace(' ', '\u00a0');
 	const n = t.news;
 	type Tab = 'account' | 'house' | 'news';
 	const asked = page.url.searchParams.get('t');
@@ -138,7 +140,7 @@
 		{#if tab === 'account'}
 			<section class={['card', 'sum', balance < 0 && 'owes']}>
 				<p class="muted">{h.unit(units.length)} {units.map((u) => unitLabel(v!.book, u)).join(', ')}</p>
-				<p class="big num">{balance < 0 ? h.owe(formatEur(-balance)) : exempt ? h.exempt : balance > 0 ? h.ahead(formatEur(balance)) : h.even}</p>
+				<p class="big num">{balance < 0 ? h.owe(sum(-balance)) : exempt ? h.exempt : balance > 0 ? h.ahead(sum(balance)) : h.even}</p>
 			</section>
 			{#if waiting}<button class="notice ask" onclick={() => go('news')}>{n.dash(waiting)}. {h.voteNow}</button>{/if}
 			{#if v.book.settings.pay?.on && !exempt}

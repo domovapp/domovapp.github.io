@@ -10,6 +10,7 @@
 	import Feature from './Feature.svelte';
 	import Frame from './Frame.svelte';
 	import Icon from './Icon.svelte';
+	import Looks from './Looks.svelte';
 	import type { IconName } from './icons.ts';
 	import { link, REPO } from './pages.ts';
 
@@ -133,6 +134,8 @@
 		</div>
 	</section>
 
+	<Looks />
+
 	<section class="in gap two">
 		<div class="old">
 			<img src={asset('brand/photo-ledger.webp')} alt={h.book.ledger} width="1248" height="832" loading="lazy" />
@@ -181,7 +184,6 @@
 				<Feature icon="chart-bar" text={h.manager.report} white />
 				<Feature icon="bank" text={h.manager.bank} white />
 			</div>
-			<div class="screen"><img src={asset('brand/screen-dashboard.webp')} alt={h.manager.screen} width="1500" height="750" loading="lazy" /></div>
 		</div>
 	</section>
 
@@ -580,7 +582,7 @@
 
 	.manager {
 		margin-top: 92px;
-		padding-top: 72px;
+		padding: 72px 0;
 		background: var(--tone-tint);
 	}
 	.manager .head {
@@ -590,18 +592,7 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
 		gap: 26px 36px;
-		margin: 32px 0 44px;
-	}
-	.screen {
-		border: 8px solid var(--ink);
-		border-bottom: 0;
-		border-radius: 20px 20px 0 0;
-		overflow: hidden;
-	}
-	.screen img {
-		display: block;
-		width: 100%;
-		height: auto;
+		margin: 32px 0 0;
 	}
 
 	.neighbor {

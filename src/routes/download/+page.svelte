@@ -4,6 +4,7 @@
 	import Icon from '#lib/site/Icon.svelte';
 	import type { IconName } from '#lib/site/icons.ts';
 	import { REPO } from '#lib/site/pages.ts';
+	import { mySystem, SYSTEMS, type System } from '#lib/site/system.ts';
 	import { site } from '#lib/texts/index.ts';
 	import type { PageProps } from './$types';
 
@@ -11,14 +12,7 @@
 	const d = site.download;
 	const YAML = 'https://raw.githubusercontent.com/domovapp/domovapp.github.io/main/compose.yaml';
 
-	const SYSTEMS = [
-		{ id: 'Windows', name: 'Windows', icon: 'desktop' },
-		{ id: 'Mac', name: 'Mac', icon: 'laptop' },
-		{ id: 'Linux', name: 'Linux', icon: 'terminal-window' },
-		{ id: 'NAS', name: 'NAS', icon: 'hard-drives' },
-		{ id: 'phone', name: d.phone, icon: 'device-mobile' }
-	] as const;
-	type System = (typeof SYSTEMS)[number]['id'];
+	const systems = SYSTEMS.map((s) => ({ ...s, name: s.id === 'phone' ? d.phone : s.id }));
 	interface Row {
 		icon: IconName;
 		title: string;
@@ -42,13 +36,10 @@
 
 	/** Отваря направо системата на човека. Без JavaScript остава Windows. */
 	$effect(() => {
-		const a = navigator.userAgent;
-		if (/Android|iPhone|iPad/.test(a) || (/Mac/.test(a) && navigator.maxTouchPoints > 1)) system = 'phone';
-		else if (/Mac/.test(a)) system = 'Mac';
-		else if (/Linux|X11|CrOS/.test(a)) system = 'Linux';
+		system = mySystem();
 	});
 
-	const [win, mac, linux, nas, phone] = SYSTEMS;
+	const [win, mac, linux, nas, phone] = systems;
 	const files: Array<{ icon: IconName; name: string; for: Array<{ name: string; icon: IconName }>; link?: [string, string]; note?: string }> = [
 		{ icon: 'browser', name: d.web.title, for: [win, mac, linux, phone], link: [resolve('/start'), 'domovapp.github.io/start'] },
 		{ icon: 'app-window', name: d.app.title, for: [{ ...win, name: 'Windows .exe' }, { ...mac, name: 'Mac .dmg' }, { ...linux, name: 'Linux .AppImage' }], note: d.app.where },
@@ -69,7 +60,7 @@
 				<h1 class="big">{d.title}</h1>
 				<p class="lead">{d.lead(data.releases[0].version, data.releases[0].date)}</p>
 				<div class="systems" role="group" aria-label={d.system}>
-					{#each SYSTEMS as s (s.id)}
+					{#each systems as s (s.id)}
 						<button type="button" aria-pressed={system === s.id} onclick={() => (system = s.id)}><Icon name={s.icon} size={38} tone={system === s.id ? '' : 'light'} />{s.name}</button>
 					{/each}
 				</div>

@@ -60,3 +60,15 @@ def github(name, info):
     import os
     if os.environ.get('GITHUB_ACTIONS'):
         print(f'::error title={name}::{str(info)[:900]}', flush=True)
+
+
+def _crashed(kind, e, tb):
+    """Проверка, спряла по средата, също казва къде — без това в GitHub се вижда само „exit code 1“."""
+    import sys
+    import traceback
+    rows = [f'{f.name}:{f.lineno} {f.line}' for f in traceback.extract_tb(tb) if 'scripts' in f.filename]
+    github('Проверката спря', f'{" | ".join(rows)} — {kind.__name__}: {e}'.replace('\n', ' '))
+    sys.__excepthook__(kind, e, tb)
+
+
+__import__('sys').excepthook = _crashed

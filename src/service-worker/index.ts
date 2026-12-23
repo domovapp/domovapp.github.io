@@ -1,7 +1,8 @@
 /**
  * Работа без интернет: приложението се пази в браузъра при първото отваряне.
  * Данните на етажната собственост не минават оттук — те са в IndexedDB.
- * Новата версия чака, докато старата е отворена, за да не се смесват файлове от двете.
+ * Новата версия чака, докато старото приложение е отворено, за да не се смесват файлове от двете.
+ * Ако е отворен само сайтът, тя поема веднага.
  */
 import { version } from '$app/env';
 import { assets, immutable, prerendered } from '$app/manifest';
@@ -16,8 +17,27 @@ const at = (path: string) => BASE + path.replace(/^\.?\//, '');
 const heavy = /brand\/(photo-|screen-|obyava|og\.|social|readme)|sitemap\.xml$|\.nojekyll$/;
 const FILES = new Set([...immutable, ...assets, ...prerendered].map((f) => at(f.path)).filter((p) => !heavy.test(p)));
 
+/** Страниците на сайта се взимат от мрежата, за да са винаги последните. Без интернет — от запазеното. На сървъра няма сайт. */
+const SITE = new Set(__SERVER__ ? [] : ['', 'download', 'install', 'setup'].map(at));
+async function fresh(request: Request, path: string): Promise<Response> {
+	const saved = await (await caches.open(CACHE)).match(path);
+	if (!saved) return fetch(request);
+	try {
+		const now = await fetch(path, { cache: 'no-cache', signal: AbortSignal.timeout(4000) });
+		return now.ok && !now.redirected ? now : saved;
+	} catch {
+		return saved;
+	}
+}
+
 self.addEventListener('install', (e) => {
-	e.waitUntil(caches.open(CACHE).then((c) => c.addAll([...FILES])));
+	e.waitUntil(
+		caches
+			.open(CACHE)
+			.then((c) => c.addAll([...FILES]))
+			.then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+			.then((open) => (SITE.size && open.every((w) => SITE.has(new URL(w.url).pathname)) ? self.skipWaiting() : undefined))
+	);
 });
 
 self.addEventListener('activate', (e) => {
@@ -36,6 +56,7 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
 	const url = new URL(e.request.url);
 	if (e.request.method !== 'GET' || url.origin !== location.origin || !url.pathname.startsWith(BASE)) return;
+	if (e.request.mode === 'navigate' && SITE.has(url.pathname)) return e.respondWith(fresh(e.request, url.pathname));
 	// Всички екрани са готови страници, затова стига точното име на файла (без ?id=…).
 	if (FILES.has(url.pathname)) e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(url.pathname)) ?? fetch(e.request)));
 });

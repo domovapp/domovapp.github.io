@@ -628,7 +628,7 @@ export const siteBg = {
 		mine: (name: string, more: number) => (more ? `На това устройство: „${name}“ и още ${more}` : `На това устройство: „${name}“`),
 		openMine: 'Отвори',
 		photo: 'Вход на жилищен блок вечер, част от прозорците светят',
-		unit: (n: string) => `Имот ${n}`,
+		unit: (n: string) => `Апартамент ${n}`,
 		owes: (sum: string) => `Дължи ${sum}`,
 		ahead: (sum: string) => `${sum} напред`,
 		paid: 'Платено',

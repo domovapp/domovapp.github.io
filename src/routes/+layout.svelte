@@ -6,7 +6,7 @@
 	import type { LayoutProps } from './$types';
 
 	import { onMount } from 'svelte';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page, updated } from '$app/state';
 	import { flushLog, log, trimLog } from '#lib/store/log.ts';
@@ -32,11 +32,19 @@
 		else if (session.me?.resident && !session.me.manages && [resolve('/'), resolve('/start')].some((p) => p === page.url.pathname)) goto(resolve('/home'));
 	});
 	onMount(async () => {
+		// Приложението се отваря от запазеното и може да е старо: пита се веднага, а не чак след десет минути.
+		updated.check().catch(() => {});
 		if (SERVER) {
 			whenExpired(() => session.gone());
 			await session.load();
 			flushLog();
 		}
+	});
+	// Сайтът е винаги от последната версия, а приложението — от запазената. От едното в другото се минава с ново зареждане, за да не се смесят.
+	beforeNavigate(({ from, to, willUnload, cancel }) => {
+		if (SERVER || willUnload || !from || !to || site(from.url.pathname) === site(to.url.pathname)) return;
+		cancel();
+		location.href = to.url.href;
 	});
 	let opened = false;
 	afterNavigate(({ to }) => {

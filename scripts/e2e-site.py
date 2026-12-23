@@ -8,7 +8,12 @@
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -27,6 +32,17 @@ def ok(name, cond, info=''):
     if not cond:
         github(name, info)
         failed.append(name)
+
+
+class Pages(SimpleHTTPRequestHandler):
+    """Копие на сайта, което може да се смени, докато браузърът го помни. /start е start.html, както в GitHub Pages."""
+
+    def translate_path(self, path):
+        p = super().translate_path(path.split('?')[0].split('#')[0])
+        return p + '.html' if not p.endswith('/') and os.path.exists(p + '.html') else p
+
+    def log_message(self, *_):
+        pass
 
 
 watch(6)
@@ -55,10 +71,10 @@ with sync_playwright() as p:
     ctx, a = tab()
     a.goto(URL + '/')
     box = a.locator('.account')
-    ok('първо се вижда имотът, който дължи', 'Имот 5' in box.inner_text() and 'Дължи 17,65 €' in box.inner_text(), box.inner_text())
-    a.get_by_role('button', name='Имот 7: 2,35 € напред').click()
-    ok('друг прозорец показва своята сметка', 'Имот 7' in box.inner_text() and '2,35 € напред' in box.inner_text(), box.inner_text())
-    a.get_by_role('button', name='Имот 3: Платено').click()
+    ok('първо се вижда имотът, който дължи', 'Апартамент 5' in box.inner_text() and 'Дължи 17,65 €' in box.inner_text(), box.inner_text())
+    a.get_by_role('button', name='Апартамент 7: 2,35 € напред').click()
+    ok('друг прозорец показва своята сметка', 'Апартамент 7' in box.inner_text() and '2,35 € напред' in box.inner_text(), box.inner_text())
+    a.get_by_role('button', name='Апартамент 3: Платено').click()
     ok('платеното е „Платено“', 'Платено' in box.inner_text())
     sums = [int(x.replace(',', '')) for x in re.findall(r'(\d+,\d\d) €', a.locator('.account li').all_inner_texts().__str__())]
     ok('сборът на четирите сметки е 17,65 €', sum(sums) == 1765, sums)
@@ -146,6 +162,53 @@ with sync_playwright() as p:
     ok('от иконата на началния екран се отваря приложението', True)
     man = json.loads((ROOT / 'build/manifest.webmanifest').read_text())
     ok('иконата остава същата след обновяване', man['id'] == '/' and man['start_url'] == './start', man)
+    ctx.close()
+
+    # Нова версия: сайтът се вижда нов веднага, а приложението казва, че има обновяване
+    copy = Path(tempfile.mkdtemp()) / 'build'
+    shutil.copytree(ROOT / 'build', copy)
+    server = ThreadingHTTPServer(('localhost', 0), partial(Pages, directory=str(copy)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    here = f'http://localhost:{server.server_port}'
+    ctx, a = tab()
+    a.goto(here + '/')
+    a.evaluate("navigator.serviceWorker.ready.then(() => new Promise(done => navigator.serviceWorker.controller ? done(1) : navigator.serviceWorker.addEventListener('controllerchange', () => done(1))))")
+    for page, was, now in (('index.html', '<title>Domovapp: безплатна', '<title>НОВО: безплатна'), ('_app/version.json', None, '{"version":"nova"}')):
+        text = (copy / page).read_text()
+        assert was is None or was in text
+        (copy / page).write_text(text.replace(was, now) if was else now)
+    seen = ctx.request.get(here + '/').text()
+    ok('сайтът се взима пресен, а не от запазеното', 'НОВО:' in seen and a.evaluate("async () => (await (await caches.open((await caches.keys())[0])).match('/')).text()").count('НОВО:') == 0 and a.goto(here + '/').text().count('НОВО:') == 1)
+    a.goto(here + '/start')
+    a.get_by_text('Има нова версия на Domovapp.').wait_for(timeout=8000)
+    ok('приложението казва веднага, че има нова версия', True)
+    # Отворено е приложението: новата версия чака. Отворен е само сайтът: поема веднага.
+    names = 'async () => (await caches.keys()).sort()'
+    worker = copy / 'service-worker.js'
+    old = a.evaluate(names)
+    stamp = old[0].removeprefix('domovapp-')
+    text = worker.read_text() + '\n// нова\n'
+    assert stamp in text, 'версията не е в service-worker.js'
+    worker.write_text(text.replace(stamp, 'nova'))
+    a.evaluate('async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); await new Promise(d => setInterval(() => r.waiting && d(1), 50)); }')
+    a.wait_for_timeout(500)
+    ok('докато приложението е отворено, новата версия чака', a.evaluate('async () => !!(await navigator.serviceWorker.getRegistration()).waiting') and old[0] in a.evaluate(names), a.evaluate(names))
+    a.goto(here + '/')
+    worker.write_text(text.replace(stamp, 'nova2'))
+    a.evaluate('async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); }')
+    a.wait_for_function("async () => (await caches.keys()).join() === 'domovapp-nova2'", timeout=10000)
+    ok('когато е отворен само сайтът, новата версия поема сама', True)
+    a.evaluate('window.__same = 1')
+    a.locator('a[href$="/demo"]').first.click()
+    a.wait_for_url('**/demo')
+    ok('от сайта в приложението се минава с ново зареждане', a.evaluate('window.__same === undefined'))
+    a.evaluate('window.__same = 1')
+    a.locator('a[href$="/new"]').first.click()
+    a.wait_for_url('**/new')
+    ok('вътре в приложението няма ново зареждане', a.evaluate('window.__same === 1'))
+    server.shutdown()
+    ctx.set_offline(True)
+    ok('без интернет сайтът се отваря от запазеното', 'Domovapp: безплатна' in a.goto(here + '/').text())
     ctx.close()
 
     ok('няма липсващи файлове', not missing, missing[:3])

@@ -388,7 +388,9 @@ try:
         own.get_by_text('Моят вход').first.wait_for()
         ok('след обновяването книгата на телефона е цяла', own.get_by_role('link', name='Имоти').count() == 1)
         saved(own)
-        own.context.set_offline(True)
+        # Спрян сайт, а не „без мрежа“ на Playwright: в WebKit то чупи самата проба.
+        pages.shutdown()
+        pages.server_close()
         own.goto(app + '/start')
         own.get_by_text('Моят вход').first.wait_for()
         ok('и новата версия се отваря без интернет', edition_of(own) == '98.1.0')

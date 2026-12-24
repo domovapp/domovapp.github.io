@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key><string>io.github.domovapp.server</string>
+	<key>UserName</key><string>_domovapp</string>
+	<key>GroupName</key><string>_domovapp</string>
+	<key>WorkingDirectory</key><string>/usr/local/lib/domovapp</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/local/lib/domovapp/node</string>
+		<string>--disable-warning=ExperimentalWarning</string>
+		<string>--env-file-if-exists=/Library/Application Support/Domovapp/nastroyki.txt</string>
+		<string>/usr/local/lib/domovapp/server/main.ts</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>NODE_ENV</key><string>production</string>
+		<key>DATA_DIR</key><string>/Library/Application Support/Domovapp/danni</string>
+		<key>CODE_FILE</key><string>/Library/Application Support/Domovapp/vhod/kod.txt</string>
+	</dict>
+	<key>RunAtLoad</key><true/>
+	<key>KeepAlive</key><true/>
+	<key>ThrottleInterval</key><integer>2</integer>
+	<key>ProcessType</key><string>Adaptive</string>
+	<key>StandardOutPath</key><string>/Library/Application Support/Domovapp/danni/server.log</string>
+	<key>StandardErrorPath</key><string>/Library/Application Support/Domovapp/danni/server.log</string>
+</dict>
+</plist>

@@ -1,0 +1,24 @@
+[Unit]
+Description=Domovapp Server, домовата книга на входа
+Documentation=https://github.com/domovapp/domovapp.github.io/blob/main/docs/server.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=domovapp
+Group=domovapp
+Environment=NODE_ENV=production DATA_DIR=/var/lib/domovapp CODE_FILE=/run/domovapp/kod.txt
+ExecStart=/usr/lib/domovapp/node --disable-warning=ExperimentalWarning --env-file-if-exists=/etc/domovapp/nastroyki.txt /usr/lib/domovapp/server/main.ts
+WorkingDirectory=/usr/lib/domovapp
+# Данните вижда само сървърът; в /run/domovapp е кодът за първото влизане.
+StateDirectory=domovapp
+StateDirectoryMode=0700
+RuntimeDirectory=domovapp
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

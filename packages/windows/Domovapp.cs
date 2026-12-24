@@ -160,7 +160,7 @@ static class Program
 			return 0;
 		}
 		Application.EnableVisualStyles();
-		if (what == "proba" || what == "otvori") return Admin(Place.Node, "--disable-warning=ExperimentalWarning server\\windows.ts " + what, false) ? 0 : 1;
+		if (what == "proba" || what == "nastroyki") return Admin(Place.Node, "--disable-warning=ExperimentalWarning server\\host.ts " + what, false) ? 0 : 1;
 
 		string url = Address(30);
 		if (url == null && what == "")

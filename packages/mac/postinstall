@@ -1,0 +1,23 @@
+#!/bin/sh
+# Сървърът не е root, а отделен скрит потребител.
+set -e
+if ! dscl . -read /Users/_domovapp >/dev/null 2>&1; then
+	n=400
+	while dscl . -list /Users UniqueID | grep -q " $n\$" || dscl . -list /Groups PrimaryGroupID | grep -q " $n\$"; do n=$((n + 1)); done
+	dscl . -create /Groups/_domovapp
+	dscl . -create /Groups/_domovapp PrimaryGroupID $n
+	dscl . -create /Users/_domovapp
+	dscl . -create /Users/_domovapp UniqueID $n
+	dscl . -create /Users/_domovapp PrimaryGroupID $n
+	dscl . -create /Users/_domovapp UserShell /usr/bin/false
+	dscl . -create /Users/_domovapp NFSHomeDirectory /var/empty
+	dscl . -create /Users/_domovapp RealName 'Domovapp Server'
+	dscl . -create /Users/_domovapp IsHidden 1
+fi
+/usr/local/bin/domovapp nastroi
+# Отваря първото влизане при човека, който инсталира.
+who=$(stat -f %Su /dev/console)
+if [ -n "$who" ] && [ "$who" != root ] && [ -z "$COMMAND_LINE_INSTALL" ]; then
+	launchctl asuser "$(id -u "$who")" sudo -u "$who" open /Applications/Domovapp/Domovapp.app || true
+fi
+exit 0

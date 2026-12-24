@@ -1,4 +1,4 @@
-﻿; Инсталаторът за Windows. Прави се в GitHub: .github/workflows/windows.yml
+﻿; Инсталаторът за Windows. Прави се в GitHub: .github/workflows/installers.yml
 #define Version GetEnv('DOMOVAPP_VERSION')
 
 [Setup]
@@ -53,14 +53,14 @@ Source: "stage\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs igno
 [Icons]
 Name: "{group}\Domovapp"; Filename: "{app}\Domovapp.exe"
 Name: "{group}\Проба от телефон (временен адрес)"; Filename: "{app}\Domovapp.exe"; Parameters: "proba"
-Name: "{group}\Настройки на сървъра"; Filename: "{app}\Domovapp.exe"; Parameters: "otvori"
+Name: "{group}\Настройки на сървъра"; Filename: "{app}\Domovapp.exe"; Parameters: "nastroyki"
 Name: "{autodesktop}\Domovapp"; Filename: "{app}\Domovapp.exe"; Tasks: ikona
 
 [Run]
 Filename: "{app}\Domovapp.exe"; Description: "Отвори Domovapp"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [UninstallRun]
-Filename: "{app}\node.exe"; Parameters: """{app}\server\windows.ts"" mahni"; Flags: runhidden; RunOnceId: "usluga"
+Filename: "{app}\node.exe"; Parameters: """{app}\server\host.ts"" mahni"; Flags: runhidden; RunOnceId: "usluga"
 
 [Code]
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -80,7 +80,7 @@ begin
   if CurStep <> ssPostInstall then exit;
   WizardForm.StatusLabel.Caption := 'Пускане на сървъра…';
   if WizardIsTaskSelected('mrezha') then Lan := ' mrezha' else Lan := '';
-  if not Exec(ExpandConstant('{app}\node.exe'), ExpandConstant('--disable-warning=ExperimentalWarning "{app}\server\windows.ts" nastroi') + Lan, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) then Code := -1;
+  if not Exec(ExpandConstant('{app}\node.exe'), ExpandConstant('--disable-warning=ExperimentalWarning "{app}\server\host.ts" nastroi') + Lan, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) then Code := -1;
   Log('nastroi: ' + IntToStr(Code));
   if Code <> 0 then
     SuppressibleMsgBox('Файловете са сложени, но сървърът не тръгна.' + #13#10 + 'Какво се е случило, пише в:' + #13#10 + ExpandConstant('{commonappdata}\Domovapp\instalirane.log'), mbError, MB_OK, IDOK);

@@ -1,0 +1,5 @@
+#!/bin/sh
+# При обновяване: сървърът записва всичко и спира, а старите файлове се махат.
+[ -x /usr/local/bin/domovapp ] && /usr/local/bin/domovapp spri
+rm -rf /usr/local/lib/domovapp
+exit 0

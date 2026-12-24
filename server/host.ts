@@ -213,6 +213,18 @@ async function cloudflared(): Promise<string> {
 	return exe;
 }
 
+/** Новото име става известно след няколко секунди. Който го отвори по-рано, помни „няма такъв адрес“ с минути. */
+async function known(url: string) {
+	const ask = `https://1.1.1.1/dns-query?type=A&name=${new URL(url).hostname}`;
+	for (let i = 0; i < 20; i++) {
+		const r = await fetch(ask, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(5000) })
+			.then((x) => x.json() as Promise<{ Answer?: unknown[] }>)
+			.catch(() => null);
+		if (r?.Answer?.length) return;
+		await sleep(1500);
+	}
+}
+
 async function trial() {
 	const exe = await cloudflared();
 	const before = getSetting(settings(), 'PUBLIC_URL');
@@ -250,6 +262,7 @@ async function trial() {
 	tunnel.once('exit', () => void end());
 	save('PUBLIC_URL', url);
 	await restart();
+	await known(url);
 	console.log(w.trial(url));
 	process.stdin.once('data', () => void end()).once('end', () => void end());
 	await new Promise(() => {});

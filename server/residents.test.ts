@@ -5,6 +5,7 @@ import { createServer, type AddressInfo, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { closeOps } from '../src/lib/core/assembly.ts';
 import { addMonths, monthOf, todayIso } from '../src/lib/core/months.ts';
 import { replay, type Entry, type Op } from '../src/lib/core/ops.ts';
 import { setupOps, toEntries } from '../src/lib/core/setup.ts';
@@ -422,6 +423,74 @@ function open(body: Buffer, me: ReturnType<typeof createECDH>, auth: string): st
 	expect(out.at(-1)).toBe(2);
 	return out.subarray(0, -1).toString();
 }
+
+describe('общо събрание през сървъра (RG-95, RG-98)', () => {
+	const day = (n: number) => todayIso(new Date(Date.now() + n * 864e5));
+	const item = { id: 'n1', kind: 'usual' as const, title: 'Бюджет за годината', said: 'Първи Съсед беше против' };
+	const plan = { id: 'a1', date: today, on: day(1), at: '19:00', place: 'пред входа', by: 'manager' as const, email: 'dom@example.com', items: [item], urgent: true };
+	const put = (r: object): Op => ({ t: 'put', c: 'assemblies', r }) as Op;
+	it('поканата тръгва, когато е сложена на входа, веднъж има напомняне, а решенията идват с протокола', async () => {
+		const a = await manager();
+		await a.post('books/es-1/invites');
+		await app.settle();
+		const b = browser();
+		await b.post('enter', { token: linkIn(inbox.find((x) => x.to === 'vtori@example.com')!) });
+		await ops(a, ...replay(entries)!.units.filter((u) => u.kind === 'apartment').map((u): Op => ({ t: 'put', c: 'units', r: { ...u, idealPart: 25 } })));
+		inbox = [];
+		expect((await ops(a, put(plan))).body.error).toBeUndefined();
+		await app.settle();
+		expect(inbox).toHaveLength(0);
+		expect((await b.get('home/es-1')).body.assemblies).toEqual([]);
+
+		const posted = { ...plan, posted: { date: day(-1), at: '18:00' } };
+		await ops(a, put(posted));
+		await app.settle();
+		expect(inbox.map((x) => x.to).sort()).toEqual(['parvi@example.com', 'vtori@example.com']);
+		expect(inbox[0].subject).toContain('Общо събрание на');
+		expect(inbox[0].text).toContain('1. Бюджет за годината');
+		const seen = (await b.get('home/es-1')).body.assemblies;
+		expect(seen[0]).toMatchObject({ a: { at: '19:00', place: 'пред входа' }, mine: [{ number: 'Ап. 2', pct: 25 }] });
+
+		inbox = [];
+		const noon = new Date(`${today}T12:00:00`);
+		app.tick(noon);
+		app.tick(noon);
+		await app.settle();
+		expect(inbox.filter((x) => x.subject.includes('Утре е общото събрание'))).toHaveLength(2);
+
+		// Проведено вчера: същото събрание с по-ранен ден, за да не чака проверката до утре.
+		const past = { ...plan, id: 'a2', on: day(-1), posted: { date: day(-3), at: '18:00' } };
+		const present = ['1', '2', '3'].map((no) => ({ unitId: unit(no), how: 'self' as const }));
+		const held = { ...past, chair: 'Председател Примеров', present, items: [{ ...item, votes: { [unit('1')]: 'no' as const, [unit('2')]: 'yes' as const, [unit('3')]: 'yes' as const } }] };
+		await ops(a, put(past), put(held));
+		await app.settle();
+		inbox = [];
+		const r = await ops(a, ...closeOps(replay(entries)!, held, today));
+		expect(r.body.error).toBeUndefined();
+		await app.settle();
+		expect(inbox).toHaveLength(2);
+		expect(inbox[0].subject).toContain('Готов е протоколът');
+		expect(inbox[0].text).toContain('1. Бюджет за годината');
+		const v = (await b.get('home/es-1')).body;
+		expect(v.rulings).toHaveLength(1);
+		expect(v.assemblies.find((x: { a: { id: string } }) => x.a.id === 'a2').items[0].result.passed).toBe(true);
+		// Съседът не вижда нито имена, нито изказвания, нито чужди гласове.
+		expect(JSON.stringify(v.assemblies)).not.toMatch(/Първи|Председател|dom@|votes|present/);
+		expect(JSON.stringify(entries)).not.toMatch(/Председател Примеров|беше против/);
+	});
+	it('при отмяна съседите разбират', async () => {
+		const a = await manager();
+		await a.post('books/es-1/invites');
+		const posted = { ...plan, posted: { date: today, at: '00:01' } };
+		await ops(a, put(posted));
+		await app.settle();
+		inbox = [];
+		await ops(a, put({ ...posted, cancelled: { at: today, reason: 'Няма ток във входа' } }));
+		await app.settle();
+		expect(inbox[0].subject).toContain('Отменено е общото събрание');
+		expect(inbox[0].text).toContain('Няма ток във входа');
+	});
+});
 
 describe('известия (RG-80)', () => {
 	it('шифроването е по примера от RFC 8291', () => {

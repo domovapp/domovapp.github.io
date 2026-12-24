@@ -42,7 +42,7 @@ const SESSION_DAYS = 30;
 const RESIDENT_DAYS = 180;
 const INVITE_DAYS = 14;
 const COOKIE = 'dv';
-const COLLS = new Set(['buildings', 'entrances', 'units', 'categories', 'expenses', 'payments', 'transfers', 'incomes', 'ownerChanges', 'movements', 'posts', 'polls', 'votes', 'rulings', 'docs', 'issues']);
+const COLLS = new Set(['buildings', 'entrances', 'units', 'categories', 'expenses', 'payments', 'transfers', 'incomes', 'ownerChanges', 'movements', 'posts', 'polls', 'votes', 'rulings', 'docs', 'issues', 'assemblies']);
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 const HEADERS = {
 	'X-Content-Type-Options': 'nosniff',
@@ -431,7 +431,7 @@ export function createApp(o: Options) {
 					}
 			});
 			cache.set(id, { rev: row.rev + 1, book, n: n + added.length });
-			social.announce(id, start, added.map((e) => e.op));
+			social.announce(id, start, book, added.map((e) => e.op));
 			// Файл, който вече не е към нищо, се трие наистина.
 			const still = usedFiles(book);
 			vault.drop(id, [...usedFiles(start).keys()].filter((k) => !still.has(k)));

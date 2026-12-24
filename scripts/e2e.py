@@ -619,7 +619,7 @@ with sync_playwright() as p:
     a.goto(URL + '/app')
     a.wait_for_timeout(300)
     look.get_by_role('button', name='Таблица').click()
-    for r in ('/import', '/import/ai', '/import/other', '/import/excel', '/app/units', '/new', '/app', '/app/payments', '/app/settings', '/app/expenses', '/app/report', '/app/report?unit=x', '/app/table', '/app/table?v=units', '/app/table?v=records', '/app/news', '/app/documents', '/app/issues', '/demo'):
+    for r in ('/import', '/import/ai', '/import/other', '/import/excel', '/app/units', '/new', '/app', '/app/payments', '/app/settings', '/app/expenses', '/app/report', '/app/report?unit=x', '/app/table', '/app/table?v=units', '/app/table?v=records', '/app/news', '/app/assembly', '/app/documents', '/app/issues', '/demo'):
         a.goto(URL + r)
         a.wait_for_timeout(300)
         w = a.evaluate('document.documentElement.scrollWidth')

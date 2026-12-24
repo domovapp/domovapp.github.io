@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { resolve } from '$app/paths';
+	import { phase } from '#lib/core/assembly.ts';
 	import { formatEur, parseEur } from '#lib/core/money.ts';
 	import { newId, type Op } from '#lib/core/ops.ts';
 	import { CHOICES, nextRuling, pollState, tally, voteId, voters } from '#lib/core/polls.ts';
@@ -8,6 +10,7 @@
 	import { SERVER } from '#lib/store/remote.ts';
 	import { t } from '#lib/texts/index.ts';
 	import { dateBg, kindsIn, low, todayIso, unitLabel } from '#lib/ui/labels.ts';
+	import { when } from '#lib/ui/meet.ts';
 	import PollBoard from '#lib/ui/PollBoard.svelte';
 	import PollResult from '#lib/ui/PollResult.svelte';
 	import PollSheet from '#lib/ui/PollSheet.svelte';
@@ -21,6 +24,8 @@
 	const newest = <T extends { date: string }>(l: T[]) => [...l].reverse().sort((a, b) => b.date.localeCompare(a.date));
 	const posts = $derived(newest(book.posts));
 	const polls = $derived(newest(book.polls).map((p) => ({ p, st: pollState(p, today), r: tally(book, p), ruling: book.rulings.find((x) => x.pollId === p.id) })));
+	/** Предстоящите и тези, чийто протокол още не е готов. */
+	const meetings = $derived(book.assemblies.filter((a) => !['closed', 'cancelled'].includes(phase(a))).sort((a, b) => a.on.localeCompare(b.on)));
 	const rulings = $derived([...book.rulings].sort((a, b) => b.no - a.no));
 
 	let err = $state('');
@@ -139,7 +144,7 @@
 <div class="stack">
 	<div class="spread">
 		<h1 class="title">{n.title}</h1>
-		{#if canEdit && !form}<div class="row"><button class="btn primary" onclick={() => open('poll')}>{n.newPoll}</button><button class="btn" onclick={() => open('post')}>{n.newPost}</button><button class="btn" onclick={() => open('ruling')}>{n.newRuling}</button></div>{/if}
+		{#if canEdit && !form}<div class="row"><button class="btn primary" onclick={() => open('poll')}>{n.newPoll}</button><button class="btn" onclick={() => open('post')}>{n.newPost}</button><button class="btn" onclick={() => open('ruling')}>{n.newRuling}</button><a class="btn" href={resolve('/app/assembly')}>{t.meet.tab}</a></div>{/if}
 	</div>
 	{#if err}<p class="notice err" role="alert">{err}</p>{:else if msg}<p class="notice" role="status">{msg}</p>{/if}
 
@@ -173,6 +178,13 @@
 			{#if form !== 'ruling' || SERVER}<p class="muted small">{SERVER ? n.notified : n.personal}</p>{/if}
 			<div class="row"><button class="btn primary">{form === 'poll' ? n.send : form === 'post' ? n.publish : n.save}</button><button type="button" class="btn" onclick={() => (form = '')}>{n.cancel}</button></div>
 		</form>
+	{/if}
+
+	{#if meetings.length}
+		<section class="stack">
+			<h2>{n.meetings}</h2>
+			{#each meetings as a (a.id)}<a class="card spread meet" href="{resolve('/app/assembly')}?id={a.id}"><span><strong>{when(a)}</strong><br /><span class="muted small">{a.place}</span></span><span class="badge">{t.meet.phase[phase(a)]}</span></a>{/each}
+		</section>
 	{/if}
 
 	<section class="stack">
@@ -238,7 +250,7 @@
 		<h2>{n.rulings}</h2>
 		{#each rulings as r (r.id)}
 			<article class="card stack">
-				<div class="spread"><h3>№ {r.no}. {r.title}</h3><span class="muted small">{dateBg(r.date)}, {n.kind[r.kind].toLowerCase()}</span></div>
+				<div class="spread"><h3>№ {r.no}. {r.title}</h3><span class="muted small">{dateBg(r.date)}, {#if r.assemblyId}<a href="{resolve('/app/assembly')}?id={r.assemblyId}">{n.kind[r.kind].toLowerCase()}</a>{:else}{n.kind[r.kind].toLowerCase()}{/if}</span></div>
 				{#if r.text}<p class="txt">{r.text}</p>{/if}
 				{#if spent(r)}<p class="small">{n.spent(formatEur(spent(r)))}</p>{/if}
 				<div class="row"><button class="btn small" onclick={() => share(n.shareRuling(r.no, r.title, r.text))}>{n.share}</button>{#if canEdit}<button class="btn small" onclick={() => delRuling(r)}>{n.remove}</button>{/if}</div>
@@ -274,6 +286,10 @@
 	.urgent {
 		background: var(--accent);
 		color: #13212b;
+	}
+	.meet {
+		color: inherit;
+		text-decoration: none;
 	}
 	.narrow {
 		max-width: 260px;

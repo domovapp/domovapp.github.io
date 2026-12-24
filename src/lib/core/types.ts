@@ -434,6 +434,80 @@ export interface Ruling {
 	text?: string;
 	/** Допитването, от което идва. */
 	pollId?: string;
+	/** Общото събрание, на което е прието (RG-97). */
+	assemblyId?: string;
+}
+
+/** Какъв е въпросът: от това зависи колко гласа трябват (RG-94). */
+export type ItemKind = 'usual' | 'manager' | 'split' | 'renovation' | 'devices' | 'useful' | 'forgive' | 'evict' | 'build' | 'parts' | 'talk';
+
+/** Точка от дневния ред на общо събрание. */
+export interface AgendaItem {
+	id: string;
+	kind: ItemKind;
+	title: string;
+	/** Проект за решение: задължителен при неприсъствено гласуване. */
+	draft?: string;
+	/** При изваждане на собственик: неговият имот не гласува. */
+	unitId?: string;
+	/** Гласовете на представените имоти. */
+	votes?: Record<string, Choice>;
+	/** Гласове с декларация до 7 дни след събранието (чл. 17а). */
+	late?: Record<string, Choice>;
+	/** Решението, както е прочетено и гласувано. */
+	decision?: string;
+	/** Изказвания и предложения. Често са с имена, затова стоят извън историята (RG-41). */
+	said?: string;
+}
+
+/** Кой е на събранието от името на един имот (RG-92). */
+export interface Attend {
+	unitId: string;
+	how: 'self' | 'online' | 'proxy';
+	/** Пълномощникът е собственикът на този имот. */
+	byUnit?: string;
+	/** Пълномощникът е друг човек. Името стои извън историята (RG-41). */
+	name?: string;
+}
+
+/** Идеалните части, с които се смята на събранието: цели числа, за да няма закръгляне. */
+export interface Shares {
+	/** ideal: въведените; area: по площ (чл. 17, ал. 4 и 5); scaled: въведените, приравнени към 100 %. */
+	how: 'ideal' | 'area' | 'scaled';
+	parts: Record<string, number>;
+	total: number;
+}
+
+export interface Assembly {
+	id: string;
+	/** Кога е направена поканата. */
+	date: string;
+	/** Денят, часът и мястото на събранието. */
+	on: string;
+	at: string;
+	place: string;
+	/** Неотложен случай: поканата е поне 24 часа по-рано. */
+	urgent?: boolean;
+	/** Кой го свиква (чл. 12). */
+	by: 'manager' | 'control' | 'owners' | 'owner';
+	/** Имейлът на домоуправителя в поканата. Стои извън историята (RG-41). */
+	email?: string;
+	/** Кога поканата е сложена на входа. */
+	posted?: { date: string; at: string };
+	items: AgendaItem[];
+	/** Кога е започнало: в обявения час, след един час или на следващия работен ден (чл. 15). */
+	start?: 'first' | 'hour' | 'next';
+	present?: Attend[];
+	/** Решено е и неприсъствено гласуване (чл. 17а). */
+	remote?: boolean;
+	/** Председател и протоколчик. Имената стоят извън историята (RG-41). */
+	chair?: string;
+	clerk?: string;
+	/** Протоколът е готов: идеалните части се замразяват (RG-96). */
+	closed?: { date: string; shares: Shares };
+	/** Кога съобщението за протокола е сложено на входа (чл. 16, ал. 7). */
+	told?: { date: string; at: string };
+	cancelled?: { at: string; reason: string };
 }
 
 export interface Closure {
@@ -463,6 +537,7 @@ export interface Book {
 	rulings: Ruling[];
 	docs: Doc[];
 	issues: Issue[];
+	assemblies: Assembly[];
 	/** Кодът за плащане на всеки имот (RG-68). Не се записва: идва от историята. */
 	payCodes: Record<string, string>;
 }

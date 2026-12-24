@@ -4,11 +4,12 @@
  */
 import { accounts, chargesNow, fundState, cashOnHand, hasFund, type Account, type Status } from './ledger.ts';
 import { emptyBook, holdersOf } from './ops.ts';
+import { heldOn, itemResult, majority, pct, phase, quorum, sharesOf } from './assembly.ts';
 import { pollState, tally, voters, type PollState } from './polls.ts';
 import { unitLabel } from './names.ts';
 import { groupOf } from './report.ts';
 import type { Cents } from './money.ts';
-import type { Book, Charge, Choice, Doc, Issue, Poll, Post, Ruling, Settings, Unit, UnitKind } from './types.ts';
+import type { AgendaItem, Assembly, Book, Charge, Choice, Doc, Issue, Poll, Post, Ruling, Settings, Unit, UnitKind } from './types.ts';
 
 export interface PollView {
 	poll: Poll;
@@ -20,6 +21,14 @@ export interface PollView {
 	ideal?: Record<Choice, number> & { voted: number; total: number };
 	/** Моите имоти, които гласуват, и какво са избрали. */
 	mine: Array<{ unitId: string; number: string; choice?: Choice }>;
+}
+
+/** Общо събрание за съседа: поканата и после какво е прието. Кой как е гласувал и имената са в протокола. */
+export interface AssemblyView {
+	a: Pick<Assembly, 'id' | 'on' | 'at' | 'place' | 'urgent' | 'remote' | 'cancelled'>;
+	held?: { on: string; pct: number };
+	items: Array<Pick<AgendaItem, 'id' | 'title' | 'kind' | 'draft' | 'decision'> & { result?: { passed: boolean } & Record<Choice, number>; vote: boolean }>;
+	mine: Array<{ unitId: string; number: string; pct: number }>;
 }
 
 export interface ResidentView {
@@ -34,6 +43,8 @@ export interface ResidentView {
 	posts: Post[];
 	polls: PollView[];
 	rulings: Ruling[];
+	/** Поканените, отменените преди деня си и тези с готов протокол. */
+	assemblies: AssemblyView[];
 	/** Само споделените, без вътрешната бележка и сметката. */
 	docs: Doc[];
 	/** Моите и споделените с всички. */
@@ -73,6 +84,30 @@ export function pollView(book: Book, poll: Poll, mine: Set<string>, today: strin
 	};
 }
 
+function assemblyView(book: Book, a: Assembly, mine: Set<string>): AssemblyView {
+	const s = sharesOf(book, a);
+	const done = phase(a) === 'closed';
+	const q = quorum(book, a);
+	return {
+		a: { id: a.id, on: a.on, at: a.at, place: a.place, urgent: a.urgent, remote: a.remote, cancelled: a.cancelled },
+		...(done ? { held: { on: heldOn(a), pct: pct(q.have, q.total) } } : {}),
+		items: a.items.map((i) => {
+			const r = done ? itemResult(book, a, i) : null;
+			const of = r && s ? (r.rule.of === 'all' ? r.base : r.rule.of === 'present' ? r.base : s.total) : 0;
+			return {
+				id: i.id,
+				title: i.title,
+				kind: i.kind,
+				draft: i.draft,
+				vote: !!majority(i.kind, a.on),
+				...(done ? { decision: i.decision } : {}),
+				...(r ? { result: { passed: r.passed, yes: pct(r.parts.yes, of), no: pct(r.parts.no, of), abstain: pct(r.parts.abstain, of) } } : {})
+			};
+		}),
+		mine: s ? book.units.filter((u) => mine.has(u.id) && s.parts[u.id]).map((u) => ({ unitId: u.id, number: unitLabel(book, u), pct: pct(s.parts[u.id], s.total) })) : []
+	};
+}
+
 /** unitIds: имотите на този съсед; owned: тези, на които е собственик; userId: профилът му. */
 export function residentView(book: Book, unitIds: string[], today: string, owned = unitIds, userId?: string): ResidentView {
 	const mine = new Set(unitIds.filter((id) => book.units.some((u) => u.id === id)));
@@ -107,6 +142,10 @@ export function residentView(book: Book, unitIds: string[], today: string, owned
 		posts: byDate(book.posts.filter((p) => !p.until || p.until >= today)).sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent)),
 		polls: byDate(book.polls).map((p) => pollView(book, p, voting, today)),
 		rulings: byDate(book.rulings),
+		assemblies: [...book.assemblies]
+			.filter((a) => a.posted && (phase(a) !== 'cancelled' || a.on >= today))
+			.sort((x, y) => y.on.localeCompare(x.on))
+			.map((a) => assemblyView(book, a, voting)),
 		docs: byDate(book.docs.filter((d) => d.shared)).map(({ note: _, expense: __, ...d }) => d),
 		issues: byDate(book.issues.filter((i) => i.shared || (!!userId && i.from === userId))).map(({ from, ...i }) => ({ ...i, mine: !!userId && from === userId })),
 		votes: voting.size > 0

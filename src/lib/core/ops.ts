@@ -3,11 +3,14 @@
  * Текущото състояние се получава, като всички записи се приложат поред.
  * Така историята е пълна (RG-17), а синхронизацията по-късно е проста.
  */
+import { checkAssembly } from './assembly.ts';
 import { addMonths, lastDayOf, monthOf, todayIso } from './months.ts';
 import { isIban, isPrefix, withCodes } from './paycode.ts';
 import { isRef, MAX_FILES } from './files.ts';
 import { voteId, voters } from './polls.ts';
+export { newId } from './id.ts';
 import type {
+	Assembly,
 	Book,
 	Building,
 	Category,
@@ -33,13 +36,13 @@ import type {
 	Vote
 } from './types.ts';
 
-export type Coll = 'buildings' | 'entrances' | 'units' | 'categories' | 'expenses' | 'payments' | 'transfers' | 'incomes' | 'ownerChanges' | 'movements' | 'posts' | 'polls' | 'votes' | 'rulings' | 'docs' | 'issues';
+export type Coll = 'buildings' | 'entrances' | 'units' | 'categories' | 'expenses' | 'payments' | 'transfers' | 'incomes' | 'ownerChanges' | 'movements' | 'posts' | 'polls' | 'votes' | 'rulings' | 'docs' | 'issues' | 'assemblies';
 type RecordOf<C extends Coll> = Book[C][number];
 
 export type Op =
 	| { t: 'init'; settings: Settings }
 	| { t: 'settings'; settings: Partial<Settings> }
-	| { t: 'put'; c: Coll; r: Building | Entrance | Unit | Category | Expense | Payment | Transfer | Income | OwnerChange | Movement | Post | Poll | Vote | Ruling | Doc | Issue }
+	| { t: 'put'; c: Coll; r: Building | Entrance | Unit | Category | Expense | Payment | Transfer | Income | OwnerChange | Movement | Post | Poll | Vote | Ruling | Doc | Issue | Assembly }
 	| { t: 'del'; c: Coll; id: string; reason?: string }
 	| { t: 'reverse'; id: string; reason: string; at: string }
 	| { t: 'close'; month: Month; at: string; charges: Charge[] }
@@ -66,9 +69,10 @@ export interface Entry {
  * 6: други приходи, ред в месечния отчет.
  * 7: движения по банката, кодове за плащане, цвят на сградата.
  * 8: обяви, допитвания, гласове, решения.
- * 9: документи и сигнали с файлове. Чете и старите.
+ * 9: документи и сигнали с файлове.
+ * 10: общи събрания. Чете и старите.
  */
-export const FORMAT_VERSION = 9;
+export const FORMAT_VERSION = 10;
 
 /** Ако не е избрано друго, парите са у домоуправителя. */
 export const DEFAULT_HOLDER: Holder = { id: 'main', name: 'Домоуправител' };
@@ -102,6 +106,7 @@ export function emptyBook(settings: Settings): Book {
 		rulings: [],
 		docs: [],
 		issues: [],
+		assemblies: [],
 		payCodes: {}
 	};
 }
@@ -165,6 +170,7 @@ export function check(book: Book | null, op: Op, today?: string): string | null 
 			if (book.ownerChanges.some((o) => o.unitId === op.id)) return 'Имотът има записана смяна на собственика.';
 			if (book.closures.some((cl) => cl.charges.some((ch) => ch.unitId === op.id)))
 				return 'Имотът участва в приключен месец и не може да се изтрие.';
+			if (book.assemblies.some((a) => a.present?.some((p) => p.unitId === op.id))) return 'Имотът е бил на общо събрание и не може да се изтрие.';
 		}
 		if (op.t === 'del' && op.c === 'categories' && book.expenses.some((e) => e.categoryId === op.id))
 			return 'Категорията има разходи и не може да се изтрие.';
@@ -174,6 +180,7 @@ export function check(book: Book | null, op: Op, today?: string): string | null 
 			return 'Сградата има входове.';
 		if (op.t === 'del' && op.c === 'expenses' && !op.reason) return 'Нужна е причина.';
 		if (op.t === 'del' && op.c === 'polls' && book.votes.some((v) => v.pollId === op.id)) return 'Вече има гласове. Допитването не се изтрива, а се спира с причина.';
+		if (op.t === 'del' && op.c === 'assemblies' && (existing as Assembly).posted) return 'Поканата вече е била на входа. Събранието не се изтрива, а се отменя с причина.';
 		if (op.t === 'del' && op.c === 'votes') return 'Глас не се изтрива, а се сменя.';
 		if (op.t === 'del' && op.c === 'rulings') {
 			if (!op.reason) return 'Нужна е причина.';
@@ -342,7 +349,7 @@ function checkRecord(book: Book, c: Coll, rec: object, existing: object | undefi
 export const DOC_KINDS: DocKind[] = ['protocol', 'contract', 'invoice', 'rules', 'passport', 'insurance', 'letter', 'other'];
 export const ISSUE_STATES: IssueState[] = ['new', 'work', 'done'];
 const clean = (s?: string) => (s ?? '').trim();
-/** Обяви, допитвания, гласове и решения (RG-73…RG-76). */
+/** Обяви, допитвания, гласове, решения и общи събрания (RG-73…RG-76, RG-90…). */
 function checkSocial(book: Book, c: Coll, rec: object, existing: object | undefined, today = todayIso()): string | null {
 	if (c === 'posts') {
 		const p = rec as Post;
@@ -397,7 +404,9 @@ function checkSocial(book: Book, c: Coll, rec: object, existing: object | undefi
 		if (!Number.isInteger(r.no) || r.no < 1) return 'Номерът на решението е невалиден.';
 		if (book.rulings.some((x) => x.no === r.no && x.id !== r.id)) return `Вече има решение № ${r.no}.`;
 		if (r.pollId && !book.polls.some((p) => p.id === r.pollId)) return 'Няма такова допитване.';
+		if (r.assemblyId && !book.assemblies.some((a) => a.id === r.assemblyId)) return 'Няма такова събрание.';
 	}
+	if (c === 'assemblies') return checkAssembly(book, rec as Assembly, existing as Assembly | undefined, today);
 	if (c === 'expenses' && (rec as Expense).decision && !book.rulings.some((r) => r.id === (rec as Expense).decision)) return 'Няма такова решение.';
 	return null;
 }
@@ -485,9 +494,4 @@ export function replay(entries: Entry[]): Book | null {
 
 export function nextReceipt(book: Book): number {
 	return book.payments.reduce((m, p) => Math.max(m, p.receipt), 0) + 1;
-}
-
-export function newId(prefix = ''): string {
-	const rnd = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
-	return prefix + rnd.replace(/-/g, '').slice(0, 12);
 }

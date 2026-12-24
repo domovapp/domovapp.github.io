@@ -18,7 +18,9 @@
 	import IssueSteps from '#lib/ui/IssueSteps.svelte';
 	import ReportIssue from '#lib/ui/ReportIssue.svelte';
 	import Facade from '#lib/ui/Facade.svelte';
-	import { dateBg, low, unitLabel } from '#lib/ui/labels.ts';
+	import { dateBg, low, todayIso, unitLabel } from '#lib/ui/labels.ts';
+	import { when } from '#lib/ui/meet.ts';
+	import MeetCard from '#lib/ui/MeetCard.svelte';
 	import Me, { type Info } from '#lib/ui/Me.svelte';
 	import MonthReport from '#lib/ui/MonthReport.svelte';
 	import PayInfo from '#lib/ui/PayInfo.svelte';
@@ -87,6 +89,8 @@
 	const urgent = $derived((v?.posts ?? []).filter((p) => p.urgent));
 	const waiting = $derived((v?.polls ?? []).filter((p) => p.state === 'open' && p.mine.some((m) => !m.choice)).length);
 
+	const today = todayIso();
+	const meeting = $derived((v?.assemblies ?? []).filter((x) => !x.held && !x.a.cancelled && x.a.on >= today).at(-1));
 	const now = monthOf(new Date());
 	const loadReport = (m = '') => guard(async () => void (report = await api<Report>('GET', `home/${encodeURIComponent(id)}/report${m ? `?m=${m}` : ''}`)));
 	$effect(() => {
@@ -142,6 +146,7 @@
 				<p class="muted">{units.map((u) => unitLabel(v!.book, u)).join(', ')}</p>
 				<p class="big num">{balance < 0 ? h.owe(sum(-balance)) : exempt ? h.exempt : balance > 0 ? h.ahead(sum(balance)) : h.even}</p>
 			</section>
+			{#if meeting}<button class="notice ask" onclick={() => go('news')}>{t.meet.title}: {when(meeting.a)}</button>{/if}
 			{#if waiting}<button class="notice ask" onclick={() => go('news')}>{n.dash(waiting)}. {h.voteNow}</button>{/if}
 			{#if v.book.settings.pay?.on && !exempt}
 				<section class="card stack"><h2>{h.pay}</h2><PayInfo book={v.book} {units} amount={Math.max(0, -balance)} /><p class="muted small">{t.pay.qrHint}</p></section>
@@ -169,6 +174,7 @@
 				</section>
 			{/if}
 		{:else}
+			{#each v.assemblies as x (x.a.id)}<MeetCard v={x} book={v.book} {today} />{/each}
 			{#each v.polls as x (x.poll.id)}
 				<article class="card stack">
 					<div class="spread"><h2>{x.poll.title}</h2><span class={['badge', x.state !== 'open' && 'grey']}>{n.state[x.state]}{x.state === 'open' ? ` ${n.openUntil(dateBg(x.poll.until))}` : ''}</span></div>
@@ -201,7 +207,7 @@
 					{#each v.rulings as x (x.id)}<div class="ruling"><strong>№ {x.no}. {x.title}</strong> <span class="muted small">{dateBg(x.date)}, {n.kind[x.kind].toLowerCase()}</span>{#if x.text}<p class="txt small">{x.text}</p>{/if}</div>{/each}
 				</section>
 			{/if}
-			{#if !v.polls.length && !v.posts.length && !v.rulings.length}<p class="muted">{n.empty.posts}</p>{/if}
+			{#if !v.assemblies.length && !v.polls.length && !v.posts.length && !v.rulings.length}<p class="muted">{n.empty.posts}</p>{/if}
 			{#each v.issues as x (x.id)}
 				<article class="card stack">
 					<div class="spread"><h2>{x.title}</h2><span class={['badge', x.state === 'done' && 'grey']}>{t.issues.state[x.state]}</span></div>

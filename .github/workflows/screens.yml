@@ -43,6 +43,8 @@ jobs:
           path: snimki
       - name: Сайтът — избори, връзки, снимки, път към книгата
         run: python3 scripts/e2e-site.py ${{ matrix.engine }}
+      - name: Общо събрание — от поканата до протокола, на телефон
+        run: python3 scripts/e2e-meeting.py ${{ matrix.engine }}
       - name: Работата с книгата, стъпка по стъпка
         if: matrix.engine == 'chromium'
         run: python3 scripts/e2e.py && python3 scripts/e2e-bank.py

@@ -4,11 +4,13 @@
 	import { holdersOf } from '#lib/core/ops.ts';
 	import { monthOf } from '#lib/core/months.ts';
 	import { payOn, waiting } from '#lib/core/bank.ts';
+	import { todo } from '#lib/core/assembly.ts';
 	import { pollState } from '#lib/core/polls.ts';
 	import { t } from '#lib/texts/index.ts';
 	import { tableYears } from '#lib/core/table.ts';
 	import { fundAt } from '#lib/core/timeline.ts';
 	import { dateBg, entranceName, todayIso, unitName } from '#lib/ui/labels.ts';
+	import { day } from '#lib/ui/meet.ts';
 	import { formatEur } from '#lib/core/money.ts';
 	import { store } from '#lib/store/book.svelte.ts';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
@@ -41,6 +43,12 @@
 	/** Договор или застраховка, които изтичат до месец. */
 	const ending = $derived(book.docs.filter((d) => d.until && d.until >= todayIso() && d.until <= todayIso(new Date(Date.now() + 30 * 864e5))));
 	const polls = $derived(book.polls.filter((p) => pollState(p, todayIso()) === 'open').length);
+	/** Какво предстои по общите събрания, с последния ден. */
+	const meet = $derived(book.assemblies.flatMap((a) => {
+		const d = todo(a, todayIso());
+		const what = t.meet.dash(day(a.on), a.at);
+		return d ? [{ id: a.id, warn: d.what !== 'meet' && d.by <= todayIso(new Date(Date.now() + 2 * 864e5)), text: d.what === 'post' && d.by < todayIso() ? t.meet.todo.late(what, day(d.by)) : t.meet.todo[d.what](what, day(d.by)) }] : [];
+	}));
 	const moves = $derived(payOn(book) ? waiting(book).length : 0);
 	const formerOpen = $derived(s.former.filter((f) => f.balance !== 0));
 	const lateAnnual = $derived(new Set([...(annual?.byUnit ?? new Map()).entries()].filter(([, st]) => st.state === 'late').map(([id]) => id)));
@@ -57,6 +65,7 @@
 
 {#if fresh}<p class="notice warn"><a href={resolve('/app/issues')}>{t.issues.dash(fresh)}</a></p>{/if}
 {#each ending as d (d.id)}<p class="notice warn"><a href={resolve('/app/documents')}>{t.docs.ending(d.title, dateBg(d.until!))}</a></p>{/each}
+{#each meet as x (x.id)}<p class={['notice', x.warn && 'warn']}><a href="{resolve('/app/assembly')}?id={x.id}">{x.text}</a></p>{/each}
 {#if polls}<p class="notice"><a href={resolve('/app/news')}>{t.news.dash(polls)}</a></p>{/if}
 {#if moves}<p class="notice"><a href={resolve('/app/bank')}>{t.pay.dash(moves)}</a></p>{/if}
 

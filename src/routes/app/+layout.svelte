@@ -43,6 +43,7 @@
 	] as const;
 	const rest = [
 		{ href: '/app/bank', label: t.pay.tab },
+		{ href: '/app/assembly', label: t.meet.tab },
 		{ href: '/app/documents', label: t.docs.tab },
 		{ href: '/app/issues', label: t.issues.tab },
 		{ href: '/app/neighbors', label: t.folk.tab },

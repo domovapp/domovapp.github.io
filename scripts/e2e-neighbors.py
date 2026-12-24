@@ -257,6 +257,22 @@ try:
         a.get_by_label('По решение').wait_for()
         ok('сметка може да се върже с решение', a.get_by_label('По решение').locator('option').count() == 2)
 
+        # Общо събрание: съседът вижда поканата, щом е сложена на входа
+        a.goto(URL + '/app/assembly')
+        a.get_by_role('button', name='+ Общо събрание').click()
+        a.get_by_label('Място').fill('пред входа')
+        a.get_by_role('button', name='Отчет и бюджет').click()
+        a.get_by_role('button', name='Избор на домоуправител').click()
+        a.get_by_role('button', name='Запази', exact=True).click()
+        a.get_by_role('button', name='Отбележи, че е сложена').click()
+        a.get_by_text('Поканата е сложена на').wait_for()
+        shot(a, '9-sabranie')
+        c.goto(URL + '/home')
+        c.get_by_role('button', name='Общо събрание:').click()
+        c.get_by_text('1. ').or_(c.get_by_text('Избор на домоуправител')).first.wait_for()
+        ok('съседът вижда поканата, частите си и колко гласа трябват', c.get_by_text('% от гласовете').count() >= 1 and c.get_by_text('повече от половината от всички').count() == 1, c.locator('article').first.inner_text())
+        shot(c, '9-pokana')
+
         # Спешна обява и лист за таблото
         a.goto(URL + '/app/news')
         a.get_by_role('button', name='+ Обява').click()

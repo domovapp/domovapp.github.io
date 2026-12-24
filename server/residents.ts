@@ -6,10 +6,11 @@ import { fileKey, IMAGES, isRef } from '../src/lib/core/files.ts';
 import { addMonths, isMonth, monthOf, todayIso } from '../src/lib/core/months.ts';
 import { cap, low, unitLabels, unitName } from '../src/lib/core/names.ts';
 import { check, newId, type Op } from '../src/lib/core/ops.ts';
+import { heldOn, itemResult, phase } from '../src/lib/core/assembly.ts';
 import { pollState, tally, voteId } from '../src/lib/core/polls.ts';
 import { monthReport } from '../src/lib/core/report.ts';
 import { residentView } from '../src/lib/core/resident.ts';
-import type { Book, Choice, Doc, Issue, Poll, Post, Ruling } from '../src/lib/core/types.ts';
+import type { Assembly, Book, Choice, Doc, Issue, Poll, Post, Ruling } from '../src/lib/core/types.ts';
 import { attach, type People } from '../src/lib/store/people.ts';
 import { checkPassword, hashPassword, Limiter, setupCode } from './auth.ts';
 import type { BookRow, ResidentKind, Role, Store, User } from './db.ts';
@@ -155,8 +156,8 @@ export function residents(k: Kit) {
 		flush();
 	}
 	const dateBg = (iso: string) => iso.split('-').reverse().join('.');
-	/** Нова обява, допитване или решение в току-що записаните операции. */
-	function announce(bookId: string, before: Book, ops: Op[]) {
+	/** Нова обява, допитване, събрание или решение в току-що записаните операции. */
+	function announce(bookId: string, before: Book, after: Book, ops: Op[]) {
 		for (const op of ops) {
 			if (op.t !== 'put') continue;
 			const isNew = (l: Array<{ id: string }>) => !l.some((x) => x.id === op.r.id);
@@ -179,8 +180,22 @@ export function residents(k: Kit) {
 				const step = i.steps.at(-1);
 				if (i.from && was && step && i.steps.length > was.steps.length) send(bookId, { title: `${say.letter.issueState[step.state]}: ${i.title}`, body: (step.text ?? '').slice(0, 140), mail: step.text || i.title, button: say.letter.open, path: '/home?t=news', tag: i.id }, [i.from]);
 			}
+			if (op.c === 'assemblies') {
+				const a = op.r as Assembly;
+				const was = before.assemblies.find((x) => x.id === a.id);
+				const path = '/home?t=news';
+				const list = (l: Assembly['items']) => l.map((i, n) => `${n + 1}. ${i.title}`).join('\n');
+				if (a.cancelled && !was?.cancelled && was?.posted) tell(bookId, { title: say.letter.meetOff(dateBg(a.on)), body: a.cancelled.reason.slice(0, 140), mail: a.cancelled.reason, button: say.letter.open, path, tag: a.id });
+				else if (a.posted && !was?.posted && phase(a) === 'posted') tell(bookId, { title: say.letter.meet(dateBg(a.on), a.at), body: a.place, mail: `${say.letter.meetBody(a.place, list(a.items))}\n\n${say.letter.meetProxy}`, button: say.letter.open, path, tag: a.id });
+				else if (a.closed && !was?.closed) {
+					const text = say.letter.minutesBody(list(a.items.filter((i) => itemResult(after, a, i)?.passed)));
+					tell(bookId, { title: say.letter.minutes(dateBg(heldOn(a))), body: text.slice(0, 140), mail: text, button: say.letter.open, path, tag: a.id });
+				}
+			}
 			if (op.c === 'rulings' && isNew(before.rulings)) {
 				const r = op.r as Ruling;
+				// Решенията от събрание идват наведнъж, с протокола.
+				if (r.assemblyId) continue;
 				tell(bookId, { title: say.letter.ruling(r.no, r.title), body: (r.text ?? '').slice(0, 140), mail: r.text || r.title, button: say.letter.open, path: '/home?t=news', tag: r.id });
 			}
 		}
@@ -192,6 +207,10 @@ export function residents(k: Kit) {
 		const tomorrow = todayIso(new Date(now.getTime() + 864e5));
 		for (const id of store.bookIds()) {
 			const { book } = k.bookNow(id);
+			for (const a of book.assemblies) {
+				if (phase(a) !== 'posted' || (a.on !== today && a.on !== tomorrow) || a.posted!.date === today || !store.once(`meet|${id}|${a.id}`)) continue;
+				tell(id, { title: say.letter.meetSoon(a.at, a.on === today), body: a.place, mail: `${say.letter.meetBody(a.place, a.items.map((i, n) => `${n + 1}. ${i.title}`).join('\n'))}\n\n${say.letter.meetProxy}`, button: say.letter.open, path: '/home?t=news', tag: a.id });
+			}
 			for (const p of book.polls) {
 				if (pollState(p, today) !== 'open' || p.date === today || (p.until !== today && p.until !== tomorrow) || !store.once(`remind|${id}|${p.id}`)) continue;
 				const missing = new Set(tally(book, p).missing.map((u) => u.id));

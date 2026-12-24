@@ -61,7 +61,7 @@ with sync_playwright() as p:
 
     # Без JavaScript: това виждат търсачките
     ctx, a = tab(java_script_enabled=False)
-    for path, words in (('/', 'Домовата книга на входа'), ('/download', 'На какво ще работи?'), ('/install', 'docker compose up -d'), ('/setup', 'Създайте сградата')):
+    for path, words in (('/', 'Домовата книга на входа'), ('/download', 'На какво ще работи?'), ('/install', 'Server с инсталатор'), ('/setup', 'Създайте сградата')):
         a.goto(URL + path)
         ok(f'{path} има съдържание и без JavaScript', words in a.inner_text('main'))
         head = a.evaluate("() => ({title: document.title, n: document.querySelectorAll('title').length, d: [...document.querySelectorAll('meta[name=description]')].map(m => m.content), c: document.querySelector('link[rel=canonical]')?.href, h1: document.querySelectorAll('h1').length})")
@@ -112,7 +112,7 @@ with sync_playwright() as p:
         return [getComputedStyle(b).color, bg]; }''')
     ok('имената на системите се четат върху фона', seen[0] != seen[1], seen)
     ok('версията е от package.json', f'версия е {VERSION} от' in a.inner_text('.hero'), a.inner_text('.hero'))
-    want = {'Windows': ['Personal в браузъра', 'Server за Windows', 'Server с Docker', 'Personal като програма'], 'NAS': ['Server с Docker'], 'Телефон': ['Personal в браузъра', 'Моята сметка, за съседи']}
+    want = {'Windows': ['Personal в браузъра', 'Server за Windows', 'Server с Docker', 'Personal като програма'], 'Mac': ['Personal в браузъра', 'Server за Mac', 'Server с Docker', 'Personal като програма'], 'Linux': ['Server за Linux', 'Server с Docker', 'Personal в браузъра', 'Personal като програма'], 'NAS': ['Server с Docker'], 'Телефон': ['Personal на телефона', 'Моята сметка, за съседи']}
     for name, rows in want.items():
         a.get_by_role('group', name='Система').get_by_role('button', name=name).click()
         got = names()
@@ -124,14 +124,18 @@ with sync_playwright() as p:
         size = a.evaluate('async u => { const r = await fetch(u); return r.ok ? (await r.arrayBuffer()).byteLength : 0; }', href)
         ok(f'„{name}“ се сваля', size > 20_000, (href, size))
 
-    exe = a.locator('.result', has_text='Server за Windows')
-    ok('инсталаторът е от последното издание в GitHub', exe.get_by_role('link', name='Изтегли .exe').get_attribute('href').endswith('/releases/latest/download/Domovapp-Server-Setup.exe'))
+    for name, file in (('Mac', 'Domovapp-Server-Mac.pkg'), ('Linux', 'Domovapp-Server-Linux-x64.deb'), ('Windows', 'Domovapp-Server-Setup.exe')):
+        a.get_by_role('group', name='Система').get_by_role('button', name=name).click()
+        exe = a.locator('.result', has_text=f'Server за {name}')
+        ok(f'{name}: инсталаторът е от последното издание в GitHub', exe.get_by_role('link', name='Изтегли .').get_attribute('href').endswith(f'/releases/latest/download/{file}'))
 
     # Инсталиране
     exe.get_by_role('link', name='Как се инсталира').click()
     a.wait_for_url('**/install#windows')
-    a.get_by_role('heading', name='Server за Windows').wait_for()
-    ok('стъпките за Windows са четири и са без Docker', a.locator('.step').count() == 4 and 'Docker' not in a.inner_text('.main'))
+    a.get_by_role('heading', name='Server с инсталатор').wait_for()
+    for name, word in (('Mac', 'Open Anyway'), ('Linux', 'sudo apt install'), ('Windows', 'Run anyway')):
+        a.get_by_role('group', name='Система').get_by_role('button', name=name).click()
+        ok(f'{name}: четири стъпки без Docker', a.locator('.step').count() == 4 and word in a.inner_text('.main') and 'Docker' not in a.inner_text('.main'), a.inner_text('.main')[:300])
     a.get_by_role('button', name='Server с Docker').click()
     a.get_by_role('group', name='Система').get_by_role('button', name='Windows').click()
     ok('на Windows са пет стъпки с Docker Desktop', a.locator('.step').count() == 5 and 'Docker Desktop' in a.locator('.step').first.inner_text())
@@ -146,8 +150,9 @@ with sync_playwright() as p:
         ok('командата се копира', a.evaluate('navigator.clipboard.readText()') == 'domovapp.github.io/start')
     a.goto(URL + '/install#phone')
     a.reload()
-    a.get_by_role('heading', name='На телефона').wait_for()
+    a.get_by_role('heading', name='На телефона', exact=True).wait_for()
     ok('/install#phone отваря стъпките за телефон', a.locator('.step').count() == 3)
+    ok('на компютър има код за телефона', a.get_by_role('img', name='Код с адреса').count() == 1)
 
     # Настройване
     a.goto(URL + '/setup')
@@ -242,6 +247,39 @@ with sync_playwright() as p:
     server.shutdown()
     server.server_close()
     ok('без интернет сайтът се отваря от запазеното', 'Domovapp: безплатна' in a.goto(here + '/').text())
+    ctx.close()
+
+    # Инсталиране на телефона. Самият въпрос на Chrome не се вижда тук, затова събитието е подменено.
+    IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1'
+    ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
+    phone = {'viewport': {'width': 390, 'height': 800}, 'service_workers': 'block'}
+    ctx, a = tab(**phone, user_agent=IPHONE)
+    a.goto(URL + '/start')
+    card = a.get_by_role('region', name='Сложете Domovapp на телефона')
+    card.wait_for()
+    ok('iPhone: три стъпки на началния екран на приложението', card.locator('li').count() == 3 and 'Към началния екран' in card.inner_text())
+    ok('iPhone: нищо не излиза встрани', a.evaluate('document.documentElement.scrollWidth') <= 390)
+    card.get_by_role('button', name='По-късно').click()
+    a.reload()
+    a.get_by_role('link', name='Нова етажна собственост').wait_for()
+    ok('„По-късно“ се помни', card.count() == 0)
+    a.goto(URL + '/install')
+    a.get_by_role('heading', name='На телефона', exact=True).wait_for()
+    ok('страницата за инсталиране познава телефона', card.count() == 1 and card.get_by_role('button', name='По-късно').count() == 0)
+    ctx.close()
+    ctx, a = tab(**phone, user_agent=ANDROID)
+    a.goto(URL + '/start')
+    card = a.get_by_role('region', name='Сложете Domovapp на телефона')
+    card.wait_for()
+    a.evaluate("() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = async () => { window.asked = 1; dispatchEvent(new Event('appinstalled')); return { outcome: 'accepted' }; }; dispatchEvent(e); }")
+    card.get_by_role('button', name='Инсталирай').click()
+    a.get_by_text('Иконата на Domovapp е при другите приложения').wait_for()
+    ok('Android: инсталира се с един бутон', a.evaluate('window.asked') == 1)
+    ctx.close()
+    ctx, a = tab(**phone, user_agent=ANDROID.replace('; K)', '; K; wv)') + ' Viber/25')
+    a.goto(URL + '/start')
+    a.get_by_text('Отваряне в браузъра').wait_for()
+    ok('вътре във Viber казва да се отвори в браузъра', True)
     ctx.close()
 
     ok('няма липсващи файлове', not missing, missing[:3])

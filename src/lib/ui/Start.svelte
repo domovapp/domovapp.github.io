@@ -10,6 +10,7 @@
 	import { session } from '#lib/store/session.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
+	import InstallApp from '#lib/ui/InstallApp.svelte';
 	import { dateBg } from '#lib/ui/labels.ts';
 
 	let books = $state<StoredBook[]>([]);
@@ -80,6 +81,7 @@
 	{/if}
 
 	{#if error}<p class="notice err">{error}</p>{/if}
+	<div class="install"><InstallApp /></div>
 
 	{#if pending}
 		<section class="card stack">
@@ -110,6 +112,9 @@
 </div>
 
 <style>
+	.install:not(:empty) {
+		margin-top: 16px;
+	}
 	.top {
 		margin-bottom: 20px;
 	}

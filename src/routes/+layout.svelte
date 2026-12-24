@@ -13,6 +13,7 @@
 	import { SERVER, whenExpired } from '#lib/store/remote.ts';
 	import { session } from '#lib/store/session.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
+	import '#lib/ui/install.svelte.ts';
 	import { applyUpdate } from '#lib/ui/update.ts';
 	import UserBar from '#lib/ui/UserBar.svelte';
 

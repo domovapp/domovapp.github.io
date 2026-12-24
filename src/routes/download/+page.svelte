@@ -4,7 +4,7 @@
 	import Get from '#lib/site/Get.svelte';
 	import Icon from '#lib/site/Icon.svelte';
 	import type { IconName } from '#lib/site/icons.ts';
-	import { EXE, REPO, YAML } from '#lib/site/pages.ts';
+	import { REPO, SETUP, YAML } from '#lib/site/pages.ts';
 	import Systems from '#lib/site/Systems.svelte';
 	import { mySystem, SYSTEMS, type System } from '#lib/site/system.ts';
 	import { site } from '#lib/texts/index.ts';
@@ -22,12 +22,12 @@
 	});
 
 	const [win, mac, linux, nas, phone] = systems;
-	const files: Array<{ icon: IconName; name: string; for: Array<{ name: string; icon: IconName }>; link?: [string, string]; note?: string }> = [
-		{ icon: 'browser', name: d.web.title, for: [win, mac, linux, phone], link: [resolve('/start'), 'domovapp.github.io/start'] },
+	const files: Array<{ icon: IconName; name: string; for: Array<{ name: string; icon: IconName }>; links?: Array<[string, string]>; note?: string }> = [
+		{ icon: 'browser', name: d.web.title, for: [win, mac, linux, phone], links: [[resolve('/start'), 'domovapp.github.io/start']] },
 		{ icon: 'app-window', name: d.app.title, for: [{ ...win, name: 'Windows .exe' }, { ...mac, name: 'Mac .dmg' }, { ...linux, name: 'Linux .AppImage' }], note: d.app.where },
-		{ icon: 'desktop', name: d.exe.title, for: [win], link: [EXE, 'Domovapp-Server-Setup.exe'], note: d.exe.where },
-		{ icon: 'hard-drives', name: d.docker.title, for: [linux, nas, win, mac], link: [YAML, 'compose.yaml'], note: d.docker.where },
-		{ icon: 'file-code', name: d.node.title, for: [win, mac, linux], link: [`${REPO}/archive/refs/heads/main.zip`, d.node.file], note: d.node.where }
+		{ icon: 'desktop', name: d.server.all, for: [win, mac, linux], links: [[SETUP.Windows, 'Windows .exe'], [SETUP.Mac, 'Mac .pkg'], [SETUP.Linux, 'Linux .deb'], [SETUP.arm, 'Linux ARM .deb']], note: d.server.where },
+		{ icon: 'hard-drives', name: d.docker.title, for: [linux, nas, win, mac], links: [[YAML, 'compose.yaml']], note: d.docker.where },
+		{ icon: 'file-code', name: d.node.title, for: [win, mac, linux], links: [[`${REPO}/archive/refs/heads/main.zip`, d.node.file]], note: d.node.where }
 	];
 	const help = $derived([
 		{ text: d.help.empty, img: 'brand/sheet-empty.svg', file: 'shablon/domovapp-shablon.xlsx', label: `Excel, ${data.sizes.empty}` },
@@ -62,9 +62,9 @@
 					<tr>
 						<th scope="row"><span class="name"><span class="tile small"><Icon name={f.icon} size={25} /></span>{f.name}</span></th>
 						<td data-l={d.all.system}><span class="for">{#each f.for as s (s.name)}<span><Icon name={s.icon} size={22} />{s.name}</span>{/each}</span></td>
-						<td data-l={d.all.from}>{#if f.link}<a href={f.link[0]}>{f.link[1]}</a>{f.note ? `, ${f.note}` : ''}{:else}{f.note}{/if}</td>
+						<td data-l={d.all.from}>{#if f.links}{#each f.links as l, i (l[0])}{i ? ', ' : ''}<a href={l[0]}>{l[1]}</a>{/each}{f.note ? `, ${f.note}` : ''}{:else}{f.note}{/if}</td>
 						<td data-l={d.all.state}>
-							{#if f.link}<span class="st ok"><Icon name="check-circle" size={24} tone="deep" />{d.ready}</span>{:else}<span class="st soft"><Icon name="wrench" size={24} tone="quiet" />{d.soon}</span>{/if}
+							{#if f.links}<span class="st ok"><Icon name="check-circle" size={24} tone="deep" />{d.ready}</span>{:else}<span class="st soft"><Icon name="wrench" size={24} tone="quiet" />{d.soon}</span>{/if}
 						</td>
 					</tr>
 				{/each}

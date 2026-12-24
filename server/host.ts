@@ -6,6 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { networkInterfaces } from 'node:os';
 import { join, resolve } from 'node:path';
 import { getSetting, newSettings, setSetting } from './settings.ts';
 import { say } from './texts.ts';
@@ -97,10 +98,10 @@ async function start() {
 const restart = () => (stop(), start());
 
 /** Адресът за браузъра на този компютър; при първото влизане е с попълнен код. */
-async function address(): Promise<string | null> {
+async function address(host = 'localhost'): Promise<string | null> {
 	const s = await get('/api/session');
 	if (!s) return null;
-	const home = `http://localhost:${port()}`;
+	const home = `http://${host}:${port()}`;
 	return s.setup && existsSync(place.code) ? `${home}/login#kod=${readFileSync(place.code, 'utf8').trim()}` : `${home}/`;
 }
 
@@ -196,11 +197,12 @@ async function cloudflared(): Promise<string> {
 		if (!r.ok) throw new Error(`${url}: ${r.status}`);
 		return r;
 	};
-	const latest = (await (await load('https://api.github.com/repos/cloudflare/cloudflared/releases/latest')).json()) as { assets: { name: string; digest?: string; browser_download_url: string }[] };
-	const asset = latest.assets.find((x) => x.name === name);
-	if (!asset?.digest) throw new Error(w.badFile);
-	const bytes = Buffer.from(await (await load(asset.browser_download_url)).arrayBuffer());
-	if (asset.digest !== `sha256:${createHash('sha256').update(bytes).digest('hex')}`) throw new Error(w.badFile);
+	const repo = 'cloudflare/cloudflared/releases/latest';
+	const bytes = Buffer.from(await (await load(`https://github.com/${repo}/download/${name}`)).arrayBuffer());
+	// Списъкът на GitHub има ограничение за брой питания от един адрес; тогава остава сигурната връзка до самия файл.
+	const list = (await load(`https://api.github.com/repos/${repo}`).then((r) => r.json()).catch(() => null)) as { assets: { name: string; digest?: string }[] } | null;
+	const digest = list?.assets.find((x) => x.name === name)?.digest;
+	if (digest && digest !== `sha256:${createHash('sha256').update(bytes).digest('hex')}`) throw new Error(w.badFile);
 	mkdirSync(place.tools, { recursive: true });
 	if (mac) {
 		writeFileSync(`${exe}.tgz`, bytes);
@@ -266,7 +268,8 @@ const ADMIN: Record<string, () => unknown> = {
 		if (arg !== 'da' && arg !== 'ne') throw new Error('mrezha da | mrezha ne');
 		openLan(arg === 'da');
 		await restart();
-		console.log(w.lan(arg === 'da', port()));
+		const ips = Object.values(networkInterfaces()).flatMap((x) => x ?? []).filter((x) => x.family === 'IPv4' && !x.internal && !/^(172\.17\.|169\.254\.)/.test(x.address));
+		console.log(arg === 'da' ? w.lan(await Promise.all(ips.map((x) => address(x.address)))) : w.here);
 	},
 	parola: () => person(what, arg),
 	telefon: () => person(what, arg)

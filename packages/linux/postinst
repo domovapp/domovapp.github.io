@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+[ "$1" = configure ] || exit 0
+getent passwd domovapp >/dev/null || useradd --system --user-group --home-dir /var/lib/domovapp --no-create-home --shell /usr/sbin/nologin domovapp
+mkdir -p /var/lib/domovapp
+chown domovapp:domovapp /var/lib/domovapp
+chmod 700 /var/lib/domovapp
+# В контейнер няма systemd: файловете са сложени, а услугата се пуска на истинска машина.
+if [ -d /run/systemd/system ]; then
+	systemctl daemon-reload
+	systemctl enable domovapp >/dev/null 2>&1
+	domovapp nastroi || echo 'Файловете са сложени, но сървърът не тръгна. Вижте: journalctl -u domovapp'
+fi

@@ -2,20 +2,24 @@
 
 Това, което не може да се провери без истинска машина. Само с измислени данни.
 
-## Сървърът на Windows
+## Сървърът
 
-Свалете `Domovapp-Server-Setup.exe` от [последното издание](https://github.com/domovapp/domovapp.github.io/releases/latest), отворете го и направете първия профил. После менюто „Старт“, „Domovapp“, „Проба от телефон“: дава адрес, който завършва на `trycloudflare.com` и работи, докато прозорецът е отворен.
+Сложете го с инсталатора за своята система ([docs/server.md](server.md)) и направете първия профил. После:
 
-## Сървърът на Linux
+- **Windows:** меню „Старт“, „Domovapp“, „Проба от телефон“;
+- **Mac:** „Applications“, папка „Domovapp“, „Проба от телефон“;
+- **Linux:** `sudo domovapp proba`.
 
-На чиста Linux машина (Ubuntu, Debian), която има интернет. Входящ порт не се отваря. За виртуална машина: 2 ядра, 2 GB памет, 25 GB диск.
+Дава адрес, който завършва на `trycloudflare.com` и работи, докато прозорецът е отворен. Входящ порт не се отваря.
+
+**С Docker** на чиста Linux машина (за виртуална: 2 ядра, 2 GB памет, 25 GB диск):
 
 ```
 curl -fsSLO https://raw.githubusercontent.com/domovapp/domovapp.github.io/main/scripts/proba.sh
 sh proba.sh
 ```
 
-Накрая пише адрес, който завършва на `trycloudflare.com`, и код за първото влизане. Адресът е временен: ако тунелът тръгне наново, пуснете `sh proba.sh` пак и ще напише новия. `sh proba.sh spri` спира, `sh proba.sh izchisti` трие всичко.
+Накрая пише адреса и кода за първото влизане. Ако тунелът тръгне наново, пуснете `sh proba.sh` пак и ще напише новия адрес. `sh proba.sh spri` спира, `sh proba.sh izchisti` трие всичко.
 
 ## Какво се пробва
 

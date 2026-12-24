@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+[ -d /run/systemd/system ] && systemctl daemon-reload || true
+# Книгата на входа не се трие мълчаливо, дори с purge.
+if [ "$1" = purge ]; then
+	rm -rf /var/cache/domovapp
+	[ -d /var/lib/domovapp ] && echo 'Данните на входа са запазени в /var/lib/domovapp, а настройките в /etc/domovapp.' || true
+fi

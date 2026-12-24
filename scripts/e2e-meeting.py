@@ -67,6 +67,8 @@ with sync_playwright() as p:
         return text
 
     a.goto(URL + '/import/excel')
+    # Файл, избран преди страницата да е оживяла, се губи (хваща се на бавна машина).
+    a.wait_for_load_state('networkidle')
     a.locator('input[type=file]').set_input_files(ROOT / 'static/shablon/domovapp-primer-popalnen.xlsx')
     a.get_by_role('button', name='Внеси 14 имота').click()
     a.wait_for_url('**/app')

@@ -17,7 +17,14 @@ export interface Head {
 	title: string;
 	description: string;
 }
-/** Инсталаторът за Windows: винаги от последното издание. Прави го .github/workflows/windows.yml. */
-export const EXE = `${REPO}/releases/latest/download/Domovapp-Server-Setup.exe`;
+const LATEST = `${REPO}/releases/latest/download/`;
+/** Инсталаторите на Server: винаги от последното издание. Прави ги .github/workflows/installers.yml. */
+export const SETUP = {
+	Windows: `${LATEST}Domovapp-Server-Setup.exe`,
+	/** Празно: още не е минал пробата на истински Mac. После: `${LATEST}Domovapp-Server-Mac.pkg`. */
+	Mac: '',
+	Linux: `${LATEST}Domovapp-Server-Linux-x64.deb`,
+	arm: `${LATEST}Domovapp-Server-Linux-arm64.deb`
+} as const satisfies Record<string, string>;
 /** Готовият файл за Docker. */
 export const YAML = 'https://raw.githubusercontent.com/domovapp/domovapp.github.io/main/compose.yaml';

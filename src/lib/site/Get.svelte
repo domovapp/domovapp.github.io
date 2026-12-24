@@ -3,7 +3,7 @@
 	import { site } from '#lib/texts/index.ts';
 	import Icon from './Icon.svelte';
 	import type { IconName } from './icons.ts';
-	import { EXE, YAML } from './pages.ts';
+	import { SETUP, YAML } from './pages.ts';
 	import type { System } from './system.ts';
 
 	/** Какво се взема за избраната система. */
@@ -19,17 +19,19 @@
 		goIcon?: IconName;
 		/** Кои стъпки отваря „Как се инсталира“. */
 		how?: string;
+		/** Още един файл за същото: ARM машините. */
+		more?: [string, string];
 	}
 	const web = (text: string): Row => ({ icon: 'browser', title: d.web.title, text, href: resolve('/start'), go: d.web.go, goIcon: 'arrow-right', how: 'personal' });
 	const app = (name: string, ext: string): Row => ({ icon: 'app-window', title: d.app.title, text: d.app.text(name, ext) });
 	const docker = (text: string): Row => ({ icon: 'hard-drives', title: d.docker.title, text, href: YAML, go: d.docker.go, goIcon: 'download-simple', how: 'docker' });
-	const exe: Row = { icon: 'desktop', title: d.exe.title, text: d.exe.text, href: EXE, go: d.exe.go, goIcon: 'download-simple', how: 'windows' };
+	const server = (os: 'Windows' | 'Mac' | 'Linux', icon: IconName): Row => ({ icon, title: d.server.title(os), text: d.server[os], href: SETUP[os] || undefined, go: d.server.go[os], goIcon: 'download-simple', how: os.toLowerCase(), more: os === 'Linux' ? [SETUP.arm, d.server.arm] : undefined });
 	const ROWS: Record<System, Row[]> = {
-		Windows: [web(d.web.Windows), exe, docker(d.docker.desktop), app('Windows', '.exe')],
-		Mac: [web(d.web.Mac), app('Mac', '.dmg'), docker(d.docker.desktop)],
-		Linux: [docker(d.docker.Linux), web(d.web.Linux), app('Linux', '.AppImage')],
+		Windows: [web(d.web.Windows), server('Windows', 'desktop'), docker(d.docker.desktop), app('Windows', '.exe')],
+		Mac: [web(d.web.Mac), server('Mac', 'laptop'), docker(d.docker.desktop), app('Mac', '.dmg')],
+		Linux: [server('Linux', 'terminal-window'), docker(d.docker.Linux), web(d.web.Linux), app('Linux', '.AppImage')],
 		NAS: [docker(d.docker.nas)],
-		phone: [web(d.web.phone), { icon: 'user-circle', title: d.mine.title, text: d.mine.text, href: `${resolve('/install')}#phone`, go: d.mine.go, goIcon: 'arrow-right' }]
+		phone: [{ ...web(d.web.phone), title: d.web.onPhone, how: 'phone' }, { icon: 'user-circle', title: d.mine.title, text: d.mine.text, href: `${resolve('/install')}#phone`, go: d.mine.go, goIcon: 'arrow-right' }]
 	};
 </script>
 
@@ -44,6 +46,7 @@
 			{#if r.href && r.goIcon}
 				<div class="act">
 					<a class="go" href={r.href}><Icon name={r.goIcon} size={22} tone="light" />{r.go}</a>
+					{#if r.more}<a class="how" href={r.more[0]}>{r.more[1]}</a>{/if}
 					{#if r.how}<a class="how" href="{resolve('/install')}#{r.how}">{d.how}</a>{/if}
 				</div>
 			{/if}

@@ -1,4 +1,4 @@
-/** Файлът с настройките на Windows: редове КЛЮЧ=стойност и бележки с #. Другите редове не се пипат. */
+/** Файлът с настройките на инсталирания сървър: редове КЛЮЧ=стойност и бележки с #. Другите редове не се пипат. */
 const line = (key: string) => new RegExp(`^[ \\t]*${key}[ \\t]*=(.*)$`, 'm');
 
 export const getSetting = (text: string, key: string): string => line(key).exec(text)?.[1].trim() ?? '';
@@ -11,8 +11,8 @@ export function setSetting(text: string, key: string, value: string | null): str
 	return `${text}${text === '' || text.endsWith('\n') ? '' : '\n'}${key}=${value}\n`;
 }
 
-export const newSettings = (port: number) => `# Настройки на Domovapp Server.
-# След промяна рестартирайте услугата „Domovapp Server“ или компютъра.
+export const newSettings = (port: number, backup: string) => `# Настройки на Domovapp Server.
+# Важат след рестарт на сървъра или на компютъра.
 
 PORT=${port}
 HOST=127.0.0.1
@@ -21,5 +21,5 @@ HOST=127.0.0.1
 # PUBLIC_URL=https://vhod.example.com
 
 # Второ място за нощния архив и файловете, например външен диск:
-# BACKUP_DIR=D:\\Domovapp-arhiv
+# BACKUP_DIR=${backup}
 `;

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Domovapp
+Comment=Домовата книга на входа
+Exec=domovapp otvori
+Icon=domovapp
+Categories=Office;Finance;

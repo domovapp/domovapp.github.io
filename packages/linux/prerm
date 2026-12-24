@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+if [ -d /run/systemd/system ]; then
+	systemctl stop domovapp || true
+	[ "$1" = remove ] && systemctl disable domovapp >/dev/null 2>&1 || true
+fi

@@ -23,6 +23,7 @@
 	import MeetCard from '#lib/ui/MeetCard.svelte';
 	import Me, { type Info } from '#lib/ui/Me.svelte';
 	import MonthReport from '#lib/ui/MonthReport.svelte';
+	import InstallApp from '#lib/ui/InstallApp.svelte';
 	import PayInfo from '#lib/ui/PayInfo.svelte';
 	import PollResult from '#lib/ui/PollResult.svelte';
 	import { showTheme } from '#lib/ui/theme.ts';
@@ -146,6 +147,7 @@
 				<p class="muted">{units.map((u) => unitLabel(v!.book, u)).join(', ')}</p>
 				<p class="big num">{balance < 0 ? h.owe(sum(-balance)) : exempt ? h.exempt : balance > 0 ? h.ahead(sum(balance)) : h.even}</p>
 			</section>
+			<InstallApp />
 			{#if meeting}<button class="notice ask" onclick={() => go('news')}>{t.meet.title}: {when(meeting.a)}</button>{/if}
 			{#if waiting}<button class="notice ask" onclick={() => go('news')}>{n.dash(waiting)}. {h.voteNow}</button>{/if}
 			{#if v.book.settings.pay?.on && !exempt}

@@ -1,0 +1,298 @@
+/**
+ * Domovapp Server като програма на компютъра: това, което инсталаторите за Windows, Mac и Linux и хората с команден ред
+ * правят с него. На Mac и Linux командата е domovapp, на Windows: "C:\Program Files\Domovapp\domovapp.cmd".
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { networkInterfaces } from 'node:os';
+import { join, resolve } from 'node:path';
+import { getSetting, newSettings, setSetting } from './settings.ts';
+import { say } from './texts.ts';
+
+const w = say.host;
+const app = resolve(import.meta.dirname, '..');
+const win = process.platform === 'win32';
+const mac = process.platform === 'darwin';
+const SERVICE = win ? 'Domovapp' : mac ? 'io.github.domovapp.server' : 'domovapp';
+const USER = mac ? '_domovapp' : 'domovapp';
+const PLIST = `/Library/LaunchDaemons/${SERVICE}.plist`;
+
+/** Къде стои всичко, което не е програмата. */
+const place = (() => {
+	if (process.platform === 'linux')
+		return { file: '/etc/domovapp/nastroyki.txt', data: '/var/lib/domovapp', code: '/run/domovapp/kod.txt', tools: '/var/cache/domovapp', log: 'journalctl -u domovapp' };
+	const root = win ? join(process.env.ProgramData || 'C:\\ProgramData', 'Domovapp') : '/Library/Application Support/Domovapp';
+	return { file: join(root, 'nastroyki.txt'), data: join(root, 'danni'), code: join(root, 'vhod', 'kod.txt'), tools: root, log: join(root, 'danni', 'server.log') };
+})();
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const key = () => new Promise<void>((r) => process.stdin.once('data', () => r()).once('end', () => r()));
+const settings = () => (existsSync(place.file) ? readFileSync(place.file, 'utf8') : '');
+const save = (name: string, value: string | null) => writeFileSync(place.file, setSetting(settings(), name, value));
+const port = () => Number(getSetting(settings(), 'PORT') || 8080);
+
+let journal = '';
+function log(text: string) {
+	if (journal) appendFileSync(journal, `${new Date().toISOString()} ${text}\n`);
+	else console.log(text);
+}
+/** ok: приетите резултати; null — всеки. */
+function run(ok: number[] | null, cmd: string, ...args: string[]): number {
+	const r = spawnSync(cmd, args, { windowsHide: true });
+	const code = r.status ?? -1;
+	if (journal) log(`${cmd} ${args.join(' ')} → ${code}`);
+	if (ok && !ok.includes(code)) throw new Error(`${cmd} ${args.join(' ')}: ${code} ${r.error?.message ?? ''} ${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim()}`);
+	return code;
+}
+
+/** Порт, който никой не ползва; 8080 често е зает от друга програма. */
+async function freePort(): Promise<number> {
+	const free = (p: number, host: string) =>
+		new Promise<number>((done) => {
+			const s = createServer();
+			s.once('error', () => done(0));
+			s.listen({ port: p, host, exclusive: true }, () => {
+				const got = (s.address() as { port: number }).port;
+				s.close(() => done(got));
+			});
+		});
+	for (const p of [8080, 8090, 8181, 8765, 0]) {
+		const got = (await free(p, '0.0.0.0')) && (await free(p, '127.0.0.1'));
+		if (got) return got;
+	}
+	throw new Error(w.noPort);
+}
+
+const get = (path: string) =>
+	fetch(`http://127.0.0.1:${port()}${path}`)
+		.then((r) => r.json() as Promise<{ ok?: boolean; setup?: boolean }>)
+		.catch(() => null);
+async function alive(seconds: number): Promise<boolean> {
+	for (let i = 0; i < seconds * 2; i++) {
+		if ((await get('/api/health'))?.ok) return true;
+		await sleep(500);
+	}
+	return false;
+}
+
+function stop() {
+	if (win) run(null, 'net', 'stop', SERVICE);
+	else if (!mac) run(null, 'systemctl', 'stop', SERVICE);
+	else {
+		run(null, 'launchctl', 'bootout', `system/${SERVICE}`);
+		// bootout се връща, преди сървърът да е свършил.
+		for (let i = 0; i < 40 && run(null, 'launchctl', 'print', `system/${SERVICE}`) === 0; i++) run(null, 'sleep', '0.5');
+	}
+}
+async function start() {
+	if (win) run([0, 2], 'net', 'start', SERVICE);
+	else if (!mac) run([0], 'systemctl', 'start', SERVICE);
+	else {
+		run(null, 'launchctl', 'enable', `system/${SERVICE}`);
+		run([0], 'launchctl', 'bootstrap', 'system', PLIST);
+	}
+	if (!(await alive(60))) throw new Error(w.silent(place.log));
+}
+const restart = () => (stop(), start());
+
+/** Адресът за браузъра на този компютър; при първото влизане е с попълнен код. */
+async function address(host = 'localhost'): Promise<string | null> {
+	const s = await get('/api/session');
+	if (!s) return null;
+	const home = `http://${host}:${port()}`;
+	return s.setup && existsSync(place.code) ? `${home}/login#kod=${readFileSync(place.code, 'utf8').trim()}` : `${home}/`;
+}
+
+/** Домашната мрежа: сървърът слуша и за нея, а на Windows се отваря и защитната стена. */
+function openLan(on: boolean) {
+	save('HOST', on ? '0.0.0.0' : '127.0.0.1');
+	if (!win) return;
+	run(null, 'netsh', 'advfirewall', 'firewall', 'delete', 'rule', `name=${SERVICE} Server`);
+	if (on) run([0], 'netsh', 'advfirewall', 'firewall', 'add', 'rule', `name=${SERVICE} Server`, 'dir=in', 'action=allow', 'protocol=TCP', `localport=${port()}`, 'profile=private,domain');
+}
+
+/** Само на Windows: на Mac и Linux услугата идва с пакета. */
+function windowsService() {
+	const who = `NT SERVICE\\${SERVICE}`;
+	const bin = `"${join(app, 'Domovapp.exe')}" usluga`;
+	const has = run(null, 'sc.exe', 'query', SERVICE) === 0;
+	run([0], 'sc.exe', has ? 'config' : 'create', SERVICE, 'binPath=', bin, 'start=', 'auto', 'obj=', who, 'DisplayName=', 'Domovapp Server');
+	run([0], 'sc.exe', 'description', SERVICE, w.about);
+	run([0], 'sc.exe', 'failure', SERVICE, 'reset=', '86400', 'actions=', 'restart/5000/restart/60000/restart/60000');
+
+	// Данните вижда само услугата и администраторът на компютъра, а не всеки, който ползва компютъра.
+	const [system, admins, users] = ['*S-1-5-18', '*S-1-5-32-544', '*S-1-5-32-545'];
+	run([0], 'icacls', place.tools, '/inheritance:r', '/grant:r', `${system}:(OI)(CI)F`, `${admins}:(OI)(CI)F`, `${users}:(OI)(CI)RX`, `${who}:(OI)(CI)RX`);
+	run([0], 'icacls', place.data, '/inheritance:r', '/grant:r', `${system}:(OI)(CI)F`, `${admins}:(OI)(CI)F`, `${who}:(OI)(CI)M`);
+	run([0], 'icacls', resolve(place.code, '..'), '/grant:r', `${who}:(OI)(CI)M`);
+}
+
+/** Вика го инсталаторът: и при първо слагане, и при обновяване. На Windows lan идва от отметката, иначе остава каквото е. */
+async function setup(lan?: boolean) {
+	const dirs = [resolve(place.file, '..'), place.data, resolve(place.code, '..'), place.tools];
+	for (const d of dirs) mkdirSync(d, { recursive: true });
+	journal = join(place.tools, 'instalirane.log');
+	log(`Domovapp Server, ${process.platform} ${process.arch}`);
+	stop();
+	if (!existsSync(place.file)) writeFileSync(place.file, newSettings(await freePort(), win ? 'D:\\Domovapp-arhiv' : mac ? '/Volumes/Disk/domovapp' : '/mnt/disk/domovapp'));
+	if (win) {
+		openLan(!!lan);
+		windowsService();
+	} else {
+		chmodSync(place.file, 0o644);
+		if (mac) for (const d of [place.data, resolve(place.code, '..')]) run([0], 'chown', '-R', USER, d);
+		if (mac) chmodSync(place.data, 0o700);
+	}
+	await start();
+	journal = '';
+	log(w.ready((await address()) ?? ''));
+	if (!win && getSetting(settings(), 'HOST') === '127.0.0.1') log(w.localOnly);
+}
+
+function remove() {
+	stop();
+	if (win) {
+		run(null, 'sc.exe', 'delete', SERVICE);
+		run(null, 'netsh', 'advfirewall', 'firewall', 'delete', 'rule', `name=${SERVICE} Server`);
+	} else if (mac) {
+		for (const x of [PLIST, '/Applications/Domovapp', '/usr/local/bin/domovapp', join(place.tools, 'cloudflared'), app]) rmSync(x, { recursive: true, force: true });
+		run(null, 'pkgutil', '--forget', SERVICE);
+		console.log(w.kept(resolve(place.data, '..')));
+	} else console.log(w.apt);
+}
+
+/** Файлът се отваря в Notepad или в редактора на терминала. Notepad на Windows 11 не казва кога е затворен, затова чакаме Enter. */
+async function edit() {
+	if (win) {
+		spawn('notepad.exe', [place.file], { detached: true, stdio: 'ignore' }).unref();
+		console.log(w.edit);
+		await key();
+	} else spawnSync(process.env.EDITOR || 'nano', [place.file], { stdio: 'inherit' });
+	await restart();
+	console.log(w.ready(getSetting(settings(), 'PUBLIC_URL') || `http://localhost:${port()}`));
+	if (win) await sleep(4000);
+}
+
+const id = (flag: string) => Number(spawnSync('id', [flag, USER]).stdout?.toString().trim() || NaN);
+/** На Mac и Linux: от името на сървъра, а не на root, за да не останат файлове, които той не може да пише. */
+const asServer = () => (win ? {} : { uid: id('-u'), gid: id('-g') });
+
+/** Нова парола или изгубен телефон: командите са в main.ts. */
+function person(what: string, mail: string): never {
+	const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', `--env-file-if-exists=${place.file}`, join(app, 'server', 'main.ts'), what, mail], { cwd: app, stdio: 'inherit', env: { ...process.env, DATA_DIR: place.data }, ...asServer() });
+	process.exit(r.status ?? 1);
+}
+
+/** Програмата на Cloudflare от официалното ѝ място; отпечатъкът се сравнява с обявения в GitHub. */
+async function cloudflared(): Promise<string> {
+	const exe = join(place.tools, win ? 'cloudflared.exe' : 'cloudflared');
+	if (existsSync(exe)) return exe;
+	console.log(w.fetching);
+	const arch = process.arch === 'arm64' ? 'arm64' : 'amd64';
+	const name = win ? 'cloudflared-windows-amd64.exe' : mac ? `cloudflared-darwin-${arch}.tgz` : `cloudflared-linux-${arch}`;
+	const load = async (url: string) => {
+		const r = await fetch(url, { headers: { 'User-Agent': 'domovapp' } });
+		if (!r.ok) throw new Error(`${url}: ${r.status}`);
+		return r;
+	};
+	const repo = 'cloudflare/cloudflared/releases/latest';
+	const bytes = Buffer.from(await (await load(`https://github.com/${repo}/download/${name}`)).arrayBuffer());
+	// Списъкът на GitHub има ограничение за брой питания от един адрес; тогава остава сигурната връзка до самия файл.
+	const list = (await load(`https://api.github.com/repos/${repo}`).then((r) => r.json()).catch(() => null)) as { assets: { name: string; digest?: string }[] } | null;
+	const digest = list?.assets.find((x) => x.name === name)?.digest;
+	if (digest && digest !== `sha256:${createHash('sha256').update(bytes).digest('hex')}`) throw new Error(w.badFile);
+	mkdirSync(place.tools, { recursive: true });
+	if (mac) {
+		writeFileSync(`${exe}.tgz`, bytes);
+		run([0], 'tar', '-xzf', `${exe}.tgz`, '-C', place.tools, 'cloudflared');
+		rmSync(`${exe}.tgz`);
+	} else writeFileSync(exe, bytes);
+	if (!win) chmodSync(exe, 0o755);
+	return exe;
+}
+
+async function trial() {
+	const exe = await cloudflared();
+	const before = getSetting(settings(), 'PUBLIC_URL');
+	// Останал от прекъсната проба адрес не се връща.
+	const back = before.includes('trycloudflare.com') ? '' : before;
+	console.log(w.waiting);
+	const tunnel = spawn(exe, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port()}`], { cwd: place.tools, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true, env: { ...process.env, ...(win ? {} : { HOME: place.tools }) }, ...asServer() });
+	process.once('exit', () => tunnel.kill());
+	const url = await new Promise<string>((done, fail) => {
+		let all = '';
+		const late = setTimeout(() => fail(new Error(w.noTunnel)), 60_000);
+		tunnel.stderr.on('data', (d: Buffer) => {
+			all = (all + d).slice(-20_000);
+			const hit = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/.exec(all);
+			if (hit) {
+				clearTimeout(late);
+				done(hit[0]);
+			}
+		});
+		tunnel.once('error', fail);
+		tunnel.once('exit', () => fail(new Error(w.noTunnel)));
+	});
+	let ended = false;
+	const end = async () => {
+		if (ended) return;
+		ended = true;
+		console.log(w.closing);
+		save('PUBLIC_URL', back || null);
+		tunnel.kill();
+		await restart();
+		process.exit(0);
+	};
+	// Enter, Ctrl+C или затваряне на прозореца.
+	for (const s of ['SIGINT', 'SIGHUP', 'SIGTERM', 'SIGBREAK'] as const) if (win || s !== 'SIGBREAK') process.on(s, () => void end());
+	tunnel.once('exit', () => void end());
+	save('PUBLIC_URL', url);
+	await restart();
+	console.log(w.trial(url));
+	process.stdin.once('data', () => void end()).once('end', () => void end());
+	await new Promise(() => {});
+}
+
+const [what = '', arg = ''] = process.argv.slice(2);
+/** Имат нужда от права на администратор. */
+const ADMIN: Record<string, () => unknown> = {
+	nastroi: () => setup(arg === 'mrezha'),
+	mahni: remove,
+	spri: stop,
+	pusni: start,
+	proba: trial,
+	nastroyki: edit,
+	mrezha: async () => {
+		if (arg !== 'da' && arg !== 'ne') throw new Error('mrezha da | mrezha ne');
+		openLan(arg === 'da');
+		await restart();
+		const ips = Object.values(networkInterfaces()).flatMap((x) => x ?? []).filter((x) => x.family === 'IPv4' && !x.internal && !/^(172\.17\.|169\.254\.)/.test(x.address));
+		console.log(arg === 'da' ? w.lan(await Promise.all(ips.map((x) => address(x.address)))) : w.here);
+	},
+	parola: () => person(what, arg),
+	telefon: () => person(what, arg)
+};
+try {
+	if (what === 'adres' || what === 'otvori') {
+		const url = await address();
+		if (!url) throw new Error(w.silent(place.log));
+		if (what === 'adres') console.log(url);
+		else spawn(mac ? 'open' : 'xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
+	} else if (!Object.hasOwn(ADMIN, what) || ((what === 'parola' || what === 'telefon') && !arg)) {
+		console.log(w.help(win ? 'domovapp' : 'sudo domovapp'));
+		process.exitCode = what ? 1 : 0;
+	} else if (!win && process.getuid?.() !== 0) throw new Error(w.sudo(what));
+	else await ADMIN[what]();
+	// Първо се дописва това, което е за екрана: през тръба на Mac и Windows то не е веднага.
+	if (what !== 'otvori') process.stdout.write('', () => process.exit());
+} catch (e) {
+	log(`${w.failed} ${(e as Error).message}`);
+	if (journal) console.error(`${w.failed} ${(e as Error).message}`);
+	if (win && ['proba', 'nastroyki'].includes(what)) {
+		console.log(w.enter);
+		await key();
+	}
+	process.exit(1);
+}

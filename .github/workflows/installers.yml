@@ -1,0 +1,194 @@
+# Инсталаторите на Domovapp Server, без Docker. Всеки се сглобява и се пробва на истинска машина със своята система.
+# Когато версията в package.json е нова и Windows и Linux са минали, излиза издание. Машините с Mac понякога се чакат
+# дълго, затова файлът за Mac се добавя към същото издание, когато мине своята проба.
+name: Инсталатори за Windows, Mac и Linux
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Приложението
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:server
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build
+          path: build
+
+  windows:
+    name: Windows
+    needs: app
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@v5
+        with:
+          name: build
+          path: build
+      - run: npm ci
+      - run: npm test
+      - name: Сглобява програмата и инсталатора
+        run: |
+          node scripts/pack-server.mjs packages/windows/stage
+          $env:DOMOVAPP_VERSION = node -p "require('./package.json').version"
+          Set-Content packages\windows\Version.cs "[assembly: System.Reflection.AssemblyVersion(`"$env:DOMOVAPP_VERSION.0`")]"
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize /win32icon:packages\windows\domovapp.ico /r:System.ServiceProcess.dll /r:System.Windows.Forms.dll /out:packages\windows\stage\Domovapp.exe packages\windows\Domovapp.cs packages\windows\Version.cs
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item packages\windows\domovapp.cmd packages\windows\stage
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /O"$PWD\out" packages\windows\domovapp.iss
+          if ($LASTEXITCODE) { exit 1 }
+      - run: python scripts/e2e-install.py out/Domovapp-Server-Setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: file-windows
+          path: out
+
+  linux:
+    name: Linux ${{ matrix.arch }}
+    needs: app
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      DEB: out/Domovapp-Server-Linux-${{ matrix.arch }}.deb
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v5
+        with:
+          name: build
+          path: build
+      - run: node scripts/pack-server.mjs /tmp/stage && packages/linux/build.sh /tmp/stage "$DEB" && dpkg-deb --info "$DEB"
+      - run: sudo python3 scripts/e2e-install.py "$DEB"
+      - name: Слага се и на чист Debian 12 и Ubuntu 22.04
+        run: |
+          for i in debian:12 ubuntu:22.04; do
+            docker run --rm -v "$PWD/out:/out" $i sh -c "apt-get update -qq && apt-get install -y -qq /$DEB >/dev/null && domovapp && /usr/lib/domovapp/node -e 'require(\"node:sqlite\")'"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: file-linux-${{ matrix.arch }}
+          path: out
+
+  mac:
+    name: Mac, Apple и Intel
+    needs: app
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v5
+        with:
+          name: build
+          path: build
+      - name: Един node за двата вида Mac
+        run: |
+          V=$(node --version); mkdir -p /tmp/n; cd /tmp/n
+          curl -fsSLO "https://nodejs.org/dist/$V/SHASUMS256.txt"
+          for a in arm64 x64; do
+            curl -fsSLO "https://nodejs.org/dist/$V/node-$V-darwin-$a.tar.gz"
+            grep " node-$V-darwin-$a.tar.gz\$" SHASUMS256.txt | shasum -a 256 -c -
+            tar -xzf "node-$V-darwin-$a.tar.gz"
+          done
+          mkdir -p both/bin; cp "node-$V-darwin-arm64/LICENSE" both/
+          lipo -create "node-$V-darwin-arm64/bin/node" "node-$V-darwin-x64/bin/node" -output both/bin/node
+          codesign --verify --all-architectures both/bin/node && lipo -info both/bin/node
+      - run: node scripts/pack-server.mjs /tmp/stage /tmp/n/both/bin/node && packages/mac/build.sh /tmp/stage out/Domovapp-Server-Mac.pkg && ls -la out
+      - run: sudo python3 scripts/e2e-install.py out/Domovapp-Server-Mac.pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: file-mac
+          path: out
+
+  mac-intel:
+    name: Mac с Intel
+    needs: mac
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: file-mac
+          path: out
+      - run: sudo python3 scripts/e2e-install.py out/Domovapp-Server-Mac.pkg
+
+  release:
+    name: Издание
+    if: github.ref == 'refs/heads/main'
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: file-{windows,linux}*
+          merge-multiple: true
+          path: out
+      - name: Качва изданието, ако тази версия я няма
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=v$(node -p "require('./package.json').version")
+          gh release view "$V" > /dev/null 2>&1 && { echo "$V вече е качена"; exit 0; }
+          # Бележките са частта от CHANGELOG.md за тази версия.
+          awk -v v="## ${V#v} " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          (cd out && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release create "$V" out/* --target "$GITHUB_SHA" --title "Domovapp ${V#v}" --notes-file notes.md
+
+  release-mac:
+    name: Mac към изданието
+    if: github.ref == 'refs/heads/main'
+    needs: [release, mac, mac-intel]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: file-mac
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=v$(node -p "require('./package.json').version")
+          gh release view "$V" --json assets -q '.assets[].name' | grep -q Mac.pkg && { echo 'Вече е там'; exit 0; }
+          gh release download "$V" -p SHA256SUMS.txt
+          (cd out && sha256sum -- *) >> SHA256SUMS.txt
+          gh release upload "$V" out/* SHA256SUMS.txt --clobber

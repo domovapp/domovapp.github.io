@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { getSetting, newSettings, setSetting } from './settings.ts';
 
-describe('файлът с настройките на Windows', () => {
+describe('файлът с настройките', () => {
 	it('новият файл има порт и слуша само на този компютър', () => {
-		const t = newSettings(8090);
+		const t = newSettings(8090, 'D:\\Arhiv');
 		expect(getSetting(t, 'PORT')).toBe('8090');
 		expect(getSetting(t, 'HOST')).toBe('127.0.0.1');
 		// Примерите са бележки и не важат.
@@ -11,13 +11,13 @@ describe('файлът с настройките на Windows', () => {
 		expect(getSetting(t, 'BACKUP_DIR')).toBe('');
 	});
 	it('сменя само своя ред', () => {
-		const t = newSettings(8080);
+		const t = newSettings(8080, '/mnt/disk');
 		const next = setSetting(t, 'HOST', '0.0.0.0');
 		expect(getSetting(next, 'HOST')).toBe('0.0.0.0');
 		expect(next.replace('0.0.0.0', '127.0.0.1')).toBe(t);
 	});
 	it('добавя и маха ред, а останалото остава каквото е било', () => {
-		const t = newSettings(8080);
+		const t = newSettings(8080, '/mnt/disk');
 		const url = 'https://a-b.trycloudflare.com';
 		const on = setSetting(t, 'PUBLIC_URL', url);
 		expect(getSetting(on, 'PUBLIC_URL')).toBe(url);

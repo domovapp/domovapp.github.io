@@ -5,8 +5,10 @@
 	import Frame from '#lib/site/Frame.svelte';
 	import Icon from '#lib/site/Icon.svelte';
 	import type { IconName } from '#lib/site/icons.ts';
-	import { REPO } from '#lib/site/pages.ts';
-	import { site } from '#lib/texts/index.ts';
+	import { REPO, SETUP } from '#lib/site/pages.ts';
+	import InstallApp from '#lib/ui/InstallApp.svelte';
+	import Qr from '#lib/ui/Qr.svelte';
+	import { site, t } from '#lib/texts/index.ts';
 
 	const s = site.install;
 	interface Step {
@@ -17,9 +19,8 @@
 	}
 	const KINDS = [
 		{ id: 'personal', icon: 'browser', x: s.personal },
-		{ id: 'windows', icon: 'desktop', x: s.windows },
+		{ id: 'server', icon: 'desktop', x: s.server },
 		{ id: 'docker', icon: 'hard-drives', x: s.docker },
-		{ id: 'node', icon: 'file-code', x: s.node },
 		{ id: 'phone', icon: 'device-mobile', x: s.phone }
 	] as const;
 	type Kind = (typeof KINDS)[number]['id'];
@@ -33,11 +34,14 @@
 		{ name: 'Android', icon: 'device-mobile' }
 	] as const;
 
-	let kind = $state<Kind>('docker');
+	let kind = $state<Kind>('server');
+	/** На компютър кодът води телефона до същото място. */
+	let onPhone = $state(true);
 	let computer = $state<(typeof COMPUTERS)[number]['name']>('Windows');
 	let phone = $state<(typeof PHONES)[number]['name']>('iPhone');
 	let copied = $state('');
 	const now = $derived(KINDS.find((k) => k.id === kind)!.x);
+	const warn = $derived(kind === 'server' ? s.server[computer].warn : KINDS.filter((k) => k.id !== 'server').find((k) => k.id === kind)!.x.warn);
 	const linux = $derived(computer === 'Linux');
 
 	const steps = $derived.by((): Step[] => {
@@ -47,13 +51,22 @@
 				{ icon: 'push-pin', text: s.personal.pin },
 				{ icon: 'folder-open', text: s.personal.folder }
 			];
-		if (kind === 'windows')
+		if (kind === 'server') {
+			const x = s.server[computer];
+			if ('lan' in x)
+				return [
+					{ icon: 'download-simple', text: x.get, cmd: `curl -LO ${SETUP.Linux}\nsudo apt install ./Domovapp-Server-Linux-x64.deb` },
+					{ icon: 'plug', text: x.lan, cmd: 'sudo domovapp mrezha da' },
+					{ icon: 'user-circle', text: x.first, cmd: 'domovapp adres' },
+					{ icon: 'device-mobile', text: x.trial, cmd: 'sudo domovapp proba' }
+				];
 			return [
-				{ icon: 'download-simple', text: s.windows.get },
-				{ icon: 'arrow-right', text: s.windows.next },
-				{ icon: 'user-circle', text: s.windows.first },
-				{ icon: 'device-mobile', text: s.windows.trial }
+				{ icon: 'download-simple', text: x.get },
+				{ icon: 'arrow-right', text: x.next },
+				{ icon: 'user-circle', text: s.server.first },
+				{ icon: 'device-mobile', text: x.trial }
 			];
+		}
 		if (kind === 'docker')
 			return [
 				{ icon: 'download-simple', text: linux ? s.docker.engine : s.docker.desktop },
@@ -61,13 +74,6 @@
 				{ icon: 'play-circle', text: linux ? s.docker.runLinux : s.docker.run, cmd: 'docker compose up -d' },
 				{ icon: 'key', text: s.docker.code, cmd: 'docker compose logs domovapp' },
 				{ icon: 'user-circle', text: s.docker.first, cmd: 'http://localhost:8080' }
-			];
-		if (kind === 'node')
-			return [
-				{ icon: 'download-simple', text: s.node.node, cmd: 'node --version' },
-				{ icon: 'folder-open', text: s.node.unzip },
-				{ icon: 'wrench', text: s.node.build, cmd: 'npm ci\nnpm run build:server' },
-				{ icon: 'play-circle', text: s.node.run, cmd: 'npm run server' }
 			];
 		const iphone = phone === 'iPhone';
 		return [
@@ -85,10 +91,19 @@
 		else if (/Linux|X11/.test(a) && !/Android/.test(a)) computer = 'Linux';
 		const want = location.hash.slice(1);
 		const hit = KINDS.find((k) => k.id === want);
+		const os = COMPUTERS.find((c) => c.name.toLowerCase() === want);
 		if (hit) kind = hit.id;
-		else if (/Windows/.test(a)) kind = 'windows';
+		if (os) [kind, computer] = ['server', os.name];
+		if (kind === 'server' && !SETUP[computer]) kind = 'docker';
+		onPhone = /Android|iPhone|iPad/.test(a) || (/Mac/.test(a) && navigator.maxTouchPoints > 1);
+		if (onPhone && !want) kind = 'phone';
 	});
 
+	function choose(k: Kind) {
+		kind = k;
+		// Инсталаторът за Mac още го няма.
+		if (k === 'server' && !SETUP[computer]) computer = 'Windows';
+	}
 	async function copy(cmd: string) {
 		try {
 			await navigator.clipboard.writeText(cmd);
@@ -100,7 +115,7 @@
 </script>
 
 {#snippet option(name: string, icon: IconName, on: boolean, pick: () => void)}
-	<button class="pick os" type="button" aria-pressed={on} onclick={pick}><Icon name={icon} size={24} tone={on ? 'light' : ''} />{name}</button>
+	<button class="pick os" id={name.toLowerCase()} type="button" aria-pressed={on} onclick={pick}><Icon name={icon} size={24} tone={on ? 'light' : ''} />{name}</button>
 {/snippet}
 
 <Frame here="/install">
@@ -111,7 +126,7 @@
 
 	<div class="in kinds" role="group" aria-label={s.what}>
 		{#each KINDS as k (k.id)}
-			<button class="pick" id={k.id} type="button" aria-pressed={kind === k.id} onclick={() => (kind = k.id)}>
+			<button class="pick" id={k.id} type="button" aria-pressed={kind === k.id} onclick={() => choose(k.id)}>
 				<Icon name={k.icon} size={40} tone={kind === k.id ? 'light' : ''} /><span><strong>{k.x.name}</strong><span>{k.x.note}</span></span>
 			</button>
 		{/each}
@@ -121,20 +136,24 @@
 		<aside>
 			<h2>{now.title}</h2>
 			<p class="soft">{now.need}</p>
-			{#if kind === 'docker' || kind === 'phone'}
+			{#if kind !== 'personal'}
 				<div class="oses" role="group" aria-label={s.system}>
-					{#if kind === 'docker'}
-						{#each COMPUTERS as c (c.name)}{@render option(c.name, c.icon, computer === c.name, () => (computer = c.name))}{/each}
+					{#if kind !== 'phone'}
+						{#each COMPUTERS.filter((x) => kind === 'docker' || SETUP[x.name]) as c (c.name)}{@render option(c.name, c.icon, computer === c.name, () => (computer = c.name))}{/each}
 					{:else}
 						{#each PHONES as c (c.name)}{@render option(c.name, c.icon, phone === c.name, () => (phone = c.name))}{/each}
 					{/if}
 				</div>
 			{/if}
-			<div class="warn"><Icon name="warning" size={32} tone="warn" /><p><strong>{now.warn[0]}</strong> {now.warn[1]}</p></div>
+			<div class="warn"><Icon name="warning" size={32} tone="warn" /><p><strong>{warn[0]}</strong> {warn[1]}</p></div>
 			<a class="ask" href="{REPO}/issues"><Icon name="chat-circle-text" tone="deep" />{s.help}</a>
 		</aside>
 
 		<div class="main">
+			{#if kind === 'phone'}
+				{#if onPhone}<div class="here"><InstallApp always /></div>
+				{:else}<div class="here scan"><Qr text="https://domovapp.github.io/start" label={t.install.scanLabel} size={150} /><p>{t.install.scan}</p></div>{/if}
+			{/if}
 			<ol>
 				{#each steps as x, i (x.text[0])}
 					<li class="step">
@@ -243,6 +262,23 @@
 		min-height: 48px;
 		margin-top: 14px;
 		font-weight: 600;
+	}
+	.here {
+		margin-bottom: 16px;
+	}
+	.scan {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 16px 24px;
+		padding: 20px 24px;
+		border: 1px solid var(--edge);
+		border-radius: 24px;
+		background: #fff;
+	}
+	.scan p {
+		flex: 1 1 240px;
+		margin: 0;
 	}
 	.main {
 		flex: 2.1 1 520px;

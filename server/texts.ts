@@ -161,12 +161,28 @@ export const say = {
 		cleared: 'Логът на действията е изчистен'
 	},
 	role: { manager: 'домоуправител', auditor: 'контрольор' },
-	/** Помощникът на инсталатора за Windows (server/windows.ts). */
-	windows: {
+	/** Domovapp Server като програма на Windows, Mac и Linux (server/host.ts). */
+	host: {
 		about: 'Домовата книга на входа. Данните са в ProgramData\\Domovapp.',
 		noPort: 'Няма свободен порт.',
-		silent: (file: string) => `Програмата не тръгна. Вижте ${file}`,
+		silent: (log: string) => `Domovapp Server не отговаря. Причината е тук: ${log}`,
 		ready: (url: string) => `Domovapp Server работи на ${url}`,
+		localOnly: 'Отваря се само от този компютър. За другите устройства в мрежата: sudo domovapp mrezha da',
+		lan: (urls: (string | null)[]) => `Отваря се и от другите устройства в мрежата:${urls.map((x) => `\n  ${x}`).join('')}`,
+		here: 'Отваря се само от този компютър.',
+		kept: (dir: string) => `Програмата е махната. Данните са запазени в ${dir}`,
+		apt: 'Програмата се маха с: sudo apt remove domovapp-server',
+		sudo: (what: string) => `Трябват права на администратор: sudo domovapp ${what}`,
+		help: (cmd: string) => `Domovapp Server
+
+  domovapp adres              адресът за браузъра, при първо влизане и с кода
+  ${cmd} proba         временен https адрес за проба от телефон
+  ${cmd} nastroyki     отваря настройките и рестартира
+  ${cmd} mrezha da     отваря се и от другите устройства в мрежата (ne: спира)
+  ${cmd} parola ИМЕЙЛ  връзка за нова парола
+  ${cmd} telefon ИМЕЙЛ маха втората защита при изгубен телефон
+  ${cmd} spri          спира сървъра
+  ${cmd} pusni         пуска го`,
 		fetching: 'Изтеглям програмата на Cloudflare от github.com/cloudflare…',
 		badFile: 'Файлът на Cloudflare не е какъвто трябва. Нищо не е пуснато.',
 		waiting: 'Чакам адрес от Cloudflare…',

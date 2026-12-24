@@ -185,6 +185,9 @@ h1.title {
 }
 .field {
 	display: grid;
+	/* В Safari списък с дълги думи разтяга колоната, ако тя не може да се свие. */
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
 	gap: 5px;
 	font-size: 0.875rem;
 	color: var(--muted);

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import CHECK, catch, watch
+from screens import CHECK, catch, github, watch
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -25,6 +25,7 @@ def ok(name, cond, info=''):
     print(('✓ ' if cond else '✗ ') + name, '' if cond else info, flush=True)
     if not cond:
         failed.append(name)
+        github(name, info)
 
 
 with sync_playwright() as p:

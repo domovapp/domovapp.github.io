@@ -1143,7 +1143,7 @@ export const siteBg = {
 	download: {
 		head: {
 			title: 'Изтегляне на Domovapp за Windows, Mac, Linux, NAS и телефон',
-			description: 'Кой файл е за вашата система: Personal в браузъра, инсталатори на Server за Windows и Linux, Docker за Mac и NAS, приложение за iPhone и Android.'
+			description: 'Кой файл е за вашата система: Personal в браузъра, инсталатори на Server за Windows, Mac и Linux, Docker за NAS, приложение за iPhone и Android.'
 		},
 		title: 'На какво ще работи?',
 		lead: (version: string, date: string) => `Изберете системата и ще видите само това, което е за нея. Последната версия е ${version} от ${date} г.`,
@@ -1205,7 +1205,7 @@ export const siteBg = {
 	install: {
 		head: {
 			title: 'Инсталиране на Domovapp стъпка по стъпка',
-			description: 'Как се слага Domovapp: с инсталатор за Windows и Linux, с Docker за Mac и NAS, в браузъра и на iPhone и Android. С командите и това, което трябва да видите.'
+			description: 'Как се слага Domovapp: с инсталатор за Windows, Mac и Linux, с Docker за NAS, в браузъра и на iPhone и Android. С командите и това, което трябва да видите.'
 		},
 		title: 'Инсталиране',
 		lead: 'Изберете какво инсталирате. Под стъпките пише какво трябва да видите.',
@@ -1255,7 +1255,7 @@ export const siteBg = {
 		},
 		docker: {
 			name: 'Server с Docker',
-			note: 'За Mac, NAS и който ползва Docker',
+			note: 'За NAS и който ползва Docker',
 			title: 'Server с Docker',
 			need: 'Трябва ви компютър или NAS, който е винаги включен.',
 			engine: ['Инсталирайте Docker Engine', 'Свалете го от docs.docker.com/get-docker и го пуснете.', 'Командата docker version показва номер.'],

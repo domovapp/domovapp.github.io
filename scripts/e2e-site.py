@@ -124,8 +124,7 @@ with sync_playwright() as p:
         size = a.evaluate('async u => { const r = await fetch(u); return r.ok ? (await r.arrayBuffer()).byteLength : 0; }', href)
         ok(f'„{name}“ се сваля', size > 20_000, (href, size))
 
-    # Mac се добавя тук и по-долу, когато SETUP.Mac в pages.ts получи адрес.
-    for name, file in (('Linux', 'Domovapp-Server-Linux-x64.deb'), ('Windows', 'Domovapp-Server-Setup.exe')):
+    for name, file in (('Linux', 'Domovapp-Server-Linux-x64.deb'), ('Mac', 'Domovapp-Server-Mac.pkg'), ('Windows', 'Domovapp-Server-Setup.exe')):
         a.get_by_role('group', name='Система').get_by_role('button', name=name).click()
         exe = a.locator('.result', has_text=f'Server за {name}')
         ok(f'{name}: инсталаторът е от последното издание в GitHub', exe.get_by_role('link', name='Изтегли .').get_attribute('href').endswith(f'/releases/latest/download/{file}'))
@@ -134,7 +133,7 @@ with sync_playwright() as p:
     exe.get_by_role('link', name='Как се инсталира').click()
     a.wait_for_url('**/install#windows')
     a.get_by_role('heading', name='Server с инсталатор').wait_for()
-    for name, word in (('Linux', 'sudo apt install'), ('Windows', 'Run anyway')):
+    for name, word in (('Linux', 'sudo apt install'), ('Mac', 'Open Anyway'), ('Windows', 'Run anyway')):
         a.get_by_role('group', name='Система').get_by_role('button', name=name).click()
         ok(f'{name}: четири стъпки без Docker', a.locator('.step').count() == 4 and word in a.inner_text('.main') and 'Docker' not in a.inner_text('.main'), a.inner_text('.main')[:300])
     a.get_by_role('button', name='Server с Docker').click()

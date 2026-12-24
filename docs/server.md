@@ -27,8 +27,6 @@
 | Ubuntu, Debian, Mint | `Domovapp-Server-Linux-x64.deb` | `sudo apt install ./Domovapp-Server-Linux-x64.deb` |
 | Raspberry Pi OS 64 бита и други ARM | `Domovapp-Server-Linux-arm64.deb` | `sudo apt install ./Domovapp-Server-Linux-arm64.deb` |
 
-**За Mac:** файлът излиза, когато мине пробата на истински Mac; дотогава на Mac е с Docker.
-
 Накрая браузърът се отваря с попълнен код за първото влизане. На Linux адресът с кода се показва в терминала; по-късно: `domovapp adres`.
 
 И на трите системи:

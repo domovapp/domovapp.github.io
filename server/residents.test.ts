@@ -179,6 +179,17 @@ describe('поща (RG-78)', () => {
 		expect(inbox[0].text).toBe('.точка в началото\n\nкрай');
 		expect(header(long).split('\r\n').every((l) => l.length <= 76)).toBe(true);
 	});
+	it('писмата тръгват веднага и когато първият съсед няма имейл', async () => {
+		const a = await manager();
+		await neighbour(a, '3', '0888333333');
+		await a.post('books/es-1/invites');
+		await app.settle();
+		inbox = [];
+		await ops(a, { t: 'close', month: start, at: '', charges: [] });
+		await a.post('books/es-1/monthmail', { month: start });
+		// Без settle(): той сам би пратил чакащите.
+		await vi.waitFor(() => expect(inbox).toHaveLength(2), 3000);
+	});
 	it('неуспелият имейл чака и се опитва пак', async () => {
 		const a = await manager();
 		refuse = true;
@@ -489,6 +500,117 @@ describe('общо събрание през сървъра (RG-95, RG-98)', () 
 		await app.settle();
 		expect(inbox[0].subject).toContain('Отменено е общото събрание');
 		expect(inbox[0].text).toContain('Няма ток във входа');
+	});
+});
+
+describe('месечен отчет до съседите (RG-102)', () => {
+	it('всеки получава само своята сметка; само за приключен месец и веднъж', async () => {
+		const a = await manager();
+		await a.post('books/es-1/invites');
+		await app.settle();
+		const b = browser();
+		await b.post('enter', { token: linkIn(inbox.find((x) => x.to === 'vtori@example.com')!) });
+		const cat = replay(entries)!.categories.find((c) => c.method === 'equal')!;
+		await ops(
+			a,
+			{ t: 'put', c: 'expenses', r: { id: 'x1', month: start, categoryId: cat.id, amount: 5000, scope: { level: 'all' }, paid: { from: 'cash' } } },
+			{ t: 'put', c: 'payments', r: { id: 'p1', unitId: unit('2'), date: `${start}-05`, amount: 700, method: 'cash', receipt: 1, note: 'в брой пред Иван' } }
+		);
+		expect((await a.post('books/es-1/monthmail', { month: start })).status).toBe(409);
+		await ops(a, { t: 'close', month: start, at: '', charges: [] });
+		await app.settle();
+		inbox = [];
+		expect((await a.post('books/es-1/monthmail', { month: start })).body).toEqual({ people: 2, mail: 2, push: 0 });
+		await app.settle();
+		const mail = inbox.find((x) => x.to === 'vtori@example.com')!;
+		expect(mail.subject).toContain('Отчет за');
+		// Пет имота поравно: 10,00 € на имот; платени са 7,00 €.
+		for (const line of ['Вашата сметка, ап. 2', 'Платено: 7,00', `${cat.name}: 10,00 € от 50,00 €`, 'дължите 3,00', 'Сметки за месеца: 50,00', 'В касата: 57,00']) expect(mail.text.replace(/\u00a0/g, ' ')).toContain(line);
+		expect(mail.text).not.toMatch(/Първи|Втори|Иван|ап\. 1/);
+		// Поканен е само за апартамента: гаражът на същия собственик не влиза в писмото.
+		expect(inbox.find((x) => x.to === 'parvi@example.com')!.text.replace(/\u00a0/g, ' ')).toContain('дължите 10,00');
+
+		inbox = [];
+		expect((await a.post('books/es-1/monthmail', { month: start })).body).toEqual({ sentOn: today });
+		await app.settle();
+		expect(inbox).toHaveLength(0);
+		expect((await a.post('books/es-1/monthmail', { month: start, again: true })).body.people).toBe(2);
+		expect((await b.post('books/es-1/monthmail', { month: start, again: true })).status).toBe(404);
+	});
+});
+
+describe('предаване на управлението (RG-100, RG-101)', () => {
+	const record = { id: 'h1', date: today, from: 'Домоуправител Примеров', to: 'Нов Примеров', money: [{ holder: 'main', name: 'Домоуправител', book: 10_000, counted: 9_900 }], items: ['Ключове'] };
+	const hand = (a: Browser, x: object = {}) => a.post('books/es-1/handover', { name: 'Нов Примеров', email: 'nov@example.com', record, ...x });
+	const joinAs = async (link: string) => {
+		const n = browser();
+		expect((await n.post('join', { token: link.split('#')[1], password: PASS })).status).toBe(200);
+		return n;
+	};
+	it('досегашният остава домоуправител, докато новият не приеме', async () => {
+		const a = await manager();
+		await a.post('books/es-1/invites');
+		await app.settle();
+		inbox = [];
+		const r = await hand(a);
+		await app.settle();
+		expect(r.body.mailed).toBe(true);
+		expect(inbox[0]).toMatchObject({ to: 'nov@example.com' });
+		expect(inbox[0].text).toContain('Приемам управлението');
+		expect((await hand(a)).status).toBe(409);
+		({ rev, entries } = (await a.get('books/es-1')).body);
+		expect((await a.get('books/es-1')).body.passing).toMatchObject({ me: 'from', to: 'Нов Примеров' });
+		const team = (await a.get('books/es-1/members')).body;
+		expect((await a.post('books/es-1/unmember', { member: team.find((m: { email: string }) => m.email === 'nov@example.com').id })).status).toBe(409);
+		// Никой друг не може да приеме вместо него.
+		expect((await a.post('books/es-1/accept')).status).toBe(404);
+
+		const n = await joinAs(r.body.link);
+		expect((await n.get('books/es-1')).body.passing).toMatchObject({ me: 'to', from: 'Домоуправител Примеров' });
+		inbox = [];
+		expect((await n.post('books/es-1/accept')).body.user).toMatchObject({ manages: true, admin: false });
+		await app.settle();
+		expect(inbox.map((x) => x.subject)).toEqual(['бл. 7, вх. А: Нов домоуправител: Нов Примеров', 'бл. 7, вх. А: Нов домоуправител: Нов Примеров']);
+		const now = (await n.get('books/es-1')).body;
+		expect(now.passing).toBeNull();
+		expect(replay(now.entries)!.handovers[0]).toMatchObject({ accepted: today, money: [{ counted: 9_900 }] });
+		expect(JSON.stringify(now.entries.map((e: Entry) => [e.op, e.text]))).not.toMatch(/Примеров/);
+		expect(now.people['h1|to'].name).toBe('Нов Примеров');
+		// Досегашният е спрян като домоуправител, но е и Администратор на сървъра и това не е предадено.
+		const after = (await n.get('books/es-1/members')).body;
+		expect(after.filter((m: { until: string | null }) => !m.until).map((m: { email: string }) => m.email)).toEqual(['nov@example.com']);
+		expect((await a.get('session')).body.user.admin).toBe(true);
+	});
+	it('по желание се предава и Администраторът, а досегашният остава заместник за малко', async () => {
+		const a = await manager(false);
+		const until = todayIso(new Date(Date.now() + 30 * 864e5));
+		const r = await hand(a, { admin: true, stay: until });
+		expect(r.body.mailed).toBe(false);
+		const n = await joinAs(r.body.link);
+		expect((await n.post('books/es-1/accept')).body.user.admin).toBe(true);
+		expect((await a.get('session')).body.user).toMatchObject({ admin: false, manages: true });
+		const old = (await n.get('books/es-1/members')).body.find((m: { email: string }) => m.email === 'dom@example.com');
+		expect(old).toMatchObject({ until: null, expires: until });
+		// Остатъчният достъп може да се спре веднага от новия.
+		expect((await n.post('books/es-1/unmember', { member: old.id })).status).toBe(200);
+		expect((await a.get('books/es-1')).status).toBe(404);
+	});
+	it('отказът маха достъпа на новия и записа', async () => {
+		const a = await manager(false);
+		const r = await hand(a);
+		const n = await joinAs(r.body.link);
+		expect((await n.post('books/es-1/nohandover')).status).toBe(200);
+		expect((await n.get('books/es-1')).status).toBe(404);
+		const b = (await a.get('books/es-1')).body;
+		expect(b.passing).toBeNull();
+		expect(replay(b.entries)!.handovers).toEqual([]);
+		expect(b.people['h1|to']).toBeUndefined();
+		expect((await hand(a, { email: 'dom@example.com' })).status).toBe(400);
+	});
+	it('съсед и контрольор не могат да предават', async () => {
+		const a = await manager(false);
+		const b = await neighbour(a, '3', '0888333333');
+		expect((await hand(b)).status).toBe(404);
 	});
 });
 

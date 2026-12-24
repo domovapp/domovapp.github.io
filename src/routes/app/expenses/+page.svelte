@@ -8,7 +8,9 @@
 	import type { Category, Doc, Expense, Scope } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
 	import { addFile } from '#lib/store/files.ts';
+	import { SERVER } from '#lib/store/remote.ts';
 	import { t } from '#lib/texts/index.ts';
+	import { sendMonth } from '#lib/ui/month.ts';
 	import CategoryForm from '#lib/ui/CategoryForm.svelte';
 	import FileLinks from '#lib/ui/FileLinks.svelte';
 	import FilePicker from '#lib/ui/FilePicker.svelte';
@@ -138,11 +140,23 @@
 		if (res) err = res;
 	}
 
+	/** След приключването отчетът тръгва и към съседите. */
+	let tell = $state(true);
 	async function closeMonth() {
 		if (!confirm(`Приключване на ${monthLabel(month)}: сметки ${formatEur(total)}. След това месецът се заключва. Продължавате ли?`)) return;
 		const res = await store.run([{ op: { t: 'close', month, at: new Date().toISOString(), charges: chargesForMonth(book, month) }, text: `Приключен месец: ${monthLabel(month)}` }]);
 		if (res) err = res;
-		else msg = `${monthLabel(month)} е приключен.`;
+		else {
+			msg = `${monthLabel(month)} е приключен.`;
+			if (SERVER && tell) {
+				try {
+					const r = await sendMonth(store.rec!.id, month);
+					if (!r.sentOn) msg += ` ${t.month.done(r.people, r.mail, r.push)}`;
+				} catch (e) {
+					err = (e as Error).message;
+				}
+			}
+		}
 	}
 
 	async function reopenMonth() {
@@ -309,6 +323,7 @@
 			<p class="muted small">Сметки за месеца: {formatEur(total)}. Плащания през месеца: {formatEur(monthPayments)}. След приключване месецът се заключва.</p>
 			{#if issues.length}<ul class="notice warn">{#each issues as i, n (n)}<li>{i.text}</li>{/each}</ul>{/if}
 			{#if running}<p class="muted small">Може да се приключи от последния ден на месеца нататък.</p>{/if}
+			{#if SERVER && !running}<label class="check"><input type="checkbox" bind:checked={tell} /> {t.month.withClose}</label>{/if}
 			<div><button class="btn" onclick={closeMonth} disabled={running}>Приключи {monthLabel(month)}</button></div>
 		{/if}
 	</section>

@@ -4,6 +4,7 @@
  * Така историята е пълна (RG-17), а синхронизацията по-късно е проста.
  */
 import { checkAssembly } from './assembly.ts';
+import { checkHandover } from './handover.ts';
 import { addMonths, lastDayOf, monthOf, todayIso } from './months.ts';
 import { isIban, isPrefix, withCodes } from './paycode.ts';
 import { isRef, MAX_FILES } from './files.ts';
@@ -19,6 +20,7 @@ import type {
 	DocKind,
 	Entrance,
 	Expense,
+	Handover,
 	Holder,
 	Income,
 	Issue,
@@ -36,13 +38,13 @@ import type {
 	Vote
 } from './types.ts';
 
-export type Coll = 'buildings' | 'entrances' | 'units' | 'categories' | 'expenses' | 'payments' | 'transfers' | 'incomes' | 'ownerChanges' | 'movements' | 'posts' | 'polls' | 'votes' | 'rulings' | 'docs' | 'issues' | 'assemblies';
+export type Coll = 'buildings' | 'entrances' | 'units' | 'categories' | 'expenses' | 'payments' | 'transfers' | 'incomes' | 'ownerChanges' | 'movements' | 'posts' | 'polls' | 'votes' | 'rulings' | 'docs' | 'issues' | 'assemblies' | 'handovers';
 type RecordOf<C extends Coll> = Book[C][number];
 
 export type Op =
 	| { t: 'init'; settings: Settings }
 	| { t: 'settings'; settings: Partial<Settings> }
-	| { t: 'put'; c: Coll; r: Building | Entrance | Unit | Category | Expense | Payment | Transfer | Income | OwnerChange | Movement | Post | Poll | Vote | Ruling | Doc | Issue | Assembly }
+	| { t: 'put'; c: Coll; r: Building | Entrance | Unit | Category | Expense | Payment | Transfer | Income | OwnerChange | Movement | Post | Poll | Vote | Ruling | Doc | Issue | Assembly | Handover }
 	| { t: 'del'; c: Coll; id: string; reason?: string }
 	| { t: 'reverse'; id: string; reason: string; at: string }
 	| { t: 'close'; month: Month; at: string; charges: Charge[] }
@@ -70,9 +72,10 @@ export interface Entry {
  * 7: движения по банката, кодове за плащане, цвят на сградата.
  * 8: обяви, допитвания, гласове, решения.
  * 9: документи и сигнали с файлове.
- * 10: общи събрания. Чете и старите.
+ * 10: общи събрания.
+ * 11: предаване на управлението. Чете и старите.
  */
-export const FORMAT_VERSION = 10;
+export const FORMAT_VERSION = 11;
 
 /** Ако не е избрано друго, парите са у домоуправителя. */
 export const DEFAULT_HOLDER: Holder = { id: 'main', name: 'Домоуправител' };
@@ -107,6 +110,7 @@ export function emptyBook(settings: Settings): Book {
 		docs: [],
 		issues: [],
 		assemblies: [],
+		handovers: [],
 		payCodes: {}
 	};
 }
@@ -181,6 +185,7 @@ export function check(book: Book | null, op: Op, today?: string): string | null 
 		if (op.t === 'del' && op.c === 'expenses' && !op.reason) return 'Нужна е причина.';
 		if (op.t === 'del' && op.c === 'polls' && book.votes.some((v) => v.pollId === op.id)) return 'Вече има гласове. Допитването не се изтрива, а се спира с причина.';
 		if (op.t === 'del' && op.c === 'assemblies' && (existing as Assembly).posted) return 'Поканата вече е била на входа. Събранието не се изтрива, а се отменя с причина.';
+		if (op.t === 'del' && op.c === 'handovers' && (existing as Handover).accepted) return 'Предаването е прието и не се изтрива.';
 		if (op.t === 'del' && op.c === 'votes') return 'Глас не се изтрива, а се сменя.';
 		if (op.t === 'del' && op.c === 'rulings') {
 			if (!op.reason) return 'Нужна е причина.';
@@ -406,6 +411,7 @@ function checkSocial(book: Book, c: Coll, rec: object, existing: object | undefi
 		if (r.pollId && !book.polls.some((p) => p.id === r.pollId)) return 'Няма такова допитване.';
 		if (r.assemblyId && !book.assemblies.some((a) => a.id === r.assemblyId)) return 'Няма такова събрание.';
 	}
+	if (c === 'handovers') return checkHandover(rec as Handover, existing as Handover | undefined);
 	if (c === 'assemblies') return checkAssembly(book, rec as Assembly, existing as Assembly | undefined, today);
 	if (c === 'expenses' && (rec as Expense).decision && !book.rulings.some((r) => r.id === (rec as Expense).decision)) return 'Няма такова решение.';
 	return null;

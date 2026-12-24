@@ -95,6 +95,7 @@
 			</nav>
 		</header>
 		{#if store.rec?.role === 'auditor'}<p class="notice bk">{t.sync.readOnly}</p>{/if}
+		{#if store.rec?.passing?.me === 'to'}<div class="notice warn spread bk"><strong>{t.hand.banner}</strong><a class="btn small primary" href="{resolve('/app/settings')}#predavane">{t.hand.bannerGo}</a></div>{/if}
 		{#if role.admin && !active('/app/table')}
 			<div class="notice warn spread bk"><span>Режим „Администратор“: приключените месеци не са заключени за вас.</span><button class="btn small" onclick={leave}>Изход от режима</button></div>
 		{/if}

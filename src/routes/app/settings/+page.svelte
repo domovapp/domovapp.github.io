@@ -20,6 +20,7 @@
 	import { t } from '#lib/texts/index.ts';
 	import KindPicker from '#lib/ui/KindPicker.svelte';
 	import PayModule from '#lib/ui/PayModule.svelte';
+	import Handover from '#lib/ui/Handover.svelte';
 	import Members from '#lib/ui/Members.svelte';
 	import SharesPicker from '#lib/ui/SharesPicker.svelte';
 	import Structure from '#lib/ui/Structure.svelte';
@@ -217,7 +218,7 @@
 		{/if}
 	</section>
 
-	{#if SERVER && store.rec}<Members book={store.rec.id} canEdit={store.rec.role !== 'auditor'} />{/if}
+	{#if SERVER && store.rec}{#key store.rec.passing?.id}<Members book={store.rec.id} canEdit={store.rec.role !== 'auditor'} />{/key}{/if}
 
 	<form class="card stack" onsubmit={saveSettings}>
 		<h2>Етажна собственост</h2>
@@ -314,6 +315,8 @@
 			<button class="btn">Добави</button>
 		</div>
 	</form>
+
+	<Handover {book} />
 
 	{#if !SERVER || session.me?.admin}
 	<section class="card stack">

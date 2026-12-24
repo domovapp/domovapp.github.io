@@ -9,6 +9,8 @@
 	import { statementText, unitLabel } from '#lib/ui/labels.ts';
 	import MonthReport from '#lib/ui/MonthReport.svelte';
 	import { printNode } from '#lib/ui/print.ts';
+	import SendMonth from '#lib/ui/SendMonth.svelte';
+	import { SERVER } from '#lib/store/remote.ts';
 	import Statement from '#lib/ui/Statement.svelte';
 
 	const book = $derived(store.book!);
@@ -79,6 +81,7 @@
 			<button class="btn primary" onclick={() => { const el = house?.element(); if (el) printNode(el); }}>Печат или PDF</button>
 			<label class="check small"><input type="checkbox" bind:checked={full} /> И редовете без суми, както са в образеца</label>
 		</div>
+		{#if SERVER && report.closed && store.rec?.role !== 'auditor'}<SendMonth {month} />{/if}
 		<MonthReport bind:this={house} {book} {report} {full} />
 		<p class="muted small">Сметка на грешен ред? Редът се избира в „Сметки“, в категорията ѝ.</p>
 	{:else if current}

@@ -510,6 +510,22 @@ export interface Assembly {
 	cancelled?: { at: string; reason: string };
 }
 
+/** Предаване на управлението (RG-99): какво е предадено на следващия домоуправител. */
+export interface Handover {
+	id: string;
+	date: string;
+	/** Имената на двамата и бележката стоят извън историята (RG-41). */
+	from?: string;
+	to?: string;
+	note?: string;
+	/** Парите при всеки, който ги държи: по книга и преброени. */
+	money: Array<{ holder: string; name: string; book: Cents; counted: Cents }>;
+	/** Какво друго се предава: документи, ключове, печат. */
+	items: string[];
+	/** Кога новият е приел — записва го само Domovapp Server. */
+	accepted?: string;
+}
+
 export interface Closure {
 	month: Month;
 	at: string;
@@ -538,6 +554,7 @@ export interface Book {
 	docs: Doc[];
 	issues: Issue[];
 	assemblies: Assembly[];
+	handovers: Handover[];
 	/** Кодът за плащане на всеки имот (RG-68). Не се записва: идва от историята. */
 	payCodes: Record<string, string>;
 }

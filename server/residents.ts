@@ -3,12 +3,13 @@
  * Всичко, което съседът получава, минава през residentView() и съдържа само неговите имоти.
  */
 import { fileKey, IMAGES, isRef } from '../src/lib/core/files.ts';
-import { addMonths, isMonth, monthOf, todayIso } from '../src/lib/core/months.ts';
+import { formatEur } from '../src/lib/core/money.ts';
+import { addMonths, isMonth, lastDayOf, monthLabel, monthOf, todayIso } from '../src/lib/core/months.ts';
 import { cap, low, unitLabels, unitName } from '../src/lib/core/names.ts';
-import { check, newId, type Op } from '../src/lib/core/ops.ts';
+import { check, isClosed, newId, type Op } from '../src/lib/core/ops.ts';
 import { heldOn, itemResult, phase } from '../src/lib/core/assembly.ts';
 import { pollState, tally, voteId } from '../src/lib/core/polls.ts';
-import { monthReport } from '../src/lib/core/report.ts';
+import { monthReport, statements } from '../src/lib/core/report.ts';
 import { residentView } from '../src/lib/core/resident.ts';
 import type { Assembly, Book, Choice, Doc, Issue, Poll, Post, Ruling } from '../src/lib/core/types.ts';
 import { attach, type People } from '../src/lib/store/people.ts';
@@ -104,7 +105,11 @@ export function residents(k: Kit) {
 					store.log('error', say.log.mailFailed((e as Error).message));
 				}
 			}
-		})().finally(() => (sending = null));
+		})().finally(() => {
+			sending = null;
+			// Писмо, сложено докато обиколката е свършвала, не бива да чака следващото напомняне.
+			if (mailSettings() && store.due()) void flush();
+		});
 		return sending;
 	}
 	/** Влизане по имейл: праща се веднага и не чака опашката. */
@@ -155,6 +160,54 @@ export function residents(k: Kit) {
 		}
 		flush();
 	}
+	/** Писмо до един човек, ако пощата на сградата работи. */
+	function write(to: string, house: string, x: { subject: string; title: string; text: string; button: string }, path: string): boolean {
+		if (!mailSettings() || !home()) return false;
+		store.queue({ to, subject: x.subject, ...letter({ house, title: x.title, text: x.text, button: x.button, url: `${home()}${path}`, foot: say.letter.inviteFoot }) } as { to: string; subject: string; text: string; html?: string });
+		void flush();
+		return true;
+	}
+	/** Месечният отчет до съседите (RG-102): всеки получава своята сметка и общото за входа. */
+	function monthNews(bookId: string, month: string): { people: number; mail: number; push: number } {
+		const { book } = k.bookNow(bookId);
+		const label = monthLabel(month);
+		const r = monthReport(book, month);
+		// Всеки имот поотделно: наемателят на апартамента не вижда гаража на собственика.
+		const own = new Map(statements({ ...book, units: book.units.map((u) => ({ ...u, owner: undefined })) }, month).map((s) => [s.units[0].id, s]));
+		const by = new Map<string, string[]>();
+		for (const x of store.residents(bookId)) if (own.has(x.unit)) by.set(x.user, [...(by.get(x.user) ?? []), x.unit]);
+		const out = { people: by.size, mail: 0, push: 0 };
+		for (const [user, units] of by) {
+			const mine = units.map((u) => own.get(u)!);
+			const sum = (f: (s: (typeof mine)[number]) => number) => mine.reduce((t, s) => t + f(s), 0);
+			const bills = new Map<string, { name: string; part: number; total: number }>();
+			for (const s of mine) {
+				for (const b of s.bills) for (const x of b.shares.values()) bills.set(b.id, { name: b.name, part: (bills.get(b.id)?.part ?? 0) + x.amount, total: b.total });
+				for (const x of s.fund.values()) if (x) bills.set('fund', { name: 'Фонд „Ремонт“', part: (bills.get('fund')?.part ?? 0) + x, total: 0 });
+			}
+			const closing = sum((s) => s.closing);
+			const paid = sum((s) => s.paid);
+			const mail = say.letter.monthBody({
+				units: unitLabels(book, units),
+				before: formatEur(sum((s) => s.opening), { sign: true }),
+				paid: paid ? formatEur(paid) : undefined,
+				charged: formatEur(sum((s) => s.charged)),
+				bills: [...bills.values()].map((b) => `${b.name}: ${formatEur(b.part)}${b.total ? ` от ${formatEur(b.total)}` : ''}`),
+				end: dateBg(lastDayOf(month)),
+				closing: closing < 0 ? say.letter.owes(formatEur(-closing)) : closing > 0 ? say.letter.ahead(formatEur(closing)) : say.letter.even,
+				house: book.settings.name,
+				total: formatEur(book.expenses.filter((e) => e.month === month).reduce((t, e) => t + e.amount, 0)),
+				cash: formatEur(r.cash.end),
+				fund: r.fund ? formatEur(r.fund.end) : undefined
+			});
+			const u = store.user(user);
+			if (u?.email && u.mail && mailSettings()) out.mail++;
+			if (store.subscriptions(user).length) out.push++;
+			send(bookId, { title: say.letter.month(label), body: say.letter.monthPush, mail, button: say.letter.seeReport, path: '/home?t=house', tag: `month-${month}` }, [user]);
+		}
+		return out;
+	}
+	const newManager = (bookId: string, name: string) => tell(bookId, { title: say.letter.newManager(name), body: say.letter.newManagerBody, mail: say.letter.newManagerBody, button: say.letter.open, path: '/home', tag: `m-${bookId}` });
 	const dateBg = (iso: string) => iso.split('-').reverse().join('.');
 	/** Нова обява, допитване, събрание или решение в току-що записаните операции. */
 	function announce(bookId: string, before: Book, after: Book, ops: Op[]) {
@@ -260,6 +313,20 @@ export function residents(k: Kit) {
 	};
 
 	const routes: Record<string, Handler> = {
+		/** Праща се от домоуправителя, само за приключен месец. Второ пращане иска изрично „пак“. */
+		'POST books/:id/monthmail': (c, id) => {
+			k.access(c, id, true);
+			const month = str(c.body.month, 7);
+			const { book } = k.bookNow(id);
+			if (!isMonth(month) || !isClosed(book, month)) throw fail(409, say.monthOpen);
+			const key = `month|${id}|${month}`;
+			const was = store.setting<string>(key);
+			if (was && c.body.again !== true) return { sentOn: was };
+			const r = monthNews(id, month);
+			store.set(key, todayIso());
+			k.note(c, 'role', say.log.month(monthLabel(month), r.people), id);
+			return r;
+		},
 		// ── Вход на съседа ──
 		/** Имейл с връзка. Отговорът е един и същ, за да не личи кой има профил. */
 		'POST maillink': (c) => {
@@ -580,6 +647,8 @@ export function residents(k: Kit) {
 		MAX_PHOTO,
 		mailWorks: () => !!mailSettings() && !!home(),
 		announce,
+		write,
+		newManager,
 		flush,
 		/** За тестовете: чака и известията. */
 		settle: async () => {

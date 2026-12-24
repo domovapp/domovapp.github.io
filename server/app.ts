@@ -42,7 +42,7 @@ const SESSION_DAYS = 30;
 const RESIDENT_DAYS = 180;
 const INVITE_DAYS = 14;
 const COOKIE = 'dv';
-const COLLS = new Set(['buildings', 'entrances', 'units', 'categories', 'expenses', 'payments', 'transfers', 'incomes', 'ownerChanges', 'movements', 'posts', 'polls', 'votes', 'rulings', 'docs', 'issues', 'assemblies']);
+const COLLS = new Set(['buildings', 'entrances', 'units', 'categories', 'expenses', 'payments', 'transfers', 'incomes', 'ownerChanges', 'movements', 'posts', 'polls', 'votes', 'rulings', 'docs', 'issues', 'assemblies', 'handovers']);
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 const HEADERS = {
 	'X-Content-Type-Options': 'nosniff',
@@ -189,6 +189,22 @@ export function createApp(o: Options) {
 	}
 
 	const link = (key: string) => `/login#${key}`;
+	/** Започнато предаване на управлението (RG-100): кой, на кого и какво става с досегашния. */
+	interface Passing {
+		id: string;
+		from: string;
+		to: string;
+		/** До кога досегашният остава заместник. */
+		stay: string | null;
+		admin: boolean;
+		/** Новият е получил достъп с това предаване: при отказ достъпът му спира. */
+		added: boolean;
+	}
+	const passing = (book: string) => store.setting<Passing | null>(`handover|${book}`) ?? null;
+	const passView = (book: string, user: User) => {
+		const p = passing(book);
+		return p ? { id: p.id, me: p.to === user.id ? 'to' : p.from === user.id ? 'from' : null, from: store.user(p.from)?.name ?? '', to: store.user(p.to)?.name ?? '', stay: p.stay, admin: p.admin } : null;
+	};
 	const members = (id: string) => store.members(id).map((m) => ({ ...m, pending: !!m.pending, second: !!m.second }));
 
 	/** Проверява историята от архив или внасяне: чете се цялата и книгата се смята. */
@@ -377,10 +393,10 @@ export function createApp(o: Options) {
 			return { id };
 		},
 		'GET books/:id': (c, id) => {
-			const { role } = access(c, id);
+			const { role, user } = access(c, id);
 			const row = store.book(id)!;
 			note(c, 'book', say.log.opened(row.name), id);
-			return { id, name: row.name, rev: row.rev, updatedAt: row.updated, people: JSON.parse(row.people), entries: store.entries(id), role };
+			return { id, name: row.name, rev: row.rev, updatedAt: row.updated, people: JSON.parse(row.people), entries: store.entries(id), role, passing: passView(id, user) };
 		},
 		'GET books/:id/rev': (c, id) => {
 			access(c, id);
@@ -495,11 +511,77 @@ export function createApp(o: Options) {
 			const active = store.members(id).filter((x) => !x.until);
 			const m = active.find((x) => x.id === c.body.member);
 			if (!m) throw new Fail(404, say.notFound);
+			const p = passing(id);
+			if (p && (p.to === m.user || p.from === m.user)) throw new Fail(409, say.handing);
 			// Заместник със срок не стига: след срока книгата би останала без човек.
 			if (m.role === 'manager' && !m.expires && active.filter((x) => x.role === 'manager' && !x.expires).length === 1) throw new Fail(409, say.lastManager);
 			store.endMember(m.id);
 			note(c, 'role', say.log.unmember(m.email ?? m.name), id);
 			return { members: members(id) };
+		},
+
+		// ── Предаване на управлението (RG-99…RG-101) ──
+		'POST books/:id/handover': (c, id) => {
+			const { user } = access(c, id, true);
+			if (passing(id)) throw new Fail(409, say.handing);
+			const email = emailOf(c.body.email);
+			const name = nameOf(c.body.name);
+			if (email === user.email) throw new Fail(400, say.selfHand);
+			const stay = str(c.body.stay, 10) || null;
+			if (stay && (!/^\d{4}-\d\d-\d\d$/.test(stay) || stay < todayIso())) throw new Fail(400, say.badUntil);
+			const op = readOp({ t: 'put', c: 'handovers', r: c.body.record });
+			const { book, row } = bookNow(id);
+			const err = check(book, op, todayIso());
+			if (err) return { error: err };
+			const u = store.userByEmail(email) ?? store.addUser(email, name, null);
+			const was = store.members(id).find((m) => m.user === u.id && !m.until && (!m.expires || m.expires >= todayIso()));
+			append(id, user, [{ op, text: say.hand.start }]);
+			store.tx(() => {
+				if (was?.role === 'auditor') store.endMember(was.id);
+				if (was?.role !== 'manager') store.addMember(id, u.id, 'manager');
+				store.set(`handover|${id}`, { id: String(isObj(c.body.record) ? c.body.record.id : ''), from: user.id, to: u.id, stay, admin: !!user.admin && c.body.admin === true, added: !was } satisfies Passing);
+			});
+			note(c, 'role', say.log.hand(email), id);
+			const key = u.pass ? null : link(store.addToken(u.id, INVITE_DAYS));
+			return { link: key, mailed: social.write(email, row.name, say.letter.hand(row.name, user.name), key ?? '/login') };
+		},
+		/** Приема го само новият, от своя профил. Чак тогава достъпът на досегашния спира. */
+		'POST books/:id/accept': (c, id) => {
+			const u = need(c);
+			const p = passing(id);
+			if (!p || p.to !== u.id) throw new Fail(404, say.notFound);
+			const { book, row } = bookNow(id);
+			const h = attach(book, JSON.parse(row.people) as People)!.handovers.find((x) => x.id === p.id);
+			if (h) append(id, u, [{ op: { t: 'put', c: 'handovers', r: { ...h, accepted: todayIso() } }, text: say.hand.done }]);
+			store.tx(() => {
+				for (const m of store.members(id)) {
+					if (m.until || m.role !== 'manager') continue;
+					if (m.user === p.to) store.setExpires(m.id, null);
+					if (m.user !== p.from) continue;
+					if (p.stay) store.setExpires(m.id, p.stay);
+					else store.endMember(m.id);
+				}
+				if (p.admin) {
+					store.setAdmin(p.to, true);
+					store.setAdmin(p.from, false);
+				}
+				store.set(`handover|${id}`, null);
+			});
+			note(c, 'role', say.log.handDone(u.email ?? u.name, p.admin), id);
+			social.newManager(id, u.name);
+			return me(store.user(u.id)!);
+		},
+		'POST books/:id/nohandover': (c, id) => {
+			const u = need(c);
+			const p = passing(id);
+			if (!p || (p.to !== u.id && p.from !== u.id && !u.admin)) throw new Fail(404, say.notFound);
+			if (bookNow(id).book.handovers.some((x) => x.id === p.id)) append(id, u, [{ op: { t: 'del', c: 'handovers', id: p.id }, text: say.hand.off }]);
+			store.tx(() => {
+				if (p.added) for (const m of store.members(id)) if (m.user === p.to && !m.until) store.endMember(m.id);
+				store.set(`handover|${id}`, null);
+			});
+			note(c, 'role', say.log.handOff, id);
+			return {};
 		},
 
 		// ── Лог ──

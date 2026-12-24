@@ -192,6 +192,7 @@ export class Store {
 	/** Всеки код минава веднъж, дори две заявки да дойдат едновременно. */
 	usedStep = (id: string, step: number) => this.run('UPDATE users SET otp_step = ?1 WHERE id = ?2 AND otp_step < ?1', step, id).changes === 1;
 	useCode = (id: string, code: string) => this.run('DELETE FROM codes WHERE hash = ? AND user = ?', hash(id + code), id).changes === 1;
+	setAdmin = (id: string, on: boolean) => this.run('UPDATE users SET admin = ? WHERE id = ?', on ? 1 : 0, id);
 	rename = (id: string, name: string) => this.run('UPDATE users SET name = ? WHERE id = ?', name, id);
 
 	// ── Сесии и връзки. В базата е само отпечатъкът, а не самият ключ. ──
@@ -274,6 +275,8 @@ export class Store {
 		this.all<Member>('SELECT m.id, m.user, u.name, u.email, m.role, m.since, m.until, m.expires, u.pass IS NULL pending, u.otp IS NOT NULL second FROM members m JOIN users u ON u.id = m.user WHERE m.book = ? ORDER BY m.until IS NOT NULL, m.id', book);
 	/** expires: последният ден на заместник (RG-88). */
 	addMember = (book: string, user: string, role: Role, expires: string | null = null) => this.run('INSERT INTO members (book, user, role, since, expires) VALUES (?, ?, ?, ?, ?)', book, user, role, now(), expires);
+	/** null — без срок: заместникът става домоуправител. */
+	setExpires = (id: number, expires: string | null) => this.run('UPDATE members SET expires = ? WHERE id = ? AND until IS NULL', expires, id);
 	endMember = (id: number) => this.run('UPDATE members SET until = ? WHERE id = ? AND until IS NULL', now(), id);
 
 	// ── Съседи ──

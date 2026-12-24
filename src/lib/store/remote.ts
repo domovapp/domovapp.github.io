@@ -41,6 +41,16 @@ export interface Member {
 	second: boolean;
 }
 
+/** Започнато предаване на управлението (RG-100). */
+export interface Passing {
+	id: string;
+	me: 'from' | 'to' | null;
+	from: string;
+	to: string;
+	stay: string | null;
+	admin: boolean;
+}
+
 /** Къде да отиде човек, който вече не е влязъл. Слага се от src/routes/+layout.svelte. */
 let onExpired = () => {};
 export const whenExpired = (fn: () => void) => (onExpired = fn);

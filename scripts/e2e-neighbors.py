@@ -273,6 +273,27 @@ try:
         ok('съседът вижда поканата, частите си и колко гласа трябват', c.get_by_text('% от гласовете').count() >= 1 and c.get_by_text('повече от половината от всички').count() == 1, c.locator('article').first.inner_text())
         shot(c, '9-pokana')
 
+        # Месечният отчет тръгва към съседите с приключването (RG-102)
+        a.goto(URL + '/app/expenses')
+        a.get_by_role('heading', name='Приключване на месеца').wait_for()
+        a.locator('input[type=month]').first.fill('2026-10')
+        ok('по начало отчетът се праща с приключването', a.get_by_label('После прати на съседите').is_checked())
+        a.once('dialog', lambda x: x.accept())
+        a.get_by_role('button', name='Приключи октомври 2026').click()
+        a.get_by_text('с известие.').wait_for()
+        for _ in range(50):
+            if any('Отчет за октомври' in m['text'] for m in inbox):
+                break
+            a.wait_for_timeout(100)
+        month = next((m for m in inbox if 'Отчет за октомври' in m['text']), {'text': '', 'to': ''})
+        ok('в имейла е сметката на съседа и общото за входа', 'Вашата сметка' in month['text'] and 'В касата' in month['text'], month['text'][:300])
+        a.goto(URL + '/app/report?m=2026-10')
+        a.once('dialog', lambda x: x.dismiss())
+        a.get_by_role('button', name='Прати на съседите').click()
+        a.wait_for_timeout(300)
+        again = [m for m in inbox if m['to'] == month['to'] and 'Отчет за октомври' in m['text']]
+        ok('второ пращане пита', len(again) == 1, len(again))
+
         # Спешна обява и лист за таблото
         a.goto(URL + '/app/news')
         a.get_by_role('button', name='+ Обява').click()

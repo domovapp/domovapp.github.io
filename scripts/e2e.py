@@ -593,6 +593,22 @@ with sync_playwright() as p:
     a.locator('table .files img').wait_for()
     ok('снимката на бележката е до сметката', True)
 
+    # Предаване на управлението в Personal (RG-99): протокол и архив за новия
+    a.goto(URL + '/app/settings')
+    hand = a.locator('#predavane')
+    hand.get_by_role('button', name='Започни').click()
+    hand.get_by_label('Новият домоуправител').fill('Нов Примеров')
+    hand.get_by_label('Предава (вашето име)').fill('Стар Примеров')
+    hand.get_by_label('Ключове').check()
+    hand.get_by_role('button', name='Запиши предаването').click()
+    hand.get_by_text('Сега изтеглете архива').wait_for()
+    a.evaluate("() => { window.print = () => { window.printed = document.getElementById('print').innerText; }; }")
+    hand.get_by_role('button', name='Протокол за печат').first.click()
+    a.wait_for_function('window.printed')
+    paper = a.evaluate('window.printed')
+    ok('RG-99: протоколът е с имената и парите', all(x in paper for x in ('Нов Примеров', 'Стар Примеров', 'Ключове', 'Налични пари')), paper[:300])
+    ok('RG-99: имената не са в историята', 'Нов Примеров' not in a.evaluate(DB)['raw'])
+
     # Допитване без профили на съседите: гласовете се вписват, има протокол и решение (RG-74…76)
     a.goto(URL + '/app/news')
     a.get_by_role('button', name='+ Допитване').click()

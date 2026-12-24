@@ -5,7 +5,7 @@
  */
 import type { Entry } from '../core/ops.ts';
 import type { People } from './people.ts';
-import { remote, SERVER, type BookRole } from './remote.ts';
+import { remote, SERVER, type BookRole, type Passing } from './remote.ts';
 
 export interface StoredBook {
 	id: string;
@@ -22,6 +22,8 @@ export interface StoredBook {
 	rev?: number;
 	/** Какъв е този човек за книгата — само в Domovapp Server. */
 	role?: BookRole;
+	/** Чака ли се новият домоуправител да приеме — само в Domovapp Server. */
+	passing?: Passing | null;
 }
 
 /** Книгата е променена другаде (друг раздел) след последното зареждане. */

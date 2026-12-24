@@ -2,10 +2,10 @@
  * Лични данни (RG-41): имена, телефони и имейли стоят отделно от историята.
  * Историята само се допълва и нищо в нея не се трие, а контакт трябва да може да изчезне наистина.
  * Ключът е имотът, за бивш собственик — записът за смяната, за основанието и името от банката — движението,
- * за текста на сигнал — сигналът, а за общо събрание — „събрание|кой“.
+ * за текста на сигнал — сигналът, а за общо събрание и предаване — „запис|кой“.
  */
 import type { Entry, Op } from '../core/ops.ts';
-import type { Assembly, Book, Issue, Movement, OwnerChange, Unit } from '../core/types.ts';
+import type { Assembly, Book, Handover, Issue, Movement, OwnerChange, Unit } from '../core/types.ts';
 
 export interface Person {
 	name?: string;
@@ -32,12 +32,19 @@ function detachOp(op: Op, people: People): Op {
 		else delete people[id];
 	};
 	if (op.t === 'del' && (op.c === 'units' || op.c === 'ownerChanges' || op.c === 'movements' || op.c === 'issues')) delete people[op.id];
-	// От събранието нищо не остава: и имената, и изказванията са с този ключ отпред.
-	if (op.t !== 'reverse' && 'c' in op && op.c === 'assemblies') {
+	// От събранието и предаването нищо не остава: и имената, и изказванията са с този ключ отпред.
+	if (op.t !== 'reverse' && 'c' in op && (op.c === 'assemblies' || op.c === 'handovers')) {
 		const id = op.t === 'put' ? op.r.id : op.id;
 		for (const k of Object.keys(people)) if (k === id || k.startsWith(`${id}|`)) delete people[k];
 	}
 	if (op.t !== 'put') return op;
+	if (op.c === 'handovers') {
+		const { from, to, note, ...r } = op.r as Handover;
+		set(r.id, { note });
+		set(`${r.id}|from`, { name: from });
+		set(`${r.id}|to`, { name: to });
+		return { ...op, r };
+	}
 	if (op.c === 'assemblies') {
 		const { email, chair, clerk, ...r } = op.r as Assembly;
 		set(r.id, { email });
@@ -90,6 +97,12 @@ export function attach(book: Book | null, people: People = {}): Book | null {
 		ownerChanges: book.ownerChanges.map((o) => (people[o.id]?.name ? { ...o, formerName: people[o.id].name } : o)),
 		movements: book.movements.map((m) => (people[m.id] ? { ...m, name: people[m.id].name, text: people[m.id].note } : m)),
 		issues: book.issues.map((i) => (people[i.id]?.note ? { ...i, text: people[i.id].note } : i)),
+		handovers: book.handovers.map((h) => ({
+			...h,
+			...(people[h.id]?.note ? { note: people[h.id].note } : {}),
+			...(people[`${h.id}|from`]?.name ? { from: people[`${h.id}|from`].name } : {}),
+			...(people[`${h.id}|to`]?.name ? { to: people[`${h.id}|to`].name } : {})
+		})),
 		assemblies: book.assemblies.map((a) => ({
 			...a,
 			...(people[a.id]?.email ? { email: people[a.id].email } : {}),

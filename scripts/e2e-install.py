@@ -19,6 +19,8 @@ sys.stdout.reconfigure(encoding='utf-8')
 def ok(what, good, info=''):
     global bad
     print(('✓ ' if good else '✗ ') + what, '' if good else info, flush=True)
+    if good and 'сек. без сървър' in what:
+        print(f'::notice::{platform.system()} {platform.machine()}: {what}', flush=True)
     if not good:
         bad += 1
         print('::error::' + (what + ' | ' + str(info)).replace('\n', '%0A')[:3500], flush=True)

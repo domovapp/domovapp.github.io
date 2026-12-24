@@ -29,7 +29,7 @@ plutil -replace CFBundleIdentifier -string io.github.domovapp.open "$P"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$P"
 codesign --force --deep --sign - "$APP"
 
-for x in "Проба от телефон:proba" "Настройки на сървъра:nastroyki" "Махни Domovapp:mahni"; do
+for x in "Проба от телефон:proba" "Настройки на сървъра:nastroyki" "Файл за проверка:proverka" "Махни Domovapp:mahni"; do
 	printf '#!/bin/sh\nclear\necho "Mac ще поиска паролата ви."\nsudo /usr/local/bin/domovapp %s\n' "${x#*:}" > "$R$A/${x%%:*}.command"
 done
 find "$R" -type d -exec chmod 755 {} +

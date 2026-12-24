@@ -4,10 +4,11 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { accessSync, appendFileSync, chmodSync, chownSync, constants, existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { networkInterfaces } from 'node:os';
+import { cpus, freemem, networkInterfaces, release, tmpdir, totalmem, uptime, version as osVersion } from 'node:os';
 import { join, resolve } from 'node:path';
+import { clean } from './report.ts';
 import { getSetting, newSettings, setSetting } from './settings.ts';
 import { say } from './texts.ts';
 
@@ -179,10 +180,63 @@ const id = (flag: string) => Number(spawnSync('id', [flag, USER]).stdout?.toStri
 /** На Mac и Linux: от името на сървъра, а не на root, за да не останат файлове, които той не може да пише. */
 const asServer = () => (win ? {} : { uid: id('-u'), gid: id('-g') });
 
-/** Нова парола или изгубен телефон: командите са в main.ts. */
+/** Командите за самата база са в main.ts. */
+const main = (stdio: 'inherit' | 'pipe', ...args: string[]) =>
+	spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', `--env-file-if-exists=${place.file}`, join(app, 'server', 'main.ts'), ...args], { cwd: app, stdio, encoding: 'utf8', maxBuffer: 50e6, env: { ...process.env, DATA_DIR: place.data }, ...asServer() });
+/** Нова парола или изгубен телефон. */
 function person(what: string, mail: string): never {
-	const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', `--env-file-if-exists=${place.file}`, join(app, 'server', 'main.ts'), what, mail], { cwd: app, stdio: 'inherit', env: { ...process.env, DATA_DIR: place.data }, ...asServer() });
-	process.exit(r.status ?? 1);
+	process.exit(main('inherit', what, mail).status ?? 1);
+}
+
+/** Всичко, по което друг може да намери грешка, в един файл и без лични данни. Работи и когато сървърът не тръгва. */
+async function check() {
+	const out: string[] = [];
+	const add = (title: string, text: string) => out.push(`── ${title} ──`, text.trim(), '');
+	const tail = (path: string, n: number) => (existsSync(path) ? clean(readFileSync(path, 'utf8').split('\n').slice(-n).join('\n')) : 'няма');
+	const command = (cmd: string, ...args: string[]) => {
+		const r = spawnSync(cmd, args, { windowsHide: true, encoding: 'utf8' });
+		return clean(`${r.stdout ?? ''}${r.stderr ?? ''}`);
+	};
+	const gb = (n: number) => `${(n / 2 ** 30).toFixed(1)} GB`;
+	const disk = existsSync(place.data) ? statfsSync(place.data) : null;
+	add('Компютърът', [`${osVersion()} ${release()} ${process.arch}, Node.js ${process.version}`, `Процесор: ${cpus().length} × ${cpus()[0]?.model ?? ''}`, `Памет: ${gb(totalmem())}, свободна ${gb(freemem())}`, `Диск: свободни ${disk ? gb(disk.bavail * disk.bsize) : '?'}`, `Включен от ${Math.round(uptime() / 3600)} ч.`, `Сега: ${new Date().toISOString()}, ${Intl.DateTimeFormat().resolvedOptions().timeZone}`].join('\n'));
+
+	const url = getSetting(settings(), 'PUBLIC_URL');
+	const extra = getSetting(settings(), 'BACKUP_DIR');
+	let second = 'няма';
+	if (extra)
+		try {
+			accessSync(extra, constants.W_OK);
+			second = 'има';
+		} catch {
+			second = 'има, но папката не се отваря';
+		}
+	add('Настройки', [`PORT=${port()}`, `HOST=${getSetting(settings(), 'HOST')}`, `Адрес отвън: ${url ? clean(url) : 'няма'}`, `Второ място за архива: ${second}`].join('\n'));
+
+	const from = performance.now();
+	const health = await get('/api/health');
+	add('Отговаря ли', health ? `${JSON.stringify(health)} за ${Math.round(performance.now() - from)} ms` : 'не');
+	add('Услугата', win ? command('sc.exe', 'query', SERVICE) : mac ? command('launchctl', 'print', `system/${SERVICE}`).split('\n').slice(0, 30).join('\n') : command('systemctl', 'status', SERVICE, '--no-pager', '-n', '0'));
+	const r = main('pipe', 'proverka');
+	add('Сървърът', r.status === 0 ? r.stdout : `Не тръгва (${r.status})\n${clean(`${r.stdout ?? ''}\n${r.stderr ?? ''}`)}`);
+	add('Дневник на сървъра', process.platform === 'linux' ? command('journalctl', '-u', SERVICE, '-n', '400', '--no-pager', '-o', 'short-iso').replace(/^(\S+) \S+ /gm, '$1 ') : tail(place.log, 400));
+	add('Инсталиране', tail(join(place.tools, 'instalirane.log'), 200));
+
+	const name = 'domovapp-za-proverka.txt';
+	const text = `${w.checkHead}\n\n${out.join('\n')}`;
+	let file = join(win ? place.tools : process.cwd(), name);
+	try {
+		writeFileSync(file, text);
+	} catch {
+		writeFileSync((file = join(tmpdir(), name)), text);
+	}
+	const { SUDO_UID, SUDO_GID, SUDO_USER } = process.env;
+	if (!win && SUDO_UID) chownSync(file, Number(SUDO_UID), Number(SUDO_GID));
+	console.log(w.checked(file));
+	// Отваря папката с избран файл, за да се прикачи направо.
+	if (win) spawn('explorer.exe', [`/select,${file}`], { detached: true, stdio: 'ignore' }).unref();
+	else if (mac && SUDO_USER) spawnSync('sudo', ['-u', SUDO_USER, 'open', '-R', file], { stdio: 'ignore' });
+	if (win && process.stdin.isTTY) await sleep(5000);
 }
 
 /** Програмата на Cloudflare от официалното ѝ място; отпечатъкът се сравнява с обявения в GitHub. */
@@ -277,6 +331,7 @@ const ADMIN: Record<string, () => unknown> = {
 	pusni: start,
 	proba: trial,
 	nastroyki: edit,
+	proverka: check,
 	mrezha: async () => {
 		if (arg !== 'da' && arg !== 'ne') throw new Error('mrezha da | mrezha ne');
 		openLan(arg === 'da');
@@ -303,7 +358,7 @@ try {
 } catch (e) {
 	log(`${w.failed} ${(e as Error).message}`);
 	if (journal) console.error(`${w.failed} ${(e as Error).message}`);
-	if (win && ['proba', 'nastroyki'].includes(what)) {
+	if (win && ['proba', 'nastroyki', 'proverka'].includes(what)) {
 		console.log(w.enter);
 		await key();
 	}

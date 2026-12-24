@@ -54,6 +54,7 @@ Source: "stage\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs igno
 Name: "{group}\Domovapp"; Filename: "{app}\Domovapp.exe"
 Name: "{group}\Проба от телефон (временен адрес)"; Filename: "{app}\Domovapp.exe"; Parameters: "proba"
 Name: "{group}\Настройки на сървъра"; Filename: "{app}\Domovapp.exe"; Parameters: "nastroyki"
+Name: "{group}\Файл за проверка"; Filename: "{app}\Domovapp.exe"; Parameters: "proverka"
 Name: "{autodesktop}\Domovapp"; Filename: "{app}\Domovapp.exe"; Tasks: ikona
 
 [Run]

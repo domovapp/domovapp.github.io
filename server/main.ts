@@ -2,12 +2,14 @@
  * Пускане: node server/main.ts
  * Нова парола за човек: node server/main.ts parola ime@example.com
  * Изгубен телефон, маха втората защита: node server/main.ts telefon ime@example.com
+ * Файл за проверка, без лични данни: node server/main.ts proverka
  */
 process.env.TZ ||= 'Europe/Sofia';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createApp } from './app.ts';
 import { backup, hasBackupToday } from './backup.ts';
+import { report } from './report.ts';
 import { say } from './texts.ts';
 
 const env = process.env;
@@ -42,6 +44,13 @@ if (process.argv[2] === 'telefon') {
 	console.log(done ? 'Втората защита е изключена. Човекът влиза само с паролата и може да я включи пак.' : 'Няма човек с такъв имейл и включена втора защита.');
 	store.close();
 	process.exit(done ? 0 : 1);
+}
+
+if (process.argv[2] === 'proverka') {
+	const text = report(store, data, version);
+	store.close();
+	process.stdout.write(text, () => process.exit(0));
+	await new Promise(() => {});
 }
 
 /** На Windows няма прозорец с лога: кодът за първото влизане е във файл, който иконата прочита. Изчезва, щом не трябва. */

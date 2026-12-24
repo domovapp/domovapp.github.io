@@ -210,6 +210,17 @@ except OSError:
 p.wait(90)
 ok('след края адресът е махнат и всичко работи', setting('PUBLIC_URL') == '' and wait(alive) and login(), setting('PUBLIC_URL') + os_.log())
 
+# ── „Файл за проверка“ ──
+here = tempfile.mkdtemp()
+c, o = cmd('proverka', cwd=here)
+path = re.search(r'Готов е: (.+)', o)
+got = text(path[1].strip()) if path else ''
+ok('файлът за проверка е готов', c == 0 and 'Проверка: ok' in got and '"ok":true' in got and 'Първоначална настройка' in got, (o + got)[-3000:])
+leak = [x for x in (MAIL, 'example.com', hit[2] if hit else '?', url[0].split('/')[2] if url else '?', socket.gethostname()) if x in got]
+ok('в него няма имейл, код и адрес', got and not leak, leak)
+ok('и сървърът работи след него', alive() and login(), os_.log())
+print(got[:2500])
+
 # ── Обновяване върху старото ──
 port = setting('PORT')
 os.makedirs(os_.EXTRA, exist_ok=True)

@@ -3,7 +3,7 @@
 	import logo from '#lib/assets/favicon.svg';
 	import { site } from '#lib/texts/index.ts';
 	import Icon from './Icon.svelte';
-	import { mySystem, SYSTEMS, type System } from './system.ts';
+	import { SYSTEMS, type System } from './system.ts';
 
 	/** Екрани от самата програма, в прозорец като на избраната система. Прави ги scripts/make-screens.py. */
 	const l = site.home.looks;
@@ -14,13 +14,11 @@
 		NAS: ['brand/screen-nas.webp', 1136]
 	} as const;
 	const PHONES = ['brand/screen-phone-1.webp', 'brand/screen-phone-2.webp', 'brand/screen-phone-3.webp'] as const;
-	let system = $state<System>('Windows');
+	/** Общ е с избора най-горе на страницата. */
+	let { system = $bindable() }: { system: System } = $props();
 	const x = $derived(l[system]);
 
 	/** Човек вижда първо своята система. Без JavaScript остава Windows. */
-	$effect(() => {
-		system = mySystem();
-	});
 </script>
 
 <section class="in gap">

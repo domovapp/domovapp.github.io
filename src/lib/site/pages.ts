@@ -17,3 +17,5 @@ export interface Head {
 	title: string;
 	description: string;
 }
+/** Готовият файл за Docker. */
+export const YAML = 'https://raw.githubusercontent.com/domovapp/domovapp.github.io/main/compose.yaml';

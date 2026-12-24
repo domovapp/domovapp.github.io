@@ -1,37 +1,19 @@
 <script lang="ts">
 	import { asset, resolve } from '$app/paths';
 	import Frame from '#lib/site/Frame.svelte';
+	import Get from '#lib/site/Get.svelte';
 	import Icon from '#lib/site/Icon.svelte';
 	import type { IconName } from '#lib/site/icons.ts';
-	import { REPO } from '#lib/site/pages.ts';
+	import { REPO, YAML } from '#lib/site/pages.ts';
+	import Systems from '#lib/site/Systems.svelte';
 	import { mySystem, SYSTEMS, type System } from '#lib/site/system.ts';
 	import { site } from '#lib/texts/index.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const d = site.download;
-	const YAML = 'https://raw.githubusercontent.com/domovapp/domovapp.github.io/main/compose.yaml';
 
 	const systems = SYSTEMS.map((s) => ({ ...s, name: s.id === 'phone' ? d.phone : s.id }));
-	interface Row {
-		icon: IconName;
-		title: string;
-		text: string;
-		/** Без href още го няма. */
-		href?: string;
-		go?: string;
-		goIcon?: IconName;
-	}
-	const web = (text: string): Row => ({ icon: 'browser', title: d.web.title, text, href: resolve('/start'), go: d.web.go, goIcon: 'arrow-right' });
-	const app = (name: string, ext: string): Row => ({ icon: 'app-window', title: d.app.title, text: d.app.text(name, ext) });
-	const docker = (text: string): Row => ({ icon: 'hard-drives', title: d.docker.title, text, href: YAML, go: d.docker.go, goIcon: 'download-simple' });
-	const ROWS: Record<System, Row[]> = {
-		Windows: [web(d.web.Windows), app('Windows', '.exe'), docker(d.docker.desktop)],
-		Mac: [web(d.web.Mac), app('Mac', '.dmg'), docker(d.docker.desktop)],
-		Linux: [docker(d.docker.Linux), web(d.web.Linux), app('Linux', '.AppImage')],
-		NAS: [docker(d.docker.nas)],
-		phone: [web(d.web.phone), { icon: 'user-circle', title: d.mine.title, text: d.mine.text, href: `${resolve('/install')}#phone`, go: d.mine.go, goIcon: 'arrow-right' }]
-	};
 	let system = $state<System>('Windows');
 
 	/** Отваря направо системата на човека. Без JavaScript остава Windows. */
@@ -59,35 +41,14 @@
 			<div class="say">
 				<h1 class="big">{d.title}</h1>
 				<p class="lead">{d.lead(data.releases[0].version, data.releases[0].date)}</p>
-				<div class="systems" role="group" aria-label={d.system}>
-					{#each systems as s (s.id)}
-						<button type="button" aria-pressed={system === s.id} onclick={() => (system = s.id)}><Icon name={s.icon} size={38} tone={system === s.id ? '' : 'light'} />{s.name}</button>
-					{/each}
-				</div>
+				<div class="pick"><Systems bind:system /></div>
 			</div>
 			<img class="art" src={asset('brand/banner-devices.svg')} alt={d.devices} width="520" height="256" />
 		</div>
 	</section>
 
 	<section class="in results" aria-live="polite">
-		<div class="panel">
-			{#each ROWS[system] as r (r.title)}
-				<div class="result">
-					<span class={['pic', { off: !r.href }]}><Icon name={r.icon} size={42} /></span>
-					<div class="what">
-						<h2>{r.title} <span class={['state', { off: !r.href }]}>{r.href ? d.ready : d.soon}</span></h2>
-						<p class="soft">{r.text}</p>
-					</div>
-					{#if r.href && r.goIcon}
-						<div class="act">
-							<a class="go" href={r.href}><Icon name={r.goIcon} size={22} tone="light" />{r.go}</a>
-							{#if r.title !== d.mine.title}<a class="how" href={resolve('/install')}>{d.how}</a>{/if}
-						</div>
-					{/if}
-				</div>
-			{/each}
-			<p class="tip"><Icon name="lightbulb" size={28} /><span>{d.hint}</span></p>
-		</div>
+		<Get {system} />
 	</section>
 
 	<section class="in gap">
@@ -172,119 +133,12 @@
 		width: 100%;
 		height: auto;
 	}
-	.systems {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(6.125rem, 1fr));
-		gap: 10px;
+	.pick {
 		max-width: 580px;
 		margin-top: 28px;
 	}
-	.systems button {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 6px;
-		min-height: 98px;
-		padding: 12px 4px;
-		border: 2px solid var(--tone);
-		border-radius: 18px;
-		background: none;
-		color: #fff;
-		font-weight: 600;
-		cursor: pointer;
-		transition: background 0.15s ease;
-	}
-	.systems button:hover {
-		background: rgba(133, 206, 209, 0.16);
-	}
-	.systems button[aria-pressed='true'] {
-		border-color: #fff;
-		background: #fff;
-		color: var(--primary);
-	}
 	.results {
 		margin-top: -84px;
-	}
-	.panel {
-		border: 1px solid var(--edge);
-		border-radius: 24px;
-		background: #fff;
-		overflow: hidden;
-	}
-	.result {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 18px 24px;
-		padding: 28px;
-		border-bottom: 1px solid var(--edge);
-	}
-	.pic {
-		flex: none;
-		width: 72px;
-		height: 72px;
-		border-radius: 20px;
-		background: var(--tone-tint);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-	.pic.off,
-	.state.off {
-		background: #e9eeef;
-		color: var(--soft);
-	}
-	.what {
-		flex: 1 1 380px;
-		min-width: 0;
-	}
-	.what h2 {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px 14px;
-		margin: 0 0 4px;
-		font-size: 1.5625rem;
-		line-height: 1.2;
-		letter-spacing: -0.01em;
-	}
-	.what p {
-		margin: 0;
-		max-width: 38em;
-	}
-	.state {
-		padding: 3px 12px;
-		border-radius: 999px;
-		background: var(--tone-tint);
-		color: var(--deep);
-		font-size: 0.9375rem;
-		font-weight: 600;
-		letter-spacing: 0;
-	}
-	.act {
-		flex: 0 1 292px;
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-	}
-	.how {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		min-height: 44px;
-		font-size: 1rem;
-		font-weight: 600;
-	}
-	.tip {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		margin: 0;
-		padding: 18px 28px;
-		background: var(--bg);
-		color: var(--soft);
-		font-size: 1rem;
 	}
 	table {
 		width: 100%;
@@ -517,14 +371,9 @@
 	@media (max-width: 640px) {
 		.say,
 		.art,
-		.what,
-		.act,
 		.about,
 		.log {
 			flex-basis: 100%;
-		}
-		.result {
-			padding: 24px 20px;
 		}
 	}
 </style>

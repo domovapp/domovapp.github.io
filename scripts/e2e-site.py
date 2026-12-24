@@ -97,13 +97,21 @@ with sync_playwright() as p:
     ok('сайтът не прави база на устройството', ENGINE != 'chromium' or a.evaluate("indexedDB.databases().then(d => d.length)") == 0, a.evaluate("indexedDB.databases().then(d => d.map(x => x.name))"))
 
     # Изтегляне
-    a.get_by_role('link', name='Изтегли Domovapp').click()
+    pick = a.locator('.hero').get_by_role('group', name='Система')
+    names = lambda: [re.sub(r'\s*(Готово|Подготвя се)$', '', x.replace('\n', ' ')) for x in a.locator('.result .name').all_inner_texts()]
+    pick.get_by_role('button', name='NAS').click()
+    ok('началото: бутонът казва избраната система', a.get_by_role('link', name='Вземи за NAS').count() == 1)
+    ok('началото: под избора е само каквото е за нея', names() == ['Server с Docker'], names())
+    a.get_by_role('link', name='Вземи за NAS').click()
+    ok('началото: бутонът води до първата стъпка', a.url.endswith('#vzemi'), a.url)
+    ok('началото: стъпките водят до инсталиране и настройване', [x.get_attribute('href').split('/')[-1] for x in a.locator('.steps a').all()] == ['install', 'setup'])
+    a.get_by_role('link', name='Всички файлове и версии').click()
     a.wait_for_url('**/download')
     ok('версията е от package.json', f'версия е {VERSION} от' in a.inner_text('.hero'), a.inner_text('.hero'))
     want = {'Windows': ['Personal в браузъра', 'Personal като програма', 'Server с Docker'], 'NAS': ['Server с Docker'], 'Телефон': ['Personal в браузъра', 'Моята сметка, за съседи']}
     for name, rows in want.items():
         a.get_by_role('group', name='Система').get_by_role('button', name=name).click()
-        got = [re.sub(r'\s*(Готово|Подготвя се)$', '', x.replace('\n', ' ')) for x in a.locator('.result h2').all_inner_texts()]
+        got = names()
         ok(f'{name}: само каквото е за него', got == rows, got)
     a.get_by_role('group', name='Система').get_by_role('button', name='Windows').click()
     ok('това, което още го няма, няма бутон', a.locator('.result', has_text='Personal като програма').locator('a').count() == 0)

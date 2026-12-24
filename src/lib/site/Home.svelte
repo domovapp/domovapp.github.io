@@ -9,10 +9,13 @@
 	import Band from './Band.svelte';
 	import Feature from './Feature.svelte';
 	import Frame from './Frame.svelte';
+	import Get from './Get.svelte';
 	import Icon from './Icon.svelte';
 	import Looks from './Looks.svelte';
+	import Systems from './Systems.svelte';
 	import type { IconName } from './icons.ts';
 	import { link, REPO } from './pages.ts';
+	import { mySystem, type System } from './system.ts';
 
 	const h = site.home;
 
@@ -45,6 +48,12 @@
 	let picked = $state('5');
 	const unit = $derived(units.find((u) => u.no === picked)!);
 
+	/** Отваря направо системата на човека. Без JavaScript остава Windows. */
+	let system = $state<System>('Windows');
+	$effect(() => {
+		system = mySystem();
+	});
+
 	/** Човек, който вече води книга на това устройство, търси нея, а не сайта. */
 	let mine = $state<string[]>([]);
 	onMount(async () => {
@@ -76,8 +85,7 @@
 		{ icon: 'camera', x: h.life.lamp, img: 'brand/photo-lamp.webp' },
 		{ icon: 'scroll', x: h.life.rulings, img: 'brand/photo-meeting.webp' }
 	] as const;
-	const steps = [
-		{ path: '/download', icon: 'download-simple', name: site.nav.download, text: h.steps.download },
+	const next = [
 		{ path: '/install', icon: 'app-window', name: site.nav.install, text: h.steps.install },
 		{ path: '/setup', icon: 'sliders-horizontal', name: site.nav.setup, text: h.steps.setup }
 	] as const;
@@ -99,8 +107,10 @@
 			<div>
 				<h1>{h.title}</h1>
 				<p class="lead">{h.lead}</p>
+				<p class="ask" id="sistema">{site.download.title}</p>
+				<Systems bind:system />
 				<div class="btns">
-					<a class="go white" href={resolve('/download')}><Icon name="download-simple" size={22} tone="deep" />{h.get}</a>
+					<a class="go white" href="#vzemi"><Icon name="download-simple" size={22} tone="deep" />{h.getFor[system]}</a>
 					<a class="go line" href={resolve('/demo')}><Icon name="play-circle" size={22} tone="light" />{h.demo}</a>
 				</div>
 				<ul class="facts">
@@ -134,7 +144,26 @@
 		</div>
 	</section>
 
-	<Looks />
+	<section class="in gap" id="vzemi">
+		<h2 class="head">{h.steps.title}</h2>
+		<div class="first">
+			<span class="nr" aria-hidden="true">1</span>
+			<div><h3>{site.nav.download}</h3><p class="soft">{h.steps.download}</p></div>
+			<a href={link('/download')}>{h.steps.all}</a>
+		</div>
+		<div aria-live="polite"><Get {system} level="h4" /></div>
+		<div class="steps">
+			{#each next as s, i (s.path)}
+				<a href={link(s.path)}>
+					<span class="nr" aria-hidden="true">{i + 2}</span>
+					<span><strong>{s.name}</strong><span class="soft">{s.text}</span></span>
+					<Icon name="arrow-right" size={26} />
+				</a>
+			{/each}
+		</div>
+	</section>
+
+	<Looks bind:system />
 
 	<section class="in gap two">
 		<div class="old">
@@ -227,21 +256,6 @@
 			<a class="go line" href={REPO}><Icon name="code" size={22} tone="light" />{h.free.code}</a>
 		</Band>
 	</div>
-
-	<section class="in gap">
-		<h2 class="head">{h.steps.title}</h2>
-		<ol class="steps">
-			{#each steps as s, i (s.path)}
-				<li>
-					<a href={link(s.path)}>
-						<span class="mark"><span class="tile"><Icon name={s.icon} size={32} /></span><span class="nr" aria-hidden="true">{i + 1}</span></span>
-						<strong>{s.name}</strong>
-						<span class="soft">{s.text}</span>
-					</a>
-				</li>
-			{/each}
-		</ol>
-	</section>
 </Frame>
 
 <style>
@@ -298,7 +312,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 12px;
-		margin: 28px 0 26px;
+		margin: 18px 0 22px;
 	}
 	.facts {
 		list-style: none;
@@ -668,25 +682,69 @@
 		margin-top: 12px;
 	}
 
-	.steps {
-		list-style: none;
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
-		gap: 20px;
-		margin: 28px 0 0;
-		padding: 0;
+	#vzemi {
+		scroll-margin-top: 16px;
 	}
-	.steps li {
+	.first {
 		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px 20px;
+		margin: 26px 0 18px;
+	}
+	.first > div {
+		flex: 1 1 240px;
+		min-width: 0;
+	}
+	.first h3,
+	.steps strong {
+		display: block;
+		margin: 0;
+		font-size: 1.4375rem;
+		line-height: 1.25;
+	}
+	.first p {
+		margin: 2px 0 0;
+	}
+	.first > a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		font-weight: 600;
+	}
+	.nr {
+		flex: none;
+		width: 52px;
+		height: 52px;
+		display: grid;
+		place-items: center;
+		border-radius: 50%;
+		background: var(--primary);
+		color: #fff;
+		font-size: 1.5rem;
+		line-height: 1;
+		font-weight: 800;
+	}
+	.steps {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+		gap: 20px;
+		margin-top: 20px;
 	}
 	.steps a {
-		flex: 1;
+		display: flex;
+		align-items: center;
+		gap: 20px;
 		min-width: 0;
-		padding: 26px;
+		padding: 24px;
 		border: 1px solid var(--edge);
-		border-radius: 20px;
+		border-radius: 24px;
 		background: #fff;
 		text-decoration: none;
+	}
+	.steps a > span:nth-child(2) {
+		flex: 1;
+		min-width: 0;
 	}
 	:global(.site) .steps a {
 		color: var(--ink);
@@ -694,22 +752,10 @@
 	.steps a:hover {
 		border-color: var(--primary);
 	}
-	.mark {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: 14px;
-	}
-	.nr {
-		font-size: 2.75rem;
-		line-height: 1;
-		font-weight: 800;
-		color: var(--primary);
-	}
-	.steps strong {
-		display: block;
-		font-size: 1.4375rem;
-		line-height: 1.25;
+	.ask {
+		margin: 24px 0 12px;
+		font-size: 1.125rem;
+		font-weight: 600;
 	}
 
 	@media (max-width: 900px) {

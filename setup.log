@@ -1,0 +1,1457 @@
+﻿2026-12-24 16:30:57.629   Log opened. (Time zone: UTC+00:00)
+2026-12-24 16:30:57.630   Setup version: Inno Setup version 6.7.1
+2026-12-24 16:30:57.630   Original Setup EXE: D:\a\domovapp.github.io\domovapp.github.io\windows\out\Domovapp-Server-Setup.exe
+2026-12-24 16:30:57.630   Setup command line: /SL5="$C0172,29352088,872448,D:\a\domovapp.github.io\domovapp.github.io\windows\out\Domovapp-Server-Setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=C:\Users\RUNNER~1\AppData\Local\Temp\setup.log
+2026-12-24 16:30:57.630   Windows version: 10.0.26100
+2026-12-24 16:30:57.630   Windows architecture: x64 (64-bit)
+2026-12-24 16:30:57.630   Machine types supported by system: x86 x64
+2026-12-24 16:30:57.630   User privileges: Administrative
+2026-12-24 16:30:57.632   Administrative install mode: Yes
+2026-12-24 16:30:57.632   Install mode root key: HKEY_LOCAL_MACHINE
+2026-12-24 16:30:57.632   64-bit install mode: Yes
+2026-12-24 16:30:57.632   RedirectionGuard status for current process: Enabled in enforcing mode
+2026-12-24 16:30:57.634   Created protected temporary directory: C:\Users\RUNNER~1\AppData\Local\Temp\is-74QBHYBMXX.tmp
+2026-12-24 16:30:57.706   Found 2 files to register with RestartManager.
+2026-12-24 16:30:57.706   Calling RestartManager's RmGetList.
+2026-12-24 16:30:57.710   RmGetList finished successfully.
+2026-12-24 16:30:57.710   RestartManager found no applications using one of our files.
+2026-12-24 16:30:57.710   Starting the installation process.
+2026-12-24 16:30:57.712   Directory for uninstall files: C:\Program Files\Domovapp
+2026-12-24 16:30:57.712   Creating new uninstall log: C:\Program Files\Domovapp\unins001.dat
+2026-12-24 16:30:57.714   -- File entry --
+2026-12-24 16:30:57.714   Dest filename: C:\Program Files\Domovapp\unins001.exe
+2026-12-24 16:30:57.714   Non-default bitness: 32-bit
+2026-12-24 16:30:57.714   Time stamp of our file: 2026-12-24 16:30:57.579
+2026-12-24 16:30:57.714   Installing the file.
+2026-12-24 16:30:57.720   Successfully installed the file.
+2026-12-24 16:30:57.720   -- File entry --
+2026-12-24 16:30:57.720   Dest filename: C:\Program Files\Domovapp\domovapp.cmd
+2026-12-24 16:30:57.720   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:57.720   Installing the file.
+2026-12-24 16:30:57.722   Successfully installed the file.
+2026-12-24 16:30:57.722   -- File entry --
+2026-12-24 16:30:57.722   Dest filename: C:\Program Files\Domovapp\Domovapp.exe
+2026-12-24 16:30:57.722   Time stamp of our file: 2026-12-24 16:28:18.000
+2026-12-24 16:30:57.722   Installing the file.
+2026-12-24 16:30:57.724   Successfully installed the file.
+2026-12-24 16:30:57.724   -- File entry --
+2026-12-24 16:30:57.724   Dest filename: C:\Program Files\Domovapp\LICENSE
+2026-12-24 16:30:57.724   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:57.724   Installing the file.
+2026-12-24 16:30:57.726   Successfully installed the file.
+2026-12-24 16:30:57.726   -- File entry --
+2026-12-24 16:30:57.726   Dest filename: C:\Program Files\Domovapp\NODE-LICENSE.txt
+2026-12-24 16:30:57.726   Time stamp of our file: 2026-12-09 00:55:12.000
+2026-12-24 16:30:57.726   Installing the file.
+2026-12-24 16:30:57.728   Successfully installed the file.
+2026-12-24 16:30:57.728   -- File entry --
+2026-12-24 16:30:57.728   Dest filename: C:\Program Files\Domovapp\node.exe
+2026-12-24 16:30:57.728   Time stamp of our file: 2026-12-09 02:55:32.000
+2026-12-24 16:30:57.728   Installing the file.
+2026-12-24 16:30:59.318   Successfully installed the file.
+2026-12-24 16:30:59.318   -- File entry --
+2026-12-24 16:30:59.318   Dest filename: C:\Program Files\Domovapp\NOTICE
+2026-12-24 16:30:59.318   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.318   Installing the file.
+2026-12-24 16:30:59.319   Successfully installed the file.
+2026-12-24 16:30:59.319   -- File entry --
+2026-12-24 16:30:59.319   Dest filename: C:\Program Files\Domovapp\package.json
+2026-12-24 16:30:59.319   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.319   Installing the file.
+2026-12-24 16:30:59.320   Successfully installed the file.
+2026-12-24 16:30:59.320   -- File entry --
+2026-12-24 16:30:59.320   Dest filename: C:\Program Files\Domovapp\build\.nojekyll
+2026-12-24 16:30:59.320   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.320   Installing the file.
+2026-12-24 16:30:59.320   Creating directory: C:\Program Files\Domovapp\build
+2026-12-24 16:30:59.320   Successfully installed the file.
+2026-12-24 16:30:59.320   -- File entry --
+2026-12-24 16:30:59.320   Dest filename: C:\Program Files\Domovapp\build\404.html
+2026-12-24 16:30:59.321   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.321   Installing the file.
+2026-12-24 16:30:59.321   Successfully installed the file.
+2026-12-24 16:30:59.321   -- File entry --
+2026-12-24 16:30:59.321   Dest filename: C:\Program Files\Domovapp\build\app.html
+2026-12-24 16:30:59.321   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.321   Installing the file.
+2026-12-24 16:30:59.321   Successfully installed the file.
+2026-12-24 16:30:59.321   -- File entry --
+2026-12-24 16:30:59.321   Dest filename: C:\Program Files\Domovapp\build\demo.html
+2026-12-24 16:30:59.322   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.322   Installing the file.
+2026-12-24 16:30:59.325   Successfully installed the file.
+2026-12-24 16:30:59.325   -- File entry --
+2026-12-24 16:30:59.325   Dest filename: C:\Program Files\Domovapp\build\download.html
+2026-12-24 16:30:59.325   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.325   Installing the file.
+2026-12-24 16:30:59.325   Successfully installed the file.
+2026-12-24 16:30:59.325   -- File entry --
+2026-12-24 16:30:59.325   Dest filename: C:\Program Files\Domovapp\build\home.html
+2026-12-24 16:30:59.325   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.325   Installing the file.
+2026-12-24 16:30:59.325   Successfully installed the file.
+2026-12-24 16:30:59.325   -- File entry --
+2026-12-24 16:30:59.325   Dest filename: C:\Program Files\Domovapp\build\import.html
+2026-12-24 16:30:59.325   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.325   Installing the file.
+2026-12-24 16:30:59.327   Successfully installed the file.
+2026-12-24 16:30:59.327   -- File entry --
+2026-12-24 16:30:59.327   Dest filename: C:\Program Files\Domovapp\build\index.html
+2026-12-24 16:30:59.327   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.327   Installing the file.
+2026-12-24 16:30:59.327   Successfully installed the file.
+2026-12-24 16:30:59.327   -- File entry --
+2026-12-24 16:30:59.327   Dest filename: C:\Program Files\Domovapp\build\install.html
+2026-12-24 16:30:59.327   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.327   Installing the file.
+2026-12-24 16:30:59.327   Successfully installed the file.
+2026-12-24 16:30:59.327   -- File entry --
+2026-12-24 16:30:59.327   Dest filename: C:\Program Files\Domovapp\build\login.html
+2026-12-24 16:30:59.327   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.327   Installing the file.
+2026-12-24 16:30:59.327   Successfully installed the file.
+2026-12-24 16:30:59.327   -- File entry --
+2026-12-24 16:30:59.327   Dest filename: C:\Program Files\Domovapp\build\manifest.webmanifest
+2026-12-24 16:30:59.327   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.327   Installing the file.
+2026-12-24 16:30:59.329   Successfully installed the file.
+2026-12-24 16:30:59.329   -- File entry --
+2026-12-24 16:30:59.329   Dest filename: C:\Program Files\Domovapp\build\new.html
+2026-12-24 16:30:59.329   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.329   Installing the file.
+2026-12-24 16:30:59.329   Successfully installed the file.
+2026-12-24 16:30:59.329   -- File entry --
+2026-12-24 16:30:59.329   Dest filename: C:\Program Files\Domovapp\build\robots.txt
+2026-12-24 16:30:59.329   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.329   Installing the file.
+2026-12-24 16:30:59.329   Successfully installed the file.
+2026-12-24 16:30:59.329   -- File entry --
+2026-12-24 16:30:59.329   Dest filename: C:\Program Files\Domovapp\build\service-worker.js
+2026-12-24 16:30:59.329   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.329   Installing the file.
+2026-12-24 16:30:59.331   Successfully installed the file.
+2026-12-24 16:30:59.331   -- File entry --
+2026-12-24 16:30:59.331   Dest filename: C:\Program Files\Domovapp\build\setup.html
+2026-12-24 16:30:59.331   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.331   Installing the file.
+2026-12-24 16:30:59.331   Successfully installed the file.
+2026-12-24 16:30:59.331   -- File entry --
+2026-12-24 16:30:59.331   Dest filename: C:\Program Files\Domovapp\build\sitemap.xml
+2026-12-24 16:30:59.331   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.331   Installing the file.
+2026-12-24 16:30:59.331   Successfully installed the file.
+2026-12-24 16:30:59.331   -- File entry --
+2026-12-24 16:30:59.331   Dest filename: C:\Program Files\Domovapp\build\start.html
+2026-12-24 16:30:59.331   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.331   Installing the file.
+2026-12-24 16:30:59.333   Successfully installed the file.
+2026-12-24 16:30:59.333   -- File entry --
+2026-12-24 16:30:59.333   Dest filename: C:\Program Files\Domovapp\build\app\assembly.html
+2026-12-24 16:30:59.333   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.333   Installing the file.
+2026-12-24 16:30:59.333   Creating directory: C:\Program Files\Domovapp\build\app
+2026-12-24 16:30:59.333   Successfully installed the file.
+2026-12-24 16:30:59.333   -- File entry --
+2026-12-24 16:30:59.333   Dest filename: C:\Program Files\Domovapp\build\app\bank.html
+2026-12-24 16:30:59.333   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.333   Installing the file.
+2026-12-24 16:30:59.333   Successfully installed the file.
+2026-12-24 16:30:59.333   -- File entry --
+2026-12-24 16:30:59.333   Dest filename: C:\Program Files\Domovapp\build\app\documents.html
+2026-12-24 16:30:59.333   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.333   Installing the file.
+2026-12-24 16:30:59.335   Successfully installed the file.
+2026-12-24 16:30:59.335   -- File entry --
+2026-12-24 16:30:59.335   Dest filename: C:\Program Files\Domovapp\build\app\expenses.html
+2026-12-24 16:30:59.335   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.335   Installing the file.
+2026-12-24 16:30:59.337   Successfully installed the file.
+2026-12-24 16:30:59.337   -- File entry --
+2026-12-24 16:30:59.337   Dest filename: C:\Program Files\Domovapp\build\app\history.html
+2026-12-24 16:30:59.337   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.337   Installing the file.
+2026-12-24 16:30:59.337   Successfully installed the file.
+2026-12-24 16:30:59.337   -- File entry --
+2026-12-24 16:30:59.337   Dest filename: C:\Program Files\Domovapp\build\app\issues.html
+2026-12-24 16:30:59.337   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.337   Installing the file.
+2026-12-24 16:30:59.337   Successfully installed the file.
+2026-12-24 16:30:59.337   -- File entry --
+2026-12-24 16:30:59.337   Dest filename: C:\Program Files\Domovapp\build\app\neighbors.html
+2026-12-24 16:30:59.337   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.337   Installing the file.
+2026-12-24 16:30:59.338   Successfully installed the file.
+2026-12-24 16:30:59.338   -- File entry --
+2026-12-24 16:30:59.338   Dest filename: C:\Program Files\Domovapp\build\app\news.html
+2026-12-24 16:30:59.338   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.338   Installing the file.
+2026-12-24 16:30:59.339   Successfully installed the file.
+2026-12-24 16:30:59.339   -- File entry --
+2026-12-24 16:30:59.339   Dest filename: C:\Program Files\Domovapp\build\app\payments.html
+2026-12-24 16:30:59.339   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.339   Installing the file.
+2026-12-24 16:30:59.339   Successfully installed the file.
+2026-12-24 16:30:59.339   -- File entry --
+2026-12-24 16:30:59.339   Dest filename: C:\Program Files\Domovapp\build\app\report.html
+2026-12-24 16:30:59.339   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.339   Installing the file.
+2026-12-24 16:30:59.339   Successfully installed the file.
+2026-12-24 16:30:59.339   -- File entry --
+2026-12-24 16:30:59.339   Dest filename: C:\Program Files\Domovapp\build\app\settings.html
+2026-12-24 16:30:59.341   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.341   Installing the file.
+2026-12-24 16:30:59.341   Successfully installed the file.
+2026-12-24 16:30:59.341   -- File entry --
+2026-12-24 16:30:59.341   Dest filename: C:\Program Files\Domovapp\build\app\table.html
+2026-12-24 16:30:59.341   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.341   Installing the file.
+2026-12-24 16:30:59.341   Successfully installed the file.
+2026-12-24 16:30:59.341   -- File entry --
+2026-12-24 16:30:59.341   Dest filename: C:\Program Files\Domovapp\build\app\unit.html
+2026-12-24 16:30:59.341   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.341   Installing the file.
+2026-12-24 16:30:59.341   Successfully installed the file.
+2026-12-24 16:30:59.341   -- File entry --
+2026-12-24 16:30:59.341   Dest filename: C:\Program Files\Domovapp\build\app\units.html
+2026-12-24 16:30:59.342   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.342   Installing the file.
+2026-12-24 16:30:59.342   Successfully installed the file.
+2026-12-24 16:30:59.342   -- File entry --
+2026-12-24 16:30:59.342   Dest filename: C:\Program Files\Domovapp\build\brand\apple-touch-icon.png
+2026-12-24 16:30:59.342   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.342   Installing the file.
+2026-12-24 16:30:59.343   Creating directory: C:\Program Files\Domovapp\build\brand
+2026-12-24 16:30:59.343   Successfully installed the file.
+2026-12-24 16:30:59.343   -- File entry --
+2026-12-24 16:30:59.343   Dest filename: C:\Program Files\Domovapp\build\brand\banner-devices.svg
+2026-12-24 16:30:59.343   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.343   Installing the file.
+2026-12-24 16:30:59.344   Successfully installed the file.
+2026-12-24 16:30:59.344   -- File entry --
+2026-12-24 16:30:59.344   Dest filename: C:\Program Files\Domovapp\build\brand\favicon-32.png
+2026-12-24 16:30:59.344   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.344   Installing the file.
+2026-12-24 16:30:59.346   Successfully installed the file.
+2026-12-24 16:30:59.346   -- File entry --
+2026-12-24 16:30:59.346   Dest filename: C:\Program Files\Domovapp\build\brand\icon-192.png
+2026-12-24 16:30:59.346   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.346   Installing the file.
+2026-12-24 16:30:59.347   Successfully installed the file.
+2026-12-24 16:30:59.347   -- File entry --
+2026-12-24 16:30:59.347   Dest filename: C:\Program Files\Domovapp\build\brand\icon-512.png
+2026-12-24 16:30:59.347   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.347   Installing the file.
+2026-12-24 16:30:59.349   Successfully installed the file.
+2026-12-24 16:30:59.349   -- File entry --
+2026-12-24 16:30:59.349   Dest filename: C:\Program Files\Domovapp\build\brand\logo-512.png
+2026-12-24 16:30:59.349   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.349   Installing the file.
+2026-12-24 16:30:59.351   Successfully installed the file.
+2026-12-24 16:30:59.351   -- File entry --
+2026-12-24 16:30:59.351   Dest filename: C:\Program Files\Domovapp\build\brand\logo-facade.svg
+2026-12-24 16:30:59.351   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.351   Installing the file.
+2026-12-24 16:30:59.351   Successfully installed the file.
+2026-12-24 16:30:59.351   -- File entry --
+2026-12-24 16:30:59.352   Dest filename: C:\Program Files\Domovapp\build\brand\logo-mono.svg
+2026-12-24 16:30:59.352   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.352   Installing the file.
+2026-12-24 16:30:59.352   Successfully installed the file.
+2026-12-24 16:30:59.352   -- File entry --
+2026-12-24 16:30:59.352   Dest filename: C:\Program Files\Domovapp\build\brand\logo-square.svg
+2026-12-24 16:30:59.352   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.352   Installing the file.
+2026-12-24 16:30:59.353   Successfully installed the file.
+2026-12-24 16:30:59.353   -- File entry --
+2026-12-24 16:30:59.353   Dest filename: C:\Program Files\Domovapp\build\brand\logo-white.svg
+2026-12-24 16:30:59.353   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.353   Installing the file.
+2026-12-24 16:30:59.353   Successfully installed the file.
+2026-12-24 16:30:59.353   -- File entry --
+2026-12-24 16:30:59.353   Dest filename: C:\Program Files\Domovapp\build\brand\logo.svg
+2026-12-24 16:30:59.353   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.353   Installing the file.
+2026-12-24 16:30:59.354   Successfully installed the file.
+2026-12-24 16:30:59.354   -- File entry --
+2026-12-24 16:30:59.354   Dest filename: C:\Program Files\Domovapp\build\brand\obyava-a4-preview.webp
+2026-12-24 16:30:59.354   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.354   Installing the file.
+2026-12-24 16:30:59.356   Successfully installed the file.
+2026-12-24 16:30:59.356   -- File entry --
+2026-12-24 16:30:59.356   Dest filename: C:\Program Files\Domovapp\build\brand\obyava-a4.pdf
+2026-12-24 16:30:59.356   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.356   Installing the file.
+2026-12-24 16:30:59.444   Successfully installed the file.
+2026-12-24 16:30:59.444   -- File entry --
+2026-12-24 16:30:59.444   Dest filename: C:\Program Files\Domovapp\build\brand\og.jpg
+2026-12-24 16:30:59.444   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.444   Installing the file.
+2026-12-24 16:30:59.448   Successfully installed the file.
+2026-12-24 16:30:59.448   -- File entry --
+2026-12-24 16:30:59.448   Dest filename: C:\Program Files\Domovapp\build\brand\photo-entrance.webp
+2026-12-24 16:30:59.449   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.449   Installing the file.
+2026-12-24 16:30:59.450   Successfully installed the file.
+2026-12-24 16:30:59.450   -- File entry --
+2026-12-24 16:30:59.450   Dest filename: C:\Program Files\Domovapp\build\brand\photo-evening-small.webp
+2026-12-24 16:30:59.450   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.450   Installing the file.
+2026-12-24 16:30:59.452   Successfully installed the file.
+2026-12-24 16:30:59.452   -- File entry --
+2026-12-24 16:30:59.452   Dest filename: C:\Program Files\Domovapp\build\brand\photo-evening.webp
+2026-12-24 16:30:59.452   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.452   Installing the file.
+2026-12-24 16:30:59.454   Successfully installed the file.
+2026-12-24 16:30:59.454   -- File entry --
+2026-12-24 16:30:59.454   Dest filename: C:\Program Files\Domovapp\build\brand\photo-lamp.webp
+2026-12-24 16:30:59.454   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.454   Installing the file.
+2026-12-24 16:30:59.454   Successfully installed the file.
+2026-12-24 16:30:59.454   -- File entry --
+2026-12-24 16:30:59.454   Dest filename: C:\Program Files\Domovapp\build\brand\photo-ledger.webp
+2026-12-24 16:30:59.454   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.454   Installing the file.
+2026-12-24 16:30:59.456   Successfully installed the file.
+2026-12-24 16:30:59.456   -- File entry --
+2026-12-24 16:30:59.456   Dest filename: C:\Program Files\Domovapp\build\brand\photo-meeting.webp
+2026-12-24 16:30:59.456   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.456   Installing the file.
+2026-12-24 16:30:59.457   Successfully installed the file.
+2026-12-24 16:30:59.457   -- File entry --
+2026-12-24 16:30:59.457   Dest filename: C:\Program Files\Domovapp\build\brand\photo-neighbours-alt.webp
+2026-12-24 16:30:59.457   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.457   Installing the file.
+2026-12-24 16:30:59.460   Successfully installed the file.
+2026-12-24 16:30:59.460   -- File entry --
+2026-12-24 16:30:59.460   Dest filename: C:\Program Files\Domovapp\build\brand\photo-neighbours.webp
+2026-12-24 16:30:59.460   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.460   Installing the file.
+2026-12-24 16:30:59.461   Successfully installed the file.
+2026-12-24 16:30:59.461   -- File entry --
+2026-12-24 16:30:59.461   Dest filename: C:\Program Files\Domovapp\build\brand\photo-note.webp
+2026-12-24 16:30:59.461   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.461   Installing the file.
+2026-12-24 16:30:59.462   Successfully installed the file.
+2026-12-24 16:30:59.462   -- File entry --
+2026-12-24 16:30:59.462   Dest filename: C:\Program Files\Domovapp\build\brand\photo-panel-entrance.webp
+2026-12-24 16:30:59.462   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.462   Installing the file.
+2026-12-24 16:30:59.463   Successfully installed the file.
+2026-12-24 16:30:59.463   -- File entry --
+2026-12-24 16:30:59.463   Dest filename: C:\Program Files\Domovapp\build\brand\photo-phone.webp
+2026-12-24 16:30:59.463   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.463   Installing the file.
+2026-12-24 16:30:59.463   Successfully installed the file.
+2026-12-24 16:30:59.463   -- File entry --
+2026-12-24 16:30:59.463   Dest filename: C:\Program Files\Domovapp\build\brand\photo-server.webp
+2026-12-24 16:30:59.465   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.465   Installing the file.
+2026-12-24 16:30:59.466   Successfully installed the file.
+2026-12-24 16:30:59.466   -- File entry --
+2026-12-24 16:30:59.466   Dest filename: C:\Program Files\Domovapp\build\brand\photo-transfer.webp
+2026-12-24 16:30:59.466   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.466   Installing the file.
+2026-12-24 16:30:59.467   Successfully installed the file.
+2026-12-24 16:30:59.467   -- File entry --
+2026-12-24 16:30:59.467   Dest filename: C:\Program Files\Domovapp\build\brand\photo-voting.webp
+2026-12-24 16:30:59.467   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.467   Installing the file.
+2026-12-24 16:30:59.468   Successfully installed the file.
+2026-12-24 16:30:59.468   -- File entry --
+2026-12-24 16:30:59.468   Dest filename: C:\Program Files\Domovapp\build\brand\readme-banner.webp
+2026-12-24 16:30:59.468   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.468   Installing the file.
+2026-12-24 16:30:59.472   Successfully installed the file.
+2026-12-24 16:30:59.472   -- File entry --
+2026-12-24 16:30:59.472   Dest filename: C:\Program Files\Domovapp\build\brand\screen-linux.webp
+2026-12-24 16:30:59.472   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.472   Installing the file.
+2026-12-24 16:30:59.476   Successfully installed the file.
+2026-12-24 16:30:59.476   -- File entry --
+2026-12-24 16:30:59.476   Dest filename: C:\Program Files\Domovapp\build\brand\screen-mac.webp
+2026-12-24 16:30:59.476   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.476   Installing the file.
+2026-12-24 16:30:59.477   Successfully installed the file.
+2026-12-24 16:30:59.479   -- File entry --
+2026-12-24 16:30:59.479   Dest filename: C:\Program Files\Domovapp\build\brand\screen-nas.webp
+2026-12-24 16:30:59.479   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.479   Installing the file.
+2026-12-24 16:30:59.483   Successfully installed the file.
+2026-12-24 16:30:59.483   -- File entry --
+2026-12-24 16:30:59.483   Dest filename: C:\Program Files\Domovapp\build\brand\screen-phone-1.webp
+2026-12-24 16:30:59.483   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.483   Installing the file.
+2026-12-24 16:30:59.486   Successfully installed the file.
+2026-12-24 16:30:59.486   -- File entry --
+2026-12-24 16:30:59.486   Dest filename: C:\Program Files\Domovapp\build\brand\screen-phone-2.webp
+2026-12-24 16:30:59.486   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.486   Installing the file.
+2026-12-24 16:30:59.488   Successfully installed the file.
+2026-12-24 16:30:59.488   -- File entry --
+2026-12-24 16:30:59.488   Dest filename: C:\Program Files\Domovapp\build\brand\screen-phone-3.webp
+2026-12-24 16:30:59.488   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.488   Installing the file.
+2026-12-24 16:30:59.491   Successfully installed the file.
+2026-12-24 16:30:59.491   -- File entry --
+2026-12-24 16:30:59.491   Dest filename: C:\Program Files\Domovapp\build\brand\screen-poll.webp
+2026-12-24 16:30:59.491   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.491   Installing the file.
+2026-12-24 16:30:59.493   Successfully installed the file.
+2026-12-24 16:30:59.493   -- File entry --
+2026-12-24 16:30:59.493   Dest filename: C:\Program Files\Domovapp\build\brand\screen-windows.webp
+2026-12-24 16:30:59.493   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.493   Installing the file.
+2026-12-24 16:30:59.497   Successfully installed the file.
+2026-12-24 16:30:59.497   -- File entry --
+2026-12-24 16:30:59.497   Dest filename: C:\Program Files\Domovapp\build\brand\sheet-empty.svg
+2026-12-24 16:30:59.497   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.497   Installing the file.
+2026-12-24 16:30:59.499   Successfully installed the file.
+2026-12-24 16:30:59.499   -- File entry --
+2026-12-24 16:30:59.499   Dest filename: C:\Program Files\Domovapp\build\brand\sheet-filled.svg
+2026-12-24 16:30:59.500   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.500   Installing the file.
+2026-12-24 16:30:59.501   Successfully installed the file.
+2026-12-24 16:30:59.501   -- File entry --
+2026-12-24 16:30:59.501   Dest filename: C:\Program Files\Domovapp\build\brand\social-preview.jpg
+2026-12-24 16:30:59.501   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.501   Installing the file.
+2026-12-24 16:30:59.506   Successfully installed the file.
+2026-12-24 16:30:59.506   -- File entry --
+2026-12-24 16:30:59.506   Dest filename: C:\Program Files\Domovapp\build\brand\spot-all-paid.webp
+2026-12-24 16:30:59.506   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.506   Installing the file.
+2026-12-24 16:30:59.507   Successfully installed the file.
+2026-12-24 16:30:59.507   -- File entry --
+2026-12-24 16:30:59.507   Dest filename: C:\Program Files\Domovapp\build\brand\spot-cloud.svg
+2026-12-24 16:30:59.507   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.507   Installing the file.
+2026-12-24 16:30:59.507   Successfully installed the file.
+2026-12-24 16:30:59.507   -- File entry --
+2026-12-24 16:30:59.507   Dest filename: C:\Program Files\Domovapp\build\brand\spot-empty-book.webp
+2026-12-24 16:30:59.508   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.508   Installing the file.
+2026-12-24 16:30:59.509   Successfully installed the file.
+2026-12-24 16:30:59.509   -- File entry --
+2026-12-24 16:30:59.509   Dest filename: C:\Program Files\Domovapp\build\brand\spot-personal.svg
+2026-12-24 16:30:59.509   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.509   Installing the file.
+2026-12-24 16:30:59.509   Successfully installed the file.
+2026-12-24 16:30:59.509   -- File entry --
+2026-12-24 16:30:59.509   Dest filename: C:\Program Files\Domovapp\build\brand\spot-report.webp
+2026-12-24 16:30:59.510   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.510   Installing the file.
+2026-12-24 16:30:59.510   Successfully installed the file.
+2026-12-24 16:30:59.510   -- File entry --
+2026-12-24 16:30:59.510   Dest filename: C:\Program Files\Domovapp\build\brand\spot-server.svg
+2026-12-24 16:30:59.510   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.510   Installing the file.
+2026-12-24 16:30:59.510   Successfully installed the file.
+2026-12-24 16:30:59.510   -- File entry --
+2026-12-24 16:30:59.510   Dest filename: C:\Program Files\Domovapp\build\brand\spot-vote.webp
+2026-12-24 16:30:59.510   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.510   Installing the file.
+2026-12-24 16:30:59.514   Successfully installed the file.
+2026-12-24 16:30:59.514   -- File entry --
+2026-12-24 16:30:59.514   Dest filename: C:\Program Files\Domovapp\build\brand\street.svg
+2026-12-24 16:30:59.514   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.514   Installing the file.
+2026-12-24 16:30:59.515   Successfully installed the file.
+2026-12-24 16:30:59.515   -- File entry --
+2026-12-24 16:30:59.515   Dest filename: C:\Program Files\Domovapp\build\download\__data.json
+2026-12-24 16:30:59.515   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.515   Installing the file.
+2026-12-24 16:30:59.515   Creating directory: C:\Program Files\Domovapp\build\download
+2026-12-24 16:30:59.515   Successfully installed the file.
+2026-12-24 16:30:59.515   -- File entry --
+2026-12-24 16:30:59.515   Dest filename: C:\Program Files\Domovapp\build\import\ai.html
+2026-12-24 16:30:59.515   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.515   Installing the file.
+2026-12-24 16:30:59.515   Creating directory: C:\Program Files\Domovapp\build\import
+2026-12-24 16:30:59.516   Successfully installed the file.
+2026-12-24 16:30:59.516   -- File entry --
+2026-12-24 16:30:59.516   Dest filename: C:\Program Files\Domovapp\build\import\excel.html
+2026-12-24 16:30:59.516   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.516   Installing the file.
+2026-12-24 16:30:59.517   Successfully installed the file.
+2026-12-24 16:30:59.517   -- File entry --
+2026-12-24 16:30:59.517   Dest filename: C:\Program Files\Domovapp\build\import\other.html
+2026-12-24 16:30:59.517   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.517   Installing the file.
+2026-12-24 16:30:59.517   Successfully installed the file.
+2026-12-24 16:30:59.517   -- File entry --
+2026-12-24 16:30:59.517   Dest filename: C:\Program Files\Domovapp\build\shablon\domovapp-primer-popalnen.xlsx
+2026-12-24 16:30:59.517   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.517   Installing the file.
+2026-12-24 16:30:59.517   Creating directory: C:\Program Files\Domovapp\build\shablon
+2026-12-24 16:30:59.519   Successfully installed the file.
+2026-12-24 16:30:59.519   -- File entry --
+2026-12-24 16:30:59.520   Dest filename: C:\Program Files\Domovapp\build\shablon\domovapp-shablon.xlsx
+2026-12-24 16:30:59.520   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.520   Installing the file.
+2026-12-24 16:30:59.521   Successfully installed the file.
+2026-12-24 16:30:59.521   -- File entry --
+2026-12-24 16:30:59.522   Dest filename: C:\Program Files\Domovapp\build\site\icons.svg
+2026-12-24 16:30:59.522   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.522   Installing the file.
+2026-12-24 16:30:59.522   Creating directory: C:\Program Files\Domovapp\build\site
+2026-12-24 16:30:59.522   Successfully installed the file.
+2026-12-24 16:30:59.523   -- File entry --
+2026-12-24 16:30:59.523   Dest filename: C:\Program Files\Domovapp\build\_app\version.json
+2026-12-24 16:30:59.523   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.523   Installing the file.
+2026-12-24 16:30:59.523   Creating directory: C:\Program Files\Domovapp\build\_app
+2026-12-24 16:30:59.526   Successfully installed the file.
+2026-12-24 16:30:59.526   -- File entry --
+2026-12-24 16:30:59.528   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\0.DNpEMPeK.css
+2026-12-24 16:30:59.528   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.528   Installing the file.
+2026-12-24 16:30:59.528   Creating directory: C:\Program Files\Domovapp\build\_app\immutable
+2026-12-24 16:30:59.528   Creating directory: C:\Program Files\Domovapp\build\_app\immutable\assets
+2026-12-24 16:30:59.528   Successfully installed the file.
+2026-12-24 16:30:59.528   -- File entry --
+2026-12-24 16:30:59.528   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\10.DkiwZYSM.css
+2026-12-24 16:30:59.528   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.528   Installing the file.
+2026-12-24 16:30:59.528   Successfully installed the file.
+2026-12-24 16:30:59.528   -- File entry --
+2026-12-24 16:30:59.528   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\11.CiM7mDWe.css
+2026-12-24 16:30:59.528   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.528   Installing the file.
+2026-12-24 16:30:59.530   Successfully installed the file.
+2026-12-24 16:30:59.530   -- File entry --
+2026-12-24 16:30:59.530   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\12.XLxaauV_.css
+2026-12-24 16:30:59.530   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.530   Installing the file.
+2026-12-24 16:30:59.532   Successfully installed the file.
+2026-12-24 16:30:59.532   -- File entry --
+2026-12-24 16:30:59.532   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\13.C4f3fwB-.css
+2026-12-24 16:30:59.532   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.532   Installing the file.
+2026-12-24 16:30:59.532   Successfully installed the file.
+2026-12-24 16:30:59.532   -- File entry --
+2026-12-24 16:30:59.532   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\14.BqfdZ_fz.css
+2026-12-24 16:30:59.532   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.532   Installing the file.
+2026-12-24 16:30:59.532   Successfully installed the file.
+2026-12-24 16:30:59.532   -- File entry --
+2026-12-24 16:30:59.532   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\15.Cu9dNd_P.css
+2026-12-24 16:30:59.532   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.532   Installing the file.
+2026-12-24 16:30:59.534   Successfully installed the file.
+2026-12-24 16:30:59.534   -- File entry --
+2026-12-24 16:30:59.534   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\16.C3MaLA47.css
+2026-12-24 16:30:59.534   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.534   Installing the file.
+2026-12-24 16:30:59.534   Successfully installed the file.
+2026-12-24 16:30:59.534   -- File entry --
+2026-12-24 16:30:59.534   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\17.BHXsJM37.css
+2026-12-24 16:30:59.534   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.534   Installing the file.
+2026-12-24 16:30:59.534   Successfully installed the file.
+2026-12-24 16:30:59.534   -- File entry --
+2026-12-24 16:30:59.534   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\18.DFnPwftr.css
+2026-12-24 16:30:59.534   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.534   Installing the file.
+2026-12-24 16:30:59.534   Successfully installed the file.
+2026-12-24 16:30:59.534   -- File entry --
+2026-12-24 16:30:59.534   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\19.CFWHhw-b.css
+2026-12-24 16:30:59.534   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.534   Installing the file.
+2026-12-24 16:30:59.536   Successfully installed the file.
+2026-12-24 16:30:59.536   -- File entry --
+2026-12-24 16:30:59.536   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\2.9nWbAedn.css
+2026-12-24 16:30:59.536   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.536   Installing the file.
+2026-12-24 16:30:59.536   Successfully installed the file.
+2026-12-24 16:30:59.536   -- File entry --
+2026-12-24 16:30:59.536   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\20.DQXBevdk.css
+2026-12-24 16:30:59.536   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.536   Installing the file.
+2026-12-24 16:30:59.536   Successfully installed the file.
+2026-12-24 16:30:59.536   -- File entry --
+2026-12-24 16:30:59.536   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\21.DwmCDafm.css
+2026-12-24 16:30:59.536   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.536   Installing the file.
+2026-12-24 16:30:59.538   Successfully installed the file.
+2026-12-24 16:30:59.538   -- File entry --
+2026-12-24 16:30:59.538   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\22.Bkpyj6Pa.css
+2026-12-24 16:30:59.538   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.538   Installing the file.
+2026-12-24 16:30:59.538   Successfully installed the file.
+2026-12-24 16:30:59.538   -- File entry --
+2026-12-24 16:30:59.538   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\23.CXAlgqIc.css
+2026-12-24 16:30:59.538   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.538   Installing the file.
+2026-12-24 16:30:59.538   Successfully installed the file.
+2026-12-24 16:30:59.538   -- File entry --
+2026-12-24 16:30:59.538   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\24.BTzvXKvP.css
+2026-12-24 16:30:59.538   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.538   Installing the file.
+2026-12-24 16:30:59.538   Successfully installed the file.
+2026-12-24 16:30:59.538   -- File entry --
+2026-12-24 16:30:59.538   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\25.SmgOUw7Y.css
+2026-12-24 16:30:59.538   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.538   Installing the file.
+2026-12-24 16:30:59.542   Successfully installed the file.
+2026-12-24 16:30:59.542   -- File entry --
+2026-12-24 16:30:59.542   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\26.DBvLzdDg.css
+2026-12-24 16:30:59.542   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.542   Installing the file.
+2026-12-24 16:30:59.542   Successfully installed the file.
+2026-12-24 16:30:59.542   -- File entry --
+2026-12-24 16:30:59.542   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\27.CFzAkTYj.css
+2026-12-24 16:30:59.542   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.542   Installing the file.
+2026-12-24 16:30:59.542   Successfully installed the file.
+2026-12-24 16:30:59.542   -- File entry --
+2026-12-24 16:30:59.542   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\28.CyoDQ5hn.css
+2026-12-24 16:30:59.542   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.542   Installing the file.
+2026-12-24 16:30:59.544   Successfully installed the file.
+2026-12-24 16:30:59.544   -- File entry --
+2026-12-24 16:30:59.544   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\29.CLZHoPy7.css
+2026-12-24 16:30:59.544   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.544   Installing the file.
+2026-12-24 16:30:59.544   Successfully installed the file.
+2026-12-24 16:30:59.544   -- File entry --
+2026-12-24 16:30:59.544   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\3.CrBaH2mI.css
+2026-12-24 16:30:59.544   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.544   Installing the file.
+2026-12-24 16:30:59.544   Successfully installed the file.
+2026-12-24 16:30:59.544   -- File entry --
+2026-12-24 16:30:59.544   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\4.Cjv0YehK.css
+2026-12-24 16:30:59.544   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.544   Installing the file.
+2026-12-24 16:30:59.546   Successfully installed the file.
+2026-12-24 16:30:59.546   -- File entry --
+2026-12-24 16:30:59.546   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\5.CebApz_G.css
+2026-12-24 16:30:59.546   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.546   Installing the file.
+2026-12-24 16:30:59.546   Successfully installed the file.
+2026-12-24 16:30:59.546   -- File entry --
+2026-12-24 16:30:59.546   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\6.Ct02pV7T.css
+2026-12-24 16:30:59.546   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.546   Installing the file.
+2026-12-24 16:30:59.547   Successfully installed the file.
+2026-12-24 16:30:59.547   -- File entry --
+2026-12-24 16:30:59.547   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\7.BtQxj4o3.css
+2026-12-24 16:30:59.547   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.547   Installing the file.
+2026-12-24 16:30:59.549   Successfully installed the file.
+2026-12-24 16:30:59.549   -- File entry --
+2026-12-24 16:30:59.549   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\8.B5ohe28G.css
+2026-12-24 16:30:59.549   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.549   Installing the file.
+2026-12-24 16:30:59.549   Successfully installed the file.
+2026-12-24 16:30:59.549   -- File entry --
+2026-12-24 16:30:59.549   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\9.CAhU3trT.css
+2026-12-24 16:30:59.549   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.549   Installing the file.
+2026-12-24 16:30:59.550   Successfully installed the file.
+2026-12-24 16:30:59.550   -- File entry --
+2026-12-24 16:30:59.550   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\AccountPanel.PLdHkBmD.css
+2026-12-24 16:30:59.550   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.550   Installing the file.
+2026-12-24 16:30:59.551   Successfully installed the file.
+2026-12-24 16:30:59.551   -- File entry --
+2026-12-24 16:30:59.551   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\Band.Bwd76yT4.css
+2026-12-24 16:30:59.551   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.551   Installing the file.
+2026-12-24 16:30:59.551   Successfully installed the file.
+2026-12-24 16:30:59.551   -- File entry --
+2026-12-24 16:30:59.551   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\Brand.D_H7bY0E.css
+2026-12-24 16:30:59.551   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.551   Installing the file.
+2026-12-24 16:30:59.551   Successfully installed the file.
+2026-12-24 16:30:59.551   -- File entry --
+2026-12-24 16:30:59.551   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\CopyText.__J-t1Ki.css
+2026-12-24 16:30:59.552   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.552   Installing the file.
+2026-12-24 16:30:59.553   Successfully installed the file.
+2026-12-24 16:30:59.553   -- File entry --
+2026-12-24 16:30:59.553   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\DropZone.DBuiexed.css
+2026-12-24 16:30:59.553   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.553   Installing the file.
+2026-12-24 16:30:59.553   Successfully installed the file.
+2026-12-24 16:30:59.553   -- File entry --
+2026-12-24 16:30:59.553   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\Facade.zQ26oBew.css
+2026-12-24 16:30:59.553   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.553   Installing the file.
+2026-12-24 16:30:59.553   Successfully installed the file.
+2026-12-24 16:30:59.553   -- File entry --
+2026-12-24 16:30:59.553   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\FilePicker.ir0fbuh_.css
+2026-12-24 16:30:59.553   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.553   Installing the file.
+2026-12-24 16:30:59.555   Successfully installed the file.
+2026-12-24 16:30:59.555   -- File entry --
+2026-12-24 16:30:59.555   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\FloorsInput.C5lSCT_b.css
+2026-12-24 16:30:59.555   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.555   Installing the file.
+2026-12-24 16:30:59.556   Successfully installed the file.
+2026-12-24 16:30:59.556   -- File entry --
+2026-12-24 16:30:59.556   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\Frame.Cx8olInz.css
+2026-12-24 16:30:59.557   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.557   Installing the file.
+2026-12-24 16:30:59.557   Successfully installed the file.
+2026-12-24 16:30:59.557   -- File entry --
+2026-12-24 16:30:59.557   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\ImportReview.BT54VS9a.css
+2026-12-24 16:30:59.557   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.557   Installing the file.
+2026-12-24 16:30:59.558   Successfully installed the file.
+2026-12-24 16:30:59.558   -- File entry --
+2026-12-24 16:30:59.558   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\MeetPaper.Bvv_M-Gz.css
+2026-12-24 16:30:59.558   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.558   Installing the file.
+2026-12-24 16:30:59.558   Successfully installed the file.
+2026-12-24 16:30:59.558   -- File entry --
+2026-12-24 16:30:59.558   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\MonthReport.0AgeZfqm.css
+2026-12-24 16:30:59.558   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.558   Installing the file.
+2026-12-24 16:30:59.558   Successfully installed the file.
+2026-12-24 16:30:59.558   -- File entry --
+2026-12-24 16:30:59.558   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\onest-cyrillic-ext-wght-normal.DOFToQv1.woff2
+2026-12-24 16:30:59.558   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.558   Installing the file.
+2026-12-24 16:30:59.558   Successfully installed the file.
+2026-12-24 16:30:59.560   -- File entry --
+2026-12-24 16:30:59.560   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\onest-cyrillic-wght-normal.DayYxulF.woff2
+2026-12-24 16:30:59.560   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.560   Installing the file.
+2026-12-24 16:30:59.560   Successfully installed the file.
+2026-12-24 16:30:59.560   -- File entry --
+2026-12-24 16:30:59.560   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\onest-latin-ext-wght-normal.QAhDxQuo.woff2
+2026-12-24 16:30:59.560   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.560   Installing the file.
+2026-12-24 16:30:59.562   Successfully installed the file.
+2026-12-24 16:30:59.562   -- File entry --
+2026-12-24 16:30:59.562   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\onest-latin-wght-normal.Dun_Rd-l.woff2
+2026-12-24 16:30:59.562   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.562   Installing the file.
+2026-12-24 16:30:59.562   Successfully installed the file.
+2026-12-24 16:30:59.562   -- File entry --
+2026-12-24 16:30:59.562   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\onest-math-wght-normal.Bl4ZGkZl.woff2
+2026-12-24 16:30:59.564   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.564   Installing the file.
+2026-12-24 16:30:59.564   Successfully installed the file.
+2026-12-24 16:30:59.564   -- File entry --
+2026-12-24 16:30:59.564   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\onest-symbols-wght-normal.DxQzqQfC.woff2
+2026-12-24 16:30:59.564   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.564   Installing the file.
+2026-12-24 16:30:59.566   Successfully installed the file.
+2026-12-24 16:30:59.566   -- File entry --
+2026-12-24 16:30:59.566   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\onest-vietnamese-wght-normal.BBxOatbv.woff2
+2026-12-24 16:30:59.566   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.566   Installing the file.
+2026-12-24 16:30:59.568   Successfully installed the file.
+2026-12-24 16:30:59.568   -- File entry --
+2026-12-24 16:30:59.568   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\PayInfo.CfcCT3KC.css
+2026-12-24 16:30:59.568   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.568   Installing the file.
+2026-12-24 16:30:59.568   Successfully installed the file.
+2026-12-24 16:30:59.568   -- File entry --
+2026-12-24 16:30:59.568   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\PollResult.DNrAm2tn.css
+2026-12-24 16:30:59.568   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.568   Installing the file.
+2026-12-24 16:30:59.568   Successfully installed the file.
+2026-12-24 16:30:59.568   -- File entry --
+2026-12-24 16:30:59.568   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\PushToggle.cqFy8Von.css
+2026-12-24 16:30:59.568   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.568   Installing the file.
+2026-12-24 16:30:59.568   Successfully installed the file.
+2026-12-24 16:30:59.570   -- File entry --
+2026-12-24 16:30:59.570   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\Qr.B4Ofyde2.css
+2026-12-24 16:30:59.570   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.570   Installing the file.
+2026-12-24 16:30:59.572   Successfully installed the file.
+2026-12-24 16:30:59.572   -- File entry --
+2026-12-24 16:30:59.572   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\SharesPicker.BiZEqpaM.css
+2026-12-24 16:30:59.572   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.572   Installing the file.
+2026-12-24 16:30:59.573   Successfully installed the file.
+2026-12-24 16:30:59.573   -- File entry --
+2026-12-24 16:30:59.573   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\Start.D58Ew4Qj.css
+2026-12-24 16:30:59.573   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.573   Installing the file.
+2026-12-24 16:30:59.573   Successfully installed the file.
+2026-12-24 16:30:59.573   -- File entry --
+2026-12-24 16:30:59.573   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\StatusChips.BUkjhWdU.css
+2026-12-24 16:30:59.573   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.573   Installing the file.
+2026-12-24 16:30:59.573   Successfully installed the file.
+2026-12-24 16:30:59.573   -- File entry --
+2026-12-24 16:30:59.573   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\SummaryTable.DnVue_-D.css
+2026-12-24 16:30:59.573   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.573   Installing the file.
+2026-12-24 16:30:59.573   Successfully installed the file.
+2026-12-24 16:30:59.573   -- File entry --
+2026-12-24 16:30:59.573   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\Systems.81apttUx.css
+2026-12-24 16:30:59.575   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.575   Installing the file.
+2026-12-24 16:30:59.575   Successfully installed the file.
+2026-12-24 16:30:59.575   -- File entry --
+2026-12-24 16:30:59.575   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\ThemePicker.BUS2L4mz.css
+2026-12-24 16:30:59.575   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.575   Installing the file.
+2026-12-24 16:30:59.575   Successfully installed the file.
+2026-12-24 16:30:59.575   -- File entry --
+2026-12-24 16:30:59.575   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\assets\UnitTable.C2Spp0sW.css
+2026-12-24 16:30:59.575   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.575   Installing the file.
+2026-12-24 16:30:59.575   Successfully installed the file.
+2026-12-24 16:30:59.575   -- File entry --
+2026-12-24 16:30:59.575   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\073CCWr0.js
+2026-12-24 16:30:59.577   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.577   Installing the file.
+2026-12-24 16:30:59.577   Creating directory: C:\Program Files\Domovapp\build\_app\immutable\chunks
+2026-12-24 16:30:59.577   Successfully installed the file.
+2026-12-24 16:30:59.577   -- File entry --
+2026-12-24 16:30:59.577   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\6zJ8CREV.js
+2026-12-24 16:30:59.577   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.577   Installing the file.
+2026-12-24 16:30:59.579   Successfully installed the file.
+2026-12-24 16:30:59.579   -- File entry --
+2026-12-24 16:30:59.579   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\9_3Cmvwl.js
+2026-12-24 16:30:59.579   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.579   Installing the file.
+2026-12-24 16:30:59.580   Successfully installed the file.
+2026-12-24 16:30:59.580   -- File entry --
+2026-12-24 16:30:59.580   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\B27pf4gK.js
+2026-12-24 16:30:59.580   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.580   Installing the file.
+2026-12-24 16:30:59.580   Successfully installed the file.
+2026-12-24 16:30:59.580   -- File entry --
+2026-12-24 16:30:59.580   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\B4bZmhsW.js
+2026-12-24 16:30:59.580   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.580   Installing the file.
+2026-12-24 16:30:59.581   Successfully installed the file.
+2026-12-24 16:30:59.581   -- File entry --
+2026-12-24 16:30:59.581   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\B4p_Eaow.js
+2026-12-24 16:30:59.582   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.582   Installing the file.
+2026-12-24 16:30:59.584   Successfully installed the file.
+2026-12-24 16:30:59.584   -- File entry --
+2026-12-24 16:30:59.584   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\B5r64FWw.js
+2026-12-24 16:30:59.584   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.584   Installing the file.
+2026-12-24 16:30:59.584   Successfully installed the file.
+2026-12-24 16:30:59.584   -- File entry --
+2026-12-24 16:30:59.584   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\B6s0kQnA.js
+2026-12-24 16:30:59.584   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.584   Installing the file.
+2026-12-24 16:30:59.584   Successfully installed the file.
+2026-12-24 16:30:59.584   -- File entry --
+2026-12-24 16:30:59.584   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\Bbkvzshl.js
+2026-12-24 16:30:59.584   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.584   Installing the file.
+2026-12-24 16:30:59.585   Successfully installed the file.
+2026-12-24 16:30:59.585   -- File entry --
+2026-12-24 16:30:59.586   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\Beqi9dRN.js
+2026-12-24 16:30:59.586   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.586   Installing the file.
+2026-12-24 16:30:59.586   Successfully installed the file.
+2026-12-24 16:30:59.586   -- File entry --
+2026-12-24 16:30:59.586   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\BE_-X8Ni.js
+2026-12-24 16:30:59.586   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.586   Installing the file.
+2026-12-24 16:30:59.586   Successfully installed the file.
+2026-12-24 16:30:59.586   -- File entry --
+2026-12-24 16:30:59.586   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\BFMi7OVp.js
+2026-12-24 16:30:59.586   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.586   Installing the file.
+2026-12-24 16:30:59.587   Successfully installed the file.
+2026-12-24 16:30:59.587   -- File entry --
+2026-12-24 16:30:59.587   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\BoJb3SQh.js
+2026-12-24 16:30:59.587   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.587   Installing the file.
+2026-12-24 16:30:59.588   Successfully installed the file.
+2026-12-24 16:30:59.588   -- File entry --
+2026-12-24 16:30:59.588   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\Bq31b4vG.js
+2026-12-24 16:30:59.588   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.588   Installing the file.
+2026-12-24 16:30:59.588   Successfully installed the file.
+2026-12-24 16:30:59.588   -- File entry --
+2026-12-24 16:30:59.588   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\BQJnv-_G.js
+2026-12-24 16:30:59.588   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.588   Installing the file.
+2026-12-24 16:30:59.589   Successfully installed the file.
+2026-12-24 16:30:59.589   -- File entry --
+2026-12-24 16:30:59.589   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\BQPjukRt.js
+2026-12-24 16:30:59.589   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.589   Installing the file.
+2026-12-24 16:30:59.589   Successfully installed the file.
+2026-12-24 16:30:59.589   -- File entry --
+2026-12-24 16:30:59.589   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\BvxWv6EE.js
+2026-12-24 16:30:59.589   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.589   Installing the file.
+2026-12-24 16:30:59.591   Successfully installed the file.
+2026-12-24 16:30:59.591   -- File entry --
+2026-12-24 16:30:59.591   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\BWb52a8m.js
+2026-12-24 16:30:59.591   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.591   Installing the file.
+2026-12-24 16:30:59.591   Successfully installed the file.
+2026-12-24 16:30:59.591   -- File entry --
+2026-12-24 16:30:59.591   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\BXQ4U7ed.js
+2026-12-24 16:30:59.591   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.591   Installing the file.
+2026-12-24 16:30:59.591   Successfully installed the file.
+2026-12-24 16:30:59.591   -- File entry --
+2026-12-24 16:30:59.591   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\BYd_TLkD.js
+2026-12-24 16:30:59.591   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.591   Installing the file.
+2026-12-24 16:30:59.593   Successfully installed the file.
+2026-12-24 16:30:59.593   -- File entry --
+2026-12-24 16:30:59.593   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\BYiqxfnY.js
+2026-12-24 16:30:59.593   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.593   Installing the file.
+2026-12-24 16:30:59.593   Successfully installed the file.
+2026-12-24 16:30:59.593   -- File entry --
+2026-12-24 16:30:59.593   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\C8E1PffP.js
+2026-12-24 16:30:59.595   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.595   Installing the file.
+2026-12-24 16:30:59.595   Successfully installed the file.
+2026-12-24 16:30:59.595   -- File entry --
+2026-12-24 16:30:59.595   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\Cck2QLbA.js
+2026-12-24 16:30:59.595   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.595   Installing the file.
+2026-12-24 16:30:59.595   Successfully installed the file.
+2026-12-24 16:30:59.595   -- File entry --
+2026-12-24 16:30:59.595   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\ChMWoyqW.js
+2026-12-24 16:30:59.595   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.595   Installing the file.
+2026-12-24 16:30:59.597   Successfully installed the file.
+2026-12-24 16:30:59.597   -- File entry --
+2026-12-24 16:30:59.597   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\Chn9RVxQ.js
+2026-12-24 16:30:59.597   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.597   Installing the file.
+2026-12-24 16:30:59.597   Successfully installed the file.
+2026-12-24 16:30:59.597   -- File entry --
+2026-12-24 16:30:59.597   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\Cknb0rrH.js
+2026-12-24 16:30:59.597   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.597   Installing the file.
+2026-12-24 16:30:59.597   Successfully installed the file.
+2026-12-24 16:30:59.597   -- File entry --
+2026-12-24 16:30:59.597   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\CkTmJHEH.js
+2026-12-24 16:30:59.597   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.597   Installing the file.
+2026-12-24 16:30:59.599   Successfully installed the file.
+2026-12-24 16:30:59.599   -- File entry --
+2026-12-24 16:30:59.599   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\CvgqsGwv.js
+2026-12-24 16:30:59.599   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.599   Installing the file.
+2026-12-24 16:30:59.599   Successfully installed the file.
+2026-12-24 16:30:59.599   -- File entry --
+2026-12-24 16:30:59.599   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\Cw0Wvn6V.js
+2026-12-24 16:30:59.599   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.599   Installing the file.
+2026-12-24 16:30:59.601   Successfully installed the file.
+2026-12-24 16:30:59.601   -- File entry --
+2026-12-24 16:30:59.601   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\CWfUSFHa.js
+2026-12-24 16:30:59.601   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.601   Installing the file.
+2026-12-24 16:30:59.601   Successfully installed the file.
+2026-12-24 16:30:59.601   -- File entry --
+2026-12-24 16:30:59.601   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\CY4JfeHj.js
+2026-12-24 16:30:59.601   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.601   Installing the file.
+2026-12-24 16:30:59.603   Successfully installed the file.
+2026-12-24 16:30:59.603   -- File entry --
+2026-12-24 16:30:59.603   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\D0nrnU9f.js
+2026-12-24 16:30:59.603   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.603   Installing the file.
+2026-12-24 16:30:59.603   Successfully installed the file.
+2026-12-24 16:30:59.603   -- File entry --
+2026-12-24 16:30:59.603   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\D9KKUzrr.js
+2026-12-24 16:30:59.604   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.604   Installing the file.
+2026-12-24 16:30:59.604   Successfully installed the file.
+2026-12-24 16:30:59.604   -- File entry --
+2026-12-24 16:30:59.604   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\Dd8nS4pf.js
+2026-12-24 16:30:59.604   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.604   Installing the file.
+2026-12-24 16:30:59.605   Successfully installed the file.
+2026-12-24 16:30:59.605   -- File entry --
+2026-12-24 16:30:59.605   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\Ddn92YJI.js
+2026-12-24 16:30:59.605   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.605   Installing the file.
+2026-12-24 16:30:59.605   Successfully installed the file.
+2026-12-24 16:30:59.605   -- File entry --
+2026-12-24 16:30:59.605   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\DE-Y4rg4.js
+2026-12-24 16:30:59.605   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.605   Installing the file.
+2026-12-24 16:30:59.605   Successfully installed the file.
+2026-12-24 16:30:59.605   -- File entry --
+2026-12-24 16:30:59.605   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\DfPNUju9.js
+2026-12-24 16:30:59.605   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.605   Installing the file.
+2026-12-24 16:30:59.607   Successfully installed the file.
+2026-12-24 16:30:59.607   -- File entry --
+2026-12-24 16:30:59.607   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\DhiU6qZW.js
+2026-12-24 16:30:59.607   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.607   Installing the file.
+2026-12-24 16:30:59.609   Successfully installed the file.
+2026-12-24 16:30:59.609   -- File entry --
+2026-12-24 16:30:59.609   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\Diy4Dse9.js
+2026-12-24 16:30:59.609   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.609   Installing the file.
+2026-12-24 16:30:59.609   Successfully installed the file.
+2026-12-24 16:30:59.609   -- File entry --
+2026-12-24 16:30:59.609   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\DObIkyw_.js
+2026-12-24 16:30:59.609   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.609   Installing the file.
+2026-12-24 16:30:59.609   Successfully installed the file.
+2026-12-24 16:30:59.609   -- File entry --
+2026-12-24 16:30:59.609   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\DqpDogxg.js
+2026-12-24 16:30:59.609   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.609   Installing the file.
+2026-12-24 16:30:59.611   Successfully installed the file.
+2026-12-24 16:30:59.611   -- File entry --
+2026-12-24 16:30:59.611   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\DUntVOVf.js
+2026-12-24 16:30:59.611   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.611   Installing the file.
+2026-12-24 16:30:59.611   Successfully installed the file.
+2026-12-24 16:30:59.611   -- File entry --
+2026-12-24 16:30:59.611   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\DvIVjniv.js
+2026-12-24 16:30:59.611   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.611   Installing the file.
+2026-12-24 16:30:59.611   Successfully installed the file.
+2026-12-24 16:30:59.611   -- File entry --
+2026-12-24 16:30:59.611   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\DVsJwoPQ.js
+2026-12-24 16:30:59.611   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.611   Installing the file.
+2026-12-24 16:30:59.613   Successfully installed the file.
+2026-12-24 16:30:59.613   -- File entry --
+2026-12-24 16:30:59.613   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\EKfLiyiI.js
+2026-12-24 16:30:59.613   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.613   Installing the file.
+2026-12-24 16:30:59.615   Successfully installed the file.
+2026-12-24 16:30:59.615   -- File entry --
+2026-12-24 16:30:59.615   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\FMpBo_Rw.js
+2026-12-24 16:30:59.615   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.615   Installing the file.
+2026-12-24 16:30:59.615   Successfully installed the file.
+2026-12-24 16:30:59.615   -- File entry --
+2026-12-24 16:30:59.615   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\HgK7Wvin.js
+2026-12-24 16:30:59.615   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.615   Installing the file.
+2026-12-24 16:30:59.615   Successfully installed the file.
+2026-12-24 16:30:59.615   -- File entry --
+2026-12-24 16:30:59.615   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\JwyV25dd.js
+2026-12-24 16:30:59.615   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.615   Installing the file.
+2026-12-24 16:30:59.617   Successfully installed the file.
+2026-12-24 16:30:59.617   -- File entry --
+2026-12-24 16:30:59.617   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\Lut8yk2M.js
+2026-12-24 16:30:59.617   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.617   Installing the file.
+2026-12-24 16:30:59.617   Successfully installed the file.
+2026-12-24 16:30:59.617   -- File entry --
+2026-12-24 16:30:59.617   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\mp0TTE4d.js
+2026-12-24 16:30:59.617   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.617   Installing the file.
+2026-12-24 16:30:59.617   Successfully installed the file.
+2026-12-24 16:30:59.617   -- File entry --
+2026-12-24 16:30:59.617   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\n460Hvgs.js
+2026-12-24 16:30:59.617   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.617   Installing the file.
+2026-12-24 16:30:59.619   Successfully installed the file.
+2026-12-24 16:30:59.619   -- File entry --
+2026-12-24 16:30:59.619   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\nAcy16lu.js
+2026-12-24 16:30:59.619   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.619   Installing the file.
+2026-12-24 16:30:59.619   Successfully installed the file.
+2026-12-24 16:30:59.619   -- File entry --
+2026-12-24 16:30:59.619   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\P3Pd_6ND.js
+2026-12-24 16:30:59.619   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.619   Installing the file.
+2026-12-24 16:30:59.619   Successfully installed the file.
+2026-12-24 16:30:59.619   -- File entry --
+2026-12-24 16:30:59.619   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\chunks\R788qrqa.js
+2026-12-24 16:30:59.619   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.619   Installing the file.
+2026-12-24 16:30:59.621   Successfully installed the file.
+2026-12-24 16:30:59.621   -- File entry --
+2026-12-24 16:30:59.621   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\entry\app.DmmcCjBW.js
+2026-12-24 16:30:59.621   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.621   Installing the file.
+2026-12-24 16:30:59.621   Creating directory: C:\Program Files\Domovapp\build\_app\immutable\entry
+2026-12-24 16:30:59.621   Successfully installed the file.
+2026-12-24 16:30:59.621   -- File entry --
+2026-12-24 16:30:59.621   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\entry\payload.DSmR2FwN.js
+2026-12-24 16:30:59.621   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.621   Installing the file.
+2026-12-24 16:30:59.621   Successfully installed the file.
+2026-12-24 16:30:59.621   -- File entry --
+2026-12-24 16:30:59.621   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\entry\start.TdJX486I.js
+2026-12-24 16:30:59.621   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.621   Installing the file.
+2026-12-24 16:30:59.621   Successfully installed the file.
+2026-12-24 16:30:59.623   -- File entry --
+2026-12-24 16:30:59.623   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\0.iqo8UVH8.js
+2026-12-24 16:30:59.623   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.623   Installing the file.
+2026-12-24 16:30:59.623   Creating directory: C:\Program Files\Domovapp\build\_app\immutable\nodes
+2026-12-24 16:30:59.623   Successfully installed the file.
+2026-12-24 16:30:59.623   -- File entry --
+2026-12-24 16:30:59.623   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\1.BHjZiNQX.js
+2026-12-24 16:30:59.623   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.623   Installing the file.
+2026-12-24 16:30:59.623   Successfully installed the file.
+2026-12-24 16:30:59.623   -- File entry --
+2026-12-24 16:30:59.623   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\10.C8gb9OLL.js
+2026-12-24 16:30:59.623   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.623   Installing the file.
+2026-12-24 16:30:59.625   Successfully installed the file.
+2026-12-24 16:30:59.625   -- File entry --
+2026-12-24 16:30:59.625   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\11.C8tX8kMZ.js
+2026-12-24 16:30:59.625   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.625   Installing the file.
+2026-12-24 16:30:59.627   Successfully installed the file.
+2026-12-24 16:30:59.627   -- File entry --
+2026-12-24 16:30:59.627   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\12.DNuzne_n.js
+2026-12-24 16:30:59.627   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.627   Installing the file.
+2026-12-24 16:30:59.627   Successfully installed the file.
+2026-12-24 16:30:59.627   -- File entry --
+2026-12-24 16:30:59.627   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\13.D7mSMns7.js
+2026-12-24 16:30:59.627   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.627   Installing the file.
+2026-12-24 16:30:59.629   Successfully installed the file.
+2026-12-24 16:30:59.629   -- File entry --
+2026-12-24 16:30:59.629   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\14.0m8E7lOs.js
+2026-12-24 16:30:59.629   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.629   Installing the file.
+2026-12-24 16:30:59.629   Successfully installed the file.
+2026-12-24 16:30:59.629   -- File entry --
+2026-12-24 16:30:59.629   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\15.PstuMKNm.js
+2026-12-24 16:30:59.629   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.629   Installing the file.
+2026-12-24 16:30:59.631   Successfully installed the file.
+2026-12-24 16:30:59.631   -- File entry --
+2026-12-24 16:30:59.631   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\16.CDRAOwNU.js
+2026-12-24 16:30:59.631   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.631   Installing the file.
+2026-12-24 16:30:59.631   Successfully installed the file.
+2026-12-24 16:30:59.631   -- File entry --
+2026-12-24 16:30:59.631   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\17.DU3xc0lo.js
+2026-12-24 16:30:59.631   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.631   Installing the file.
+2026-12-24 16:30:59.633   Successfully installed the file.
+2026-12-24 16:30:59.633   -- File entry --
+2026-12-24 16:30:59.633   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\18.DDDZOm5J.js
+2026-12-24 16:30:59.633   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.633   Installing the file.
+2026-12-24 16:30:59.633   Successfully installed the file.
+2026-12-24 16:30:59.633   -- File entry --
+2026-12-24 16:30:59.633   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\19.KV8nK3bt.js
+2026-12-24 16:30:59.633   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.633   Installing the file.
+2026-12-24 16:30:59.633   Successfully installed the file.
+2026-12-24 16:30:59.633   -- File entry --
+2026-12-24 16:30:59.633   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\2.ksvhBNWG.js
+2026-12-24 16:30:59.635   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.635   Installing the file.
+2026-12-24 16:30:59.635   Successfully installed the file.
+2026-12-24 16:30:59.635   -- File entry --
+2026-12-24 16:30:59.635   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\20.Bink_uds.js
+2026-12-24 16:30:59.635   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.635   Installing the file.
+2026-12-24 16:30:59.635   Successfully installed the file.
+2026-12-24 16:30:59.635   -- File entry --
+2026-12-24 16:30:59.635   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\21.CBD3hfdk.js
+2026-12-24 16:30:59.635   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.635   Installing the file.
+2026-12-24 16:30:59.637   Successfully installed the file.
+2026-12-24 16:30:59.637   -- File entry --
+2026-12-24 16:30:59.637   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\22.BicKIH43.js
+2026-12-24 16:30:59.637   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.637   Installing the file.
+2026-12-24 16:30:59.637   Successfully installed the file.
+2026-12-24 16:30:59.637   -- File entry --
+2026-12-24 16:30:59.637   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\23.CoPdZBF8.js
+2026-12-24 16:30:59.637   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.637   Installing the file.
+2026-12-24 16:30:59.637   Successfully installed the file.
+2026-12-24 16:30:59.637   -- File entry --
+2026-12-24 16:30:59.637   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\24.G_St9HYG.js
+2026-12-24 16:30:59.639   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.639   Installing the file.
+2026-12-24 16:30:59.639   Successfully installed the file.
+2026-12-24 16:30:59.639   -- File entry --
+2026-12-24 16:30:59.639   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\25.Csy7fNJE.js
+2026-12-24 16:30:59.639   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.639   Installing the file.
+2026-12-24 16:30:59.641   Successfully installed the file.
+2026-12-24 16:30:59.641   -- File entry --
+2026-12-24 16:30:59.641   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\26.UKXlDy-N.js
+2026-12-24 16:30:59.641   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.641   Installing the file.
+2026-12-24 16:30:59.641   Successfully installed the file.
+2026-12-24 16:30:59.641   -- File entry --
+2026-12-24 16:30:59.641   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\27.Cfi2XeqQ.js
+2026-12-24 16:30:59.641   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.641   Installing the file.
+2026-12-24 16:30:59.643   Successfully installed the file.
+2026-12-24 16:30:59.643   -- File entry --
+2026-12-24 16:30:59.643   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\28.DIOx-Gtk.js
+2026-12-24 16:30:59.643   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.643   Installing the file.
+2026-12-24 16:30:59.644   Successfully installed the file.
+2026-12-24 16:30:59.644   -- File entry --
+2026-12-24 16:30:59.644   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\29.BJVdYJj2.js
+2026-12-24 16:30:59.644   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.644   Installing the file.
+2026-12-24 16:30:59.645   Successfully installed the file.
+2026-12-24 16:30:59.645   -- File entry --
+2026-12-24 16:30:59.645   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\3.CwNT2fwR.js
+2026-12-24 16:30:59.645   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.645   Installing the file.
+2026-12-24 16:30:59.645   Successfully installed the file.
+2026-12-24 16:30:59.645   -- File entry --
+2026-12-24 16:30:59.645   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\30.CKxT4Fno.js
+2026-12-24 16:30:59.645   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.645   Installing the file.
+2026-12-24 16:30:59.645   Successfully installed the file.
+2026-12-24 16:30:59.645   -- File entry --
+2026-12-24 16:30:59.645   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\4.CE7x0t3a.js
+2026-12-24 16:30:59.645   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.645   Installing the file.
+2026-12-24 16:30:59.647   Successfully installed the file.
+2026-12-24 16:30:59.647   -- File entry --
+2026-12-24 16:30:59.647   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\5.u3dRnhiN.js
+2026-12-24 16:30:59.647   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.647   Installing the file.
+2026-12-24 16:30:59.647   Successfully installed the file.
+2026-12-24 16:30:59.647   -- File entry --
+2026-12-24 16:30:59.647   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\6.79peBHJU.js
+2026-12-24 16:30:59.647   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.647   Installing the file.
+2026-12-24 16:30:59.648   Successfully installed the file.
+2026-12-24 16:30:59.649   -- File entry --
+2026-12-24 16:30:59.649   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\7.B73hOJ5t.js
+2026-12-24 16:30:59.649   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.649   Installing the file.
+2026-12-24 16:30:59.651   Successfully installed the file.
+2026-12-24 16:30:59.651   -- File entry --
+2026-12-24 16:30:59.651   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\8.CbJPqsH8.js
+2026-12-24 16:30:59.651   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.651   Installing the file.
+2026-12-24 16:30:59.651   Successfully installed the file.
+2026-12-24 16:30:59.652   -- File entry --
+2026-12-24 16:30:59.652   Dest filename: C:\Program Files\Domovapp\build\_app\immutable\nodes\9.CyI0HV0g.js
+2026-12-24 16:30:59.652   Time stamp of our file: 2026-12-24 16:28:12.000
+2026-12-24 16:30:59.652   Installing the file.
+2026-12-24 16:30:59.652   Successfully installed the file.
+2026-12-24 16:30:59.653   -- File entry --
+2026-12-24 16:30:59.653   Dest filename: C:\Program Files\Domovapp\server\app.ts
+2026-12-24 16:30:59.653   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.653   Installing the file.
+2026-12-24 16:30:59.653   Creating directory: C:\Program Files\Domovapp\server
+2026-12-24 16:30:59.653   Successfully installed the file.
+2026-12-24 16:30:59.653   -- File entry --
+2026-12-24 16:30:59.653   Dest filename: C:\Program Files\Domovapp\server\auth.ts
+2026-12-24 16:30:59.654   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.654   Installing the file.
+2026-12-24 16:30:59.654   Successfully installed the file.
+2026-12-24 16:30:59.655   -- File entry --
+2026-12-24 16:30:59.655   Dest filename: C:\Program Files\Domovapp\server\backup.ts
+2026-12-24 16:30:59.655   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.655   Installing the file.
+2026-12-24 16:30:59.655   Successfully installed the file.
+2026-12-24 16:30:59.655   -- File entry --
+2026-12-24 16:30:59.655   Dest filename: C:\Program Files\Domovapp\server\db.ts
+2026-12-24 16:30:59.655   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.655   Installing the file.
+2026-12-24 16:30:59.656   Successfully installed the file.
+2026-12-24 16:30:59.656   -- File entry --
+2026-12-24 16:30:59.656   Dest filename: C:\Program Files\Domovapp\server\files.ts
+2026-12-24 16:30:59.656   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.656   Installing the file.
+2026-12-24 16:30:59.657   Successfully installed the file.
+2026-12-24 16:30:59.657   -- File entry --
+2026-12-24 16:30:59.657   Dest filename: C:\Program Files\Domovapp\server\mail.ts
+2026-12-24 16:30:59.657   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.657   Installing the file.
+2026-12-24 16:30:59.659   Successfully installed the file.
+2026-12-24 16:30:59.659   -- File entry --
+2026-12-24 16:30:59.659   Dest filename: C:\Program Files\Domovapp\server\main.ts
+2026-12-24 16:30:59.659   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.659   Installing the file.
+2026-12-24 16:30:59.659   Successfully installed the file.
+2026-12-24 16:30:59.659   -- File entry --
+2026-12-24 16:30:59.659   Dest filename: C:\Program Files\Domovapp\server\push.ts
+2026-12-24 16:30:59.660   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.660   Installing the file.
+2026-12-24 16:30:59.660   Successfully installed the file.
+2026-12-24 16:30:59.660   -- File entry --
+2026-12-24 16:30:59.660   Dest filename: C:\Program Files\Domovapp\server\residents.ts
+2026-12-24 16:30:59.660   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.660   Installing the file.
+2026-12-24 16:30:59.661   Successfully installed the file.
+2026-12-24 16:30:59.661   -- File entry --
+2026-12-24 16:30:59.661   Dest filename: C:\Program Files\Domovapp\server\settings.ts
+2026-12-24 16:30:59.661   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.661   Installing the file.
+2026-12-24 16:30:59.662   Successfully installed the file.
+2026-12-24 16:30:59.662   -- File entry --
+2026-12-24 16:30:59.662   Dest filename: C:\Program Files\Domovapp\server\texts.ts
+2026-12-24 16:30:59.662   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.662   Installing the file.
+2026-12-24 16:30:59.663   Successfully installed the file.
+2026-12-24 16:30:59.663   -- File entry --
+2026-12-24 16:30:59.663   Dest filename: C:\Program Files\Domovapp\server\windows.ts
+2026-12-24 16:30:59.663   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.663   Installing the file.
+2026-12-24 16:30:59.663   Successfully installed the file.
+2026-12-24 16:30:59.663   -- File entry --
+2026-12-24 16:30:59.663   Dest filename: C:\Program Files\Domovapp\src\lib\core\allocate.ts
+2026-12-24 16:30:59.663   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.663   Installing the file.
+2026-12-24 16:30:59.663   Creating directory: C:\Program Files\Domovapp\src
+2026-12-24 16:30:59.664   Creating directory: C:\Program Files\Domovapp\src\lib
+2026-12-24 16:30:59.664   Creating directory: C:\Program Files\Domovapp\src\lib\core
+2026-12-24 16:30:59.664   Successfully installed the file.
+2026-12-24 16:30:59.664   -- File entry --
+2026-12-24 16:30:59.664   Dest filename: C:\Program Files\Domovapp\src\lib\core\assembly.ts
+2026-12-24 16:30:59.664   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.664   Installing the file.
+2026-12-24 16:30:59.665   Successfully installed the file.
+2026-12-24 16:30:59.665   -- File entry --
+2026-12-24 16:30:59.665   Dest filename: C:\Program Files\Domovapp\src\lib\core\bank.ts
+2026-12-24 16:30:59.665   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.665   Installing the file.
+2026-12-24 16:30:59.666   Successfully installed the file.
+2026-12-24 16:30:59.666   -- File entry --
+2026-12-24 16:30:59.666   Dest filename: C:\Program Files\Domovapp\src\lib\core\days.ts
+2026-12-24 16:30:59.666   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.666   Installing the file.
+2026-12-24 16:30:59.667   Successfully installed the file.
+2026-12-24 16:30:59.667   -- File entry --
+2026-12-24 16:30:59.667   Dest filename: C:\Program Files\Domovapp\src\lib\core\files.ts
+2026-12-24 16:30:59.667   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.667   Installing the file.
+2026-12-24 16:30:59.667   Successfully installed the file.
+2026-12-24 16:30:59.667   -- File entry --
+2026-12-24 16:30:59.667   Dest filename: C:\Program Files\Domovapp\src\lib\core\fix.ts
+2026-12-24 16:30:59.667   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.667   Installing the file.
+2026-12-24 16:30:59.668   Successfully installed the file.
+2026-12-24 16:30:59.670   -- File entry --
+2026-12-24 16:30:59.670   Dest filename: C:\Program Files\Domovapp\src\lib\core\floors.ts
+2026-12-24 16:30:59.670   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.670   Installing the file.
+2026-12-24 16:30:59.670   Successfully installed the file.
+2026-12-24 16:30:59.670   -- File entry --
+2026-12-24 16:30:59.670   Dest filename: C:\Program Files\Domovapp\src\lib\core\handover.ts
+2026-12-24 16:30:59.670   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.670   Installing the file.
+2026-12-24 16:30:59.670   Successfully installed the file.
+2026-12-24 16:30:59.670   -- File entry --
+2026-12-24 16:30:59.670   Dest filename: C:\Program Files\Domovapp\src\lib\core\id.ts
+2026-12-24 16:30:59.670   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.670   Installing the file.
+2026-12-24 16:30:59.670   Successfully installed the file.
+2026-12-24 16:30:59.670   -- File entry --
+2026-12-24 16:30:59.670   Dest filename: C:\Program Files\Domovapp\src\lib\core\ledger.ts
+2026-12-24 16:30:59.670   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.670   Installing the file.
+2026-12-24 16:30:59.672   Successfully installed the file.
+2026-12-24 16:30:59.672   -- File entry --
+2026-12-24 16:30:59.672   Dest filename: C:\Program Files\Domovapp\src\lib\core\log.ts
+2026-12-24 16:30:59.672   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.672   Installing the file.
+2026-12-24 16:30:59.672   Successfully installed the file.
+2026-12-24 16:30:59.672   -- File entry --
+2026-12-24 16:30:59.672   Dest filename: C:\Program Files\Domovapp\src\lib\core\money.ts
+2026-12-24 16:30:59.672   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.672   Installing the file.
+2026-12-24 16:30:59.674   Successfully installed the file.
+2026-12-24 16:30:59.674   -- File entry --
+2026-12-24 16:30:59.674   Dest filename: C:\Program Files\Domovapp\src\lib\core\months.ts
+2026-12-24 16:30:59.674   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.674   Installing the file.
+2026-12-24 16:30:59.674   Successfully installed the file.
+2026-12-24 16:30:59.674   -- File entry --
+2026-12-24 16:30:59.674   Dest filename: C:\Program Files\Domovapp\src\lib\core\names.ts
+2026-12-24 16:30:59.674   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.674   Installing the file.
+2026-12-24 16:30:59.674   Successfully installed the file.
+2026-12-24 16:30:59.674   -- File entry --
+2026-12-24 16:30:59.674   Dest filename: C:\Program Files\Domovapp\src\lib\core\ops.ts
+2026-12-24 16:30:59.674   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.674   Installing the file.
+2026-12-24 16:30:59.676   Successfully installed the file.
+2026-12-24 16:30:59.676   -- File entry --
+2026-12-24 16:30:59.676   Dest filename: C:\Program Files\Domovapp\src\lib\core\paycode.ts
+2026-12-24 16:30:59.676   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.676   Installing the file.
+2026-12-24 16:30:59.676   Successfully installed the file.
+2026-12-24 16:30:59.676   -- File entry --
+2026-12-24 16:30:59.676   Dest filename: C:\Program Files\Domovapp\src\lib\core\polls.ts
+2026-12-24 16:30:59.676   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.676   Installing the file.
+2026-12-24 16:30:59.676   Successfully installed the file.
+2026-12-24 16:30:59.676   -- File entry --
+2026-12-24 16:30:59.676   Dest filename: C:\Program Files\Domovapp\src\lib\core\report.ts
+2026-12-24 16:30:59.678   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.678   Installing the file.
+2026-12-24 16:30:59.678   Successfully installed the file.
+2026-12-24 16:30:59.678   -- File entry --
+2026-12-24 16:30:59.678   Dest filename: C:\Program Files\Domovapp\src\lib\core\resident.ts
+2026-12-24 16:30:59.678   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.678   Installing the file.
+2026-12-24 16:30:59.678   Successfully installed the file.
+2026-12-24 16:30:59.678   -- File entry --
+2026-12-24 16:30:59.678   Dest filename: C:\Program Files\Domovapp\src\lib\core\setup.ts
+2026-12-24 16:30:59.678   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.678   Installing the file.
+2026-12-24 16:30:59.680   Successfully installed the file.
+2026-12-24 16:30:59.680   -- File entry --
+2026-12-24 16:30:59.680   Dest filename: C:\Program Files\Domovapp\src\lib\core\table.ts
+2026-12-24 16:30:59.680   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.680   Installing the file.
+2026-12-24 16:30:59.680   Successfully installed the file.
+2026-12-24 16:30:59.680   -- File entry --
+2026-12-24 16:30:59.680   Dest filename: C:\Program Files\Domovapp\src\lib\core\timeline.ts
+2026-12-24 16:30:59.680   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.680   Installing the file.
+2026-12-24 16:30:59.680   Successfully installed the file.
+2026-12-24 16:30:59.680   -- File entry --
+2026-12-24 16:30:59.680   Dest filename: C:\Program Files\Domovapp\src\lib\core\types.ts
+2026-12-24 16:30:59.680   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.680   Installing the file.
+2026-12-24 16:30:59.682   Successfully installed the file.
+2026-12-24 16:30:59.682   -- File entry --
+2026-12-24 16:30:59.682   Dest filename: C:\Program Files\Domovapp\src\lib\core\wage.ts
+2026-12-24 16:30:59.682   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.682   Installing the file.
+2026-12-24 16:30:59.682   Successfully installed the file.
+2026-12-24 16:30:59.682   -- File entry --
+2026-12-24 16:30:59.682   Dest filename: C:\Program Files\Domovapp\src\lib\store\people.ts
+2026-12-24 16:30:59.682   Time stamp of our file: 2026-12-24 16:27:26.000
+2026-12-24 16:30:59.682   Installing the file.
+2026-12-24 16:30:59.682   Creating directory: C:\Program Files\Domovapp\src\lib\store
+2026-12-24 16:30:59.682   Successfully installed the file.
+2026-12-24 16:30:59.682   -- Icon entry --
+2026-12-24 16:30:59.682   Dest filename: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Domovapp\Domovapp.lnk
+2026-12-24 16:30:59.683   Creating directory: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Domovapp
+2026-12-24 16:30:59.687   Creating the icon.
+2026-12-24 16:30:59.707   Successfully created the icon.
+2026-12-24 16:30:59.710   -- Icon entry --
+2026-12-24 16:30:59.710   Dest filename: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Domovapp\Проба от телефон (временен адрес).lnk
+2026-12-24 16:30:59.710   Creating the icon.
+2026-12-24 16:30:59.711   Successfully created the icon.
+2026-12-24 16:30:59.714   -- Icon entry --
+2026-12-24 16:30:59.714   Dest filename: C:\Users\Public\Desktop\Domovapp.lnk
+2026-12-24 16:30:59.714   Creating the icon.
+2026-12-24 16:30:59.715   Successfully created the icon.
+2026-12-24 16:30:59.717   Saving uninstall information.
+2026-12-24 16:30:59.717   Creating new uninstall key: HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E1C4B0A-52D7-4B7E-9C39-0D6A1F3B8E27}_is1
+2026-12-24 16:30:59.717   Writing uninstall key values.
+2026-12-24 16:30:59.717   Detected previous non administrative install? No
+2026-12-24 16:30:59.717   Detected previous administrative 32-bit install? No
+2026-12-24 16:30:59.745   Installation process succeeded.
+2026-12-24 16:31:02.188   nastroi: 0
+2026-12-24 16:31:02.188   Need to restart Windows? No
+2026-12-24 16:31:02.190   Deinitializing Setup.
+2026-12-24 16:31:02.192   Log closed.

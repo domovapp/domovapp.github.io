@@ -1,0 +1,45 @@
+2026-12-24T16:28:43.954Z net stop Domovapp → 2
+2026-12-24T16:28:43.978Z sc.exe query Domovapp → 1060
+2026-12-24T16:28:43.993Z sc.exe create Domovapp binPath= "C:\Program Files\Domovapp\Domovapp.exe" usluga start= auto obj= NT SERVICE\Domovapp DisplayName= Domovapp Server → 0
+2026-12-24T16:28:44.007Z sc.exe description Domovapp Домовата книга на входа. Данните са в ProgramData\Domovapp. → 0
+2026-12-24T16:28:44.021Z sc.exe failure Domovapp reset= 86400 actions= restart/5000/restart/60000/restart/60000 → 0
+2026-12-24T16:28:44.036Z icacls C:\ProgramData\Domovapp /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX NT SERVICE\Domovapp:(OI)(CI)RX → 0
+2026-12-24T16:28:44.055Z icacls C:\ProgramData\Domovapp\danni /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F NT SERVICE\Domovapp:(OI)(CI)M → 0
+2026-12-24T16:28:44.071Z icacls C:\ProgramData\Domovapp\vhod /grant:r NT SERVICE\Domovapp:(OI)(CI)M → 0
+2026-12-24T16:28:44.729Z netsh advfirewall firewall delete rule name=Domovapp Server → 1
+2026-12-24T16:29:02.569Z net start Domovapp → 0
+2026-12-24T16:29:02.599Z Domovapp Server работи на http://localhost:8090
+2026-12-24T16:30:51.679Z net stop Domovapp → 2
+2026-12-24T16:30:51.694Z sc.exe query Domovapp → 0
+2026-12-24T16:30:51.708Z sc.exe config Domovapp binPath= "C:\Program Files\Domovapp\Domovapp.exe" usluga start= auto obj= NT SERVICE\Domovapp DisplayName= Domovapp Server → 0
+2026-12-24T16:30:51.721Z sc.exe description Domovapp Домовата книга на входа. Данните са в ProgramData\Domovapp. → 0
+2026-12-24T16:30:51.735Z sc.exe failure Domovapp reset= 86400 actions= restart/5000/restart/60000/restart/60000 → 0
+2026-12-24T16:30:51.750Z icacls C:\ProgramData\Domovapp /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX NT SERVICE\Domovapp:(OI)(CI)RX → 0
+2026-12-24T16:30:51.764Z icacls C:\ProgramData\Domovapp\danni /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F NT SERVICE\Domovapp:(OI)(CI)M → 0
+2026-12-24T16:30:51.778Z icacls C:\ProgramData\Domovapp\vhod /grant:r NT SERVICE\Domovapp:(OI)(CI)M → 0
+2026-12-24T16:30:51.829Z netsh advfirewall firewall delete rule name=Domovapp Server → 1
+2026-12-24T16:30:51.877Z netsh advfirewall firewall add rule name=Domovapp Server dir=in action=allow protocol=TCP localport=8090 profile=private,domain → 0
+2026-12-24T16:30:53.927Z net start Domovapp → 0
+2026-12-24T16:30:53.952Z Domovapp Server работи на http://localhost:8090
+2026-12-24T16:30:59.958Z net stop Domovapp → 2
+2026-12-24T16:30:59.971Z sc.exe query Domovapp → 1060
+2026-12-24T16:30:59.986Z sc.exe create Domovapp binPath= "C:\Program Files\Domovapp\Domovapp.exe" usluga start= auto obj= NT SERVICE\Domovapp DisplayName= Domovapp Server → 0
+2026-12-24T16:30:59.998Z sc.exe description Domovapp Домовата книга на входа. Данните са в ProgramData\Domovapp. → 0
+2026-12-24T16:31:00.010Z sc.exe failure Domovapp reset= 86400 actions= restart/5000/restart/60000/restart/60000 → 0
+2026-12-24T16:31:00.034Z icacls C:\ProgramData\Domovapp /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX NT SERVICE\Domovapp:(OI)(CI)RX → 0
+2026-12-24T16:31:00.048Z icacls C:\ProgramData\Domovapp\danni /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F NT SERVICE\Domovapp:(OI)(CI)M → 0
+2026-12-24T16:31:00.060Z icacls C:\ProgramData\Domovapp\vhod /grant:r NT SERVICE\Domovapp:(OI)(CI)M → 0
+2026-12-24T16:31:00.106Z netsh advfirewall firewall delete rule name=Domovapp Server → 1
+2026-12-24T16:31:02.151Z net start Domovapp → 0
+2026-12-24T16:31:02.178Z Domovapp Server работи на http://localhost:8090
+2026-12-24T16:31:22.632Z net stop Domovapp → 2
+2026-12-24T16:31:22.648Z sc.exe query Domovapp → 0
+2026-12-24T16:31:22.664Z sc.exe config Domovapp binPath= "C:\Program Files\Domovapp\Domovapp.exe" usluga start= auto obj= NT SERVICE\Domovapp DisplayName= Domovapp Server → 0
+2026-12-24T16:31:22.679Z sc.exe description Domovapp Домовата книга на входа. Данните са в ProgramData\Domovapp. → 0
+2026-12-24T16:31:22.693Z sc.exe failure Domovapp reset= 86400 actions= restart/5000/restart/60000/restart/60000 → 0
+2026-12-24T16:31:22.708Z icacls C:\ProgramData\Domovapp /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX NT SERVICE\Domovapp:(OI)(CI)RX → 0
+2026-12-24T16:31:22.723Z icacls C:\ProgramData\Domovapp\danni /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F NT SERVICE\Domovapp:(OI)(CI)M → 0
+2026-12-24T16:31:22.738Z icacls C:\ProgramData\Domovapp\vhod /grant:r NT SERVICE\Domovapp:(OI)(CI)M → 0
+2026-12-24T16:31:22.791Z netsh advfirewall firewall delete rule name=Domovapp Server → 1
+2026-12-24T16:31:24.843Z net start Domovapp → 0
+2026-12-24T16:31:24.868Z Domovapp Server работи на http://localhost:8090

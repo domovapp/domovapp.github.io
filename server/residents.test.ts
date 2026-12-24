@@ -79,7 +79,7 @@ let app: ReturnType<typeof createApp>;
 let base = '';
 beforeEach(async () => {
 	dir = mkdtempSync(join(tmpdir(), 'dv-'));
-	app = createApp({ data: dir, version: 'тест' });
+	app = createApp({ data: dir, version: '0.0.1' });
 	app.store.migrate();
 	await new Promise<void>((ok) => app.server.listen(0, '127.0.0.1', ok));
 	base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
@@ -280,7 +280,7 @@ describe('вход на съседа (RG-77)', () => {
 		for (let i = 0; i < 5; i++) await browser().post('pin', { phone: '0888333333', pin: '9999' });
 		expect((await browser().post('pin', { phone: '0888333333', pin: '4826' })).status).toBe(429);
 		app.store.db.prepare('UPDATE users SET pin_fails = 10 WHERE id = ?').run(id);
-		const again = createApp({ data: dir, version: 'тест' });
+		const again = createApp({ data: dir, version: '0.0.1' });
 		await new Promise<void>((ok) => again.server.listen(0, '127.0.0.1', ok));
 		const old = base;
 		base = `http://127.0.0.1:${(again.server.address() as AddressInfo).port}`;

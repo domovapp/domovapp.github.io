@@ -1,5 +1,5 @@
 /** Кой е влязъл в Domovapp Server. */
-import { api, SERVER, type Me } from './remote.ts';
+import { api, ApiError, SERVER, type Me } from './remote.ts';
 import { role } from './role.svelte.ts';
 
 class Session {
@@ -12,6 +12,8 @@ class Session {
 	/** Адресът на сървъра отвън; знае го само който управлява. null: отваря се само наблизо. */
 	url = $state<string | null>(null);
 	error = $state('');
+	/** Сървърът не отговаря (спрян е или няма интернет): не значи, че човекът е излязъл (RG-115). */
+	down = $state(false);
 	/** Отворена е връзка или код, който чака потвърждение: човекът остава на входа, дори да е влязъл. */
 	opening = $state(false);
 
@@ -19,8 +21,11 @@ class Session {
 		try {
 			this.take(await api<{ setup?: boolean; user?: Me; mail?: boolean; url?: string | null }>('GET', 'session'));
 			this.error = '';
+			this.down = false;
 		} catch (e) {
 			this.error = (e as Error).message;
+			// Който вече е вътре, остава вътре; другите чакат сървъра, вместо да им се иска парола.
+			this.down = !this.me && e instanceof ApiError && (e.status === 0 || e.status >= 500);
 		}
 		this.ready = true;
 	}

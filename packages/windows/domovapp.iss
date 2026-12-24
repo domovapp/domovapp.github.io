@@ -64,6 +64,20 @@ Filename: "{app}\Domovapp.exe"; Description: "Отвори Domovapp"; Flags: pos
 Filename: "{app}\node.exe"; Parameters: """{app}\server\host.ts"" mahni"; Flags: runhidden; RunOnceId: "usluga"
 
 [Code]
+var
+  Seen: Boolean;
+
+{ При обновяване отметката за мрежата показва как е сега, а не какво е било избрано първия път. }
+procedure CurPageChanged(CurPageID: Integer);
+var
+  S: AnsiString;
+begin
+  if (CurPageID <> wpSelectTasks) or Seen or WizardSilent then exit;
+  Seen := True;
+  if LoadStringFromFile(ExpandConstant('{commonappdata}\Domovapp\nastroyki.txt'), S) then
+    if Pos(#10 + 'HOST=127.0.0.1', String(S)) > 0 then WizardSelectTasks('!mrezha') else WizardSelectTasks('mrezha');
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
@@ -80,7 +94,10 @@ var
 begin
   if CurStep <> ssPostInstall then exit;
   WizardForm.StatusLabel.Caption := 'Пускане на сървъра…';
-  if WizardIsTaskSelected('mrezha') then Lan := ' mrezha' else Lan := '';
+  { Когато Domovapp се обновява сам, мрежата остава каквато е. }
+  if ExpandConstant('{param:obnovi|0}') = '1' then Lan := ''
+  else if WizardIsTaskSelected('mrezha') then Lan := ' mrezha'
+  else Lan := ' samo-tuk';
   if not Exec(ExpandConstant('{app}\node.exe'), ExpandConstant('--disable-warning=ExperimentalWarning "{app}\server\host.ts" nastroi') + Lan, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) then Code := -1;
   Log('nastroi: ' + IntToStr(Code));
   if Code <> 0 then

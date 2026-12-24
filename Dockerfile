@@ -8,7 +8,7 @@ RUN npm run build:server
 
 FROM node:24-alpine
 WORKDIR /app
-ENV NODE_ENV=production DATA_DIR=/data PORT=8080 TZ=Europe/Sofia
+ENV NODE_ENV=production DATA_DIR=/data PORT=8080 TZ=Europe/Sofia DOMOVAPP_DOCKER=1
 COPY --from=build /src/build ./build
 COPY package.json LICENSE NOTICE ./
 COPY server ./server

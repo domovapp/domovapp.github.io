@@ -3,13 +3,13 @@
 set -eu
 cd "$(dirname "$0")/../.."
 STAGE=$1 OUT=$2
-VERSION=$(node -p "require('./package.json').version")
+VERSION=$(node -p "require('$(cd "$STAGE" && pwd)/package.json').version")
 ARCH=$(dpkg --print-architecture)
 D=$(mktemp -d)
 mkdir -p "$D/DEBIAN" "$D/usr/lib" "$D/usr/bin" "$D/usr/lib/systemd/system" "$D/usr/share/applications" "$D/usr/share/icons/hicolor/512x512/apps" "$D/usr/share/doc/domovapp-server"
 cp -r "$STAGE" "$D/usr/lib/domovapp"
 sed 's|@LIB@|/usr/lib/domovapp|g' packages/domovapp.sh > "$D/usr/bin/domovapp"
-cp packages/linux/domovapp.service "$D/usr/lib/systemd/system/"
+cp packages/linux/*.service packages/linux/*.path "$D/usr/lib/systemd/system/"
 cp packages/linux/*.desktop "$D/usr/share/applications/"
 cp static/brand/icon-512.png "$D/usr/share/icons/hicolor/512x512/apps/domovapp.png"
 cp LICENSE "$D/usr/share/doc/domovapp-server/copyright"

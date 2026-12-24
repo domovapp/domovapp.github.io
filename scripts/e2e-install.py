@@ -1,12 +1,16 @@
-"""Инсталаторът на истинска машина: слага, влиза, срива, спира, обновява, маха. Пуска се в GitHub с права на администратор.
+"""Инсталаторът на истинска машина: слага, влиза, срива, спира, обновява се сам, маха. Пуска се в GitHub с права на администратор.
+Папка next до out: измислени следващи издания, едно добро и едно счупено (scripts/pack-next.mjs).
 
 Windows: python scripts/e2e-install.py out/Domovapp-Server-Setup.exe
 Linux:   sudo python3 scripts/e2e-install.py out/Domovapp-Server-Linux-x64.deb
 Mac:     sudo python3 scripts/e2e-install.py out/Domovapp-Server-Mac.pkg
 """
-import http.cookiejar, json, os, pathlib, platform, re, shutil, socket, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import hashlib, http.cookiejar, http.server, json, os, pathlib, platform, re, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
 SETUP = os.path.abspath(sys.argv[1])
+NAME = os.path.basename(SETUP)
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+VERSION = json.loads((ROOT / 'package.json').read_text(encoding='utf-8'))['version']
 MAIL, PASS = 'proba@example.com', 'дълга парола 1'
 bad = 0
 sys.stdout.reconfigure(encoding='utf-8')
@@ -38,8 +42,8 @@ class Windows:
     CMD = ['cmd', '/c', rf'{APP}\domovapp.cmd']
     EXTRA = r'C:\Domovapp-arhiv'
 
-    def install(self, *more):
-        return sh(SETUP, '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', *more)
+    def install(self, *more, file=SETUP):
+        return sh(file, '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', *more)
 
     def uninstall(self):
         c = sh(rf'{self.APP}\unins000.exe', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
@@ -66,6 +70,16 @@ class Windows:
         sh('powershell', '-NoProfile', '-Command', "Get-Process node -ErrorAction SilentlyContinue | Where-Object Path -like 'C:\\Program Files\\Domovapp*' | Stop-Process -Force")
 
     calm = lambda self: 'Спря с код 0' in text(rf'{self.DATA}\server.log')
+    UPD = rf'{ROOT}\obnovyavane'
+    parts = lambda self: sh('schtasks', '/query', '/tn', 'Domovapp obnovyavane')[0] == 0
+
+    def cut(self):
+        """Спрян ток: умира всичко, което обновява. Включването после пуска втората задача; тук я пускаме ние."""
+        sh('powershell', '-NoProfile', '-Command', "Get-Process node -ErrorAction SilentlyContinue | Where-Object Path -like 'C:\\ProgramData\\Domovapp*' | ForEach-Object { taskkill /F /T /PID $_.Id }")
+        boot = sh('schtasks', '/query', '/tn', 'Domovapp obnovyavane 2', '/xml')[1]
+        time.sleep(2)
+        sh('schtasks', '/run', '/tn', 'Domovapp obnovyavane 2')
+        return 'BootTrigger' in boot
 
 
 class Linux:
@@ -74,8 +88,8 @@ class Linux:
     CMD = ['domovapp']
     EXTRA = '/mnt/domovapp-arhiv'
 
-    def install(self, *more):
-        return sh('apt-get', 'install', '-y', '--reinstall', SETUP)
+    def install(self, *more, file=SETUP):
+        return sh('apt-get', 'install', '-y', '--reinstall', '--allow-downgrades', file)
 
     def uninstall(self):
         return sh('apt-get', 'purge', '-y', 'domovapp-server')
@@ -93,6 +107,12 @@ class Linux:
 
     address = lambda self: sh('sudo', '-u', 'nobody', 'domovapp', 'adres')[1].strip()
     crash = lambda self: sh('pkill', '-9', '-u', 'domovapp', '-f', 'server/main.ts')
+    UPD = '/var/cache/domovapp/obnovyavane'
+    parts = lambda self: sh('systemctl', 'is-active', 'domovapp-obnovi.path')[0] == 0
+
+    def cut(self):
+        return sh('systemctl', 'kill', '-s', 'KILL', 'domovapp-obnovi.service')[0] == 0
+
     calm = lambda self: 'ExecMainStatus=0' in sh('systemctl', 'show', 'domovapp', '-p', 'ExecMainStatus')[1]
 
 
@@ -102,8 +122,8 @@ class Mac:
     CMD = ['/usr/local/bin/domovapp']
     EXTRA = '/Users/Shared/domovapp-arhiv'
 
-    def install(self, *more):
-        return sh('installer', '-pkg', SETUP, '-target', '/', '-verboseR')
+    def install(self, *more, file=SETUP):
+        return sh('installer', '-pkg', file, '-target', '/', '-verboseR')
 
     def uninstall(self):
         return sh(*self.CMD, 'mahni')
@@ -123,6 +143,9 @@ class Mac:
     address = lambda self: sh('sudo', '-u', 'nobody', *self.CMD, 'adres', cwd='/')[1].strip()
     crash = lambda self: sh('pkill', '-9', '-u', '_domovapp', '-f', 'server/main.ts')
     calm = lambda self: True
+    UPD = f'{ROOT}/obnovyavane'
+    parts = lambda self: sh('launchctl', 'print', 'system/io.github.domovapp.update')[0] == 0
+    cut = lambda self: sh('pkill', '-9', '-f', 'host.ts obnovi sega')[0] == 0
 
 
 os_ = {'Windows': Windows, 'Linux': Linux, 'Darwin': Mac}[platform.system()]()
@@ -247,11 +270,172 @@ if platform.system() == 'Windows':
     sh('taskkill', '/f', '/im', 'notepad.exe')
 ok('настройките се отварят и сървърът се рестартира', r.returncode == 0 and alive(), (r.stdout + r.stderr).decode('utf-8', 'replace'))
 
+# ── Обновява се сам (RG-112…RG-114) ──
+NEXT = ROOT / 'next'
+made = {}  # версия → (какво пише в release.json, какво се дава)
+
+
+def publish(version, body, wrong=False):
+    made[version] = ({'version': version, 'at': '2026-12-01T00:00:00Z', 'files': {NAME: {'sha256': ('0' * 64) if wrong else hashlib.sha256(body).hexdigest(), 'size': len(body)}}, 'notes': [{'version': version, 'date': '', 'items': ['**Проба**']}]}, body)
+    globals()['latest'] = version
+
+
+class Releases(http.server.BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+
+    def do_GET(self):
+        m = re.fullmatch(r'/(?:latest/download|download/v([\d.]+))/(.+)', self.path)
+        info = made.get(m[1] or latest) if m else None
+        body = None if not info else json.dumps(info[0]).encode() if m[2] == 'release.json' else info[1] if m[2] == NAME else None
+        self.send_response(200 if body else 404)
+        self.send_header('Content-Length', str(len(body or b'')))
+        self.end_headers()
+        self.wfile.write(body or b'')
+
+    log_message = lambda *a: None
+
+
+hub = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Releases)
+threading.Thread(target=hub.serve_forever, daemon=True).start()
+jar = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+
+def ask(path, body=None):
+    """Като техника в браузъра: с един и същ вход през цялото време."""
+    r = urllib.request.Request(f'http://127.0.0.1:{setting("PORT")}{path}', json.dumps(body).encode() if body is not None else None, {'content-type': 'application/json'})
+    try:
+        return json.load(jar.open(r, timeout=30))
+    except urllib.error.HTTPError as e:
+        return {'status': e.code, **json.loads(e.read() or b'{}')}
+    except (OSError, ValueError) as e:
+        return {'down': str(e)}
+
+
+version = lambda: call('/api/health').get('version')
+
+
+def state():
+    try:
+        return json.loads(text(os.path.join(os_.UPD, 'state.json')))
+    except ValueError:
+        return {}
+
+
+ulog = lambda: json.dumps(state(), ensure_ascii=False) + '\n' + text(os.path.join(os_.UPD, 'obnovyavane.log'))[-2500:] + os_.log()
+gaps = []
+
+
+def watch(stop):
+    """Колко секунди сървърът не отговаря."""
+    last = time.time()
+    while not stop.is_set():
+        if alive():
+            gaps.append(time.time() - last)
+            last = time.time()
+        time.sleep(0.3)
+
+
+def update(to, seconds=900, start=lambda: ask('/api/update', {}), during=lambda: None):
+    """Натиска „Обнови“ и чака края."""
+    gaps.clear()
+    stop = threading.Event()
+    threading.Thread(target=watch, args=(stop,), daemon=True).start()
+    began = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime())
+    got = start()
+    during()
+    end = lambda: state().get('to') == to and state().get('at', '') >= began and state().get('step') in ('done', 'failed') and not os.path.exists(os.path.join(os_.UPD, 'nedovarsheno'))
+    fine = wait(end, seconds)
+    time.sleep(1)
+    stop.set()
+    return fine, got, max(gaps or [999])
+
+
+def offered(v):
+    time.sleep(16)  # „Провери“ пита най-много веднъж на 15 секунди
+    return ask('/api/update/check', {}).get('next', {}) or {}
+
+
+c, o = os_.install(*(['/TASKS=mrezha'] if platform.system() == 'Windows' else []))
+publish(VERSION, pathlib.Path(SETUP).read_bytes())
+with open(os_.SETTINGS, 'a', encoding='utf-8') as f:
+    f.write(f'UPDATE_URL=http://127.0.0.1:{hub.server_port}\n')
+cmd('spri')
+cmd('pusni')
+wait(alive)
+ask('/api/login', {'email': MAIL, 'password': PASS})
+v = ask('/api/update')
+ok('частта, която обновява, е на мястото си', os_.parts() and v.get('way') == 'installed' and v.get('version') == VERSION, str(v) + ulog())
+keep = lambda: ask('/api/session').get('user', {}).get('name') == 'Проба' and setting('HOST') == '0.0.0.0' and setting('BACKUP_KEEP') == '7' and setting('PORT') == port
+
+publish('98.0.1', os.urandom(3_000_000), wrong=True)
+ok('новата версия се вижда', offered('98.0.1').get('version') == '98.0.1', ask('/api/update'))
+fine, got, gap = update('98.0.1')
+ok('подменен файл не се слага и сървърът не спира', fine and state()['step'] == 'failed' and version() == VERSION and gap < 5, f'{gap:.0f} сек. {got} {ulog()}')
+
+publish('98.0.2', b'MZ' + os.urandom(3_000_000))
+offered('98.0.2')
+fine, got, gap = update('98.0.2')
+ok(f'повреден инсталатор: работи предишната ({gap:.0f} сек. без сървър)', fine and state()['step'] == 'failed' and not state().get('down') and version() == VERSION and keep(), f'{got} {ulog()}')
+
+publish('98.0.3', (NEXT / 'bad' / NAME).read_bytes())
+offered('98.0.3')
+fine, got, gap = update('98.0.3')
+ok(f'версия, която разваля базата и не тръгва: върната е предишната с данните ({gap:.0f} сек. без сървър)', fine and state()['step'] == 'failed' and not state().get('down') and version() == VERSION and keep() and login(), f'{got} {ulog()}')
+v = ask('/api/update')
+ok('и на екрана пише защо', 'не тръгна' in str((v.get('state') or {}).get('error')) and v.get('busy') is False, v)
+ok('частта, която обновява, още е там', os_.parts(), ulog())
+
+publish('98.1.0', (NEXT / 'good' / NAME).read_bytes())
+offered('98.1.0')
+
+
+def cut():
+    ok('стига до инсталиране', wait(lambda: state().get('step') == 'install' and state().get('tries') == 1 and state().get('archive'), 300), ulog())
+    time.sleep(2.5)
+    ok('токът спира по средата', os_.cut(), ulog())
+
+
+asked = []
+term = lambda: asked.append(subprocess.Popen([*os_.CMD, 'obnovi'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT))
+fine, got, gap = update('98.1.0', start=term, during=cut)
+ok(f'след прекъсване обновяването довършва само ({gap:.0f} сек. без сървър)', fine and state()['step'] == 'done' and version() == '98.1.0', ulog())
+ok('човекът е още вътре, мрежата и настройките са същите', keep() and login(), text(os_.SETTINGS) + str(ask('/api/session')))
+out = asked[0].communicate(timeout=60)[0].decode('utf-8', 'replace')
+ok('командата „obnovi“ казва какво става', asked[0].returncode == 0 and ('Готово: версия 98.1.0' in out or 'продължава само' in out), out)
+v = ask('/api/update')
+ok('на екрана пише „Готово“ и няма друга нова', (v.get('state') or {}).get('step') == 'done' and v.get('next') is None, v)
+before = [x for x in os.listdir(os.path.join(os_.DATA, 'backups')) if x.startswith('predi-')]
+ok('копията отпреди обновяването са запазени', 1 <= len(before) <= 5, before)
+left = sorted(os.listdir(os_.UPD))
+ok('не остават излишни инсталатори', sum(NAME in x for x in left) == 1 and any(x.startswith('98.1.0') for x in left), left)
+c, o = cmd('obnovi', timeout=200)
+wait(lambda: not os.path.exists(os.path.join(os_.UPD, 'nedovarsheno')), 60)
+ok('последната версия не се слага пак', c == 0 and version() == '98.1.0' and (platform.system() == 'Windows' or 'Имате последната' in o), o + ulog())
+
 # ── Махане ──
 c, o = os_.uninstall()
 ok('маха се чисто', c == 0 and not os_.there(), o[-1500:])
+ok('и частта, която обновява', not os_.parts())
 ok('но данните остават', os.path.exists(os.path.join(os_.DATA, 'domovapp.db')), o)
 c, o = os_.install()
 ok('сложена наново, програмата ги намира', c == 0 and wait(alive) and login(), o[-1500:] + os_.log())
+
+# ── От изданието, което хората вече имат, до сегашното ──
+FROM = '0.13.1'
+os_.uninstall()
+for x in {os_.DATA, os.path.dirname(os_.SETTINGS), os.path.dirname(os_.UPD)}:
+    shutil.rmtree(x, ignore_errors=True)
+old = os.path.join(tempfile.mkdtemp(), NAME)
+urllib.request.urlretrieve(f'https://github.com/domovapp/domovapp.github.io/releases/download/v{FROM}/{NAME}', old)
+c, o = os_.install('/TASKS=mrezha', file=old)
+if platform.system() != 'Windows':
+    cmd('mrezha', 'da')
+ok(f'издание {FROM} е сложено', wait(alive) and version() == FROM, o[-1500:] + os_.log())
+code = text(os_.CODE).strip()
+r = call('/api/setup', {'code': code, 'name': 'Проба', 'email': MAIL, 'password': PASS})
+port = setting('PORT')
+c, o = os_.install()
+ok(f'от {FROM} до {VERSION}: данните, мрежата и портът остават', c == 0 and wait(alive) and version() == VERSION and login() and setting('PORT') == port and setting('HOST') == '0.0.0.0', o[-1500:] + os_.log() + text(os_.SETTINGS))
+ok('и оттук нататък се обновява сам', os_.parts(), os_.log())
 print('Грешни:', bad)
 sys.exit(1 if bad else 0)

@@ -1,0 +1,180 @@
+/**
+ * Обновяване на инсталирания сървър (RG-113, RG-114). Тук е само редът на стъпките, а какво значи „спри“ или „инсталирай“ на
+ * Windows, Mac и Linux е в host.ts. Всяка стъпка първо се записва: ако токът спре, се продължава от нея.
+ */
+import { newer, type Release } from './release.ts';
+import { say } from './texts.ts';
+
+const w = say.update;
+
+export interface State {
+	/** load: сваля, сървърът работи; install: слага новата; back: връща предишната; done и failed: край. */
+	step: 'load' | 'install' | 'back' | 'done' | 'failed';
+	from: string;
+	to: string;
+	at: string;
+	/** Колко е свалено, от 0 до 100. */
+	percent?: number;
+	/** Инсталаторите на новата и на предишната версия. */
+	file?: string;
+	old?: string;
+	/** Копието на базата отпреди обновяването. */
+	archive?: string;
+	tries?: number;
+	error?: string;
+	/** Не тръгва нито новата, нито предишната. */
+	down?: boolean;
+	/** Къде е програмата; на Windows се обновява от копие. */
+	app?: string;
+}
+
+export interface Machine {
+	read(): State | null;
+	write(s: State): void;
+	/** Последното издание или определено. */
+	release(version?: string): Promise<Release>;
+	/** Сваля инсталатора на това издание и връща къде е; null: за този компютър няма. */
+	load(r: Release, progress: (percent: number) => void): Promise<string | null>;
+	/** Хвърля, ако мястото на диска няма да стигне. */
+	room(): void;
+	stop(): void;
+	start(): void;
+	/** Копие на цялата база при спрян сървър. */
+	archive(): string;
+	restore(file: string): void;
+	/** Хвърля, ако инсталаторът е отказал: тогава той сам е върнал файловете. */
+	install(file: string): void;
+	/** Версията, която отговаря; чака до толкова секунди. want: чака точно нея. */
+	alive(seconds: number, want?: string): Promise<string | null>;
+	pause(seconds: number): Promise<void>;
+	/** Накрая: какво вече не трябва. */
+	tidy(s: State): void;
+	log(text: string): void;
+}
+
+const now = () => new Date().toISOString();
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export const unfinished = (s: State | null): s is State => s?.step === 'install' || s?.step === 'back';
+
+/** Докато сървърът работи: има ли по-нова, стига ли мястото, сваля и проверява новата и предишната. Грешка тук не променя нищо. */
+export async function prepare(m: Machine, from: string, app?: string): Promise<State> {
+	const old = m.read();
+	if (unfinished(old)) return old;
+	let s: State = { step: 'load', from, to: '', at: now(), percent: 0, app };
+	const save = (x: Partial<State>) => m.write((s = { ...s, ...x, at: now() }));
+	try {
+		save({});
+		const next = await m.release();
+		save({ to: next.version });
+		if (!newer(next.version, from)) {
+			save({ step: 'done', to: from, percent: undefined });
+			return s;
+		}
+		m.room();
+		const file = await m.load(next, (percent) => save({ percent }));
+		if (!file) throw new Error(w.noFile(next.version));
+		// Без предишната няма как да се върне назад, затова и тя се взема предварително.
+		let back: string | null = null;
+		try {
+			back = await m.load(await m.release(from), () => {});
+		} catch (e) {
+			m.log(message(e));
+		}
+		if (!back) throw new Error(w.noBack(from));
+		save({ step: 'install', percent: undefined, file, old: back, tries: 0 });
+	} catch (e) {
+		m.log(message(e));
+		save({ step: 'failed', percent: undefined, error: message(e) });
+	}
+	return s;
+}
+
+/** Спира, прави копие, слага новата и проверява. Не тръгне ли, връща предишната заедно с данните. */
+export async function apply(m: Machine): Promise<State | null> {
+	const first = m.read();
+	if (!unfinished(first)) return first;
+	let s: State = first;
+	const save = (x: Partial<State>) => {
+		m.write((s = { ...s, ...x, at: now() }));
+		m.log(`${s.step} ${s.from} → ${s.to}${s.error ? `: ${s.error}` : ''}`);
+	};
+	/** Отговаря и след десетина секунди още отговаря: версия, която пада скоро след пускането, не минава. */
+	const steady = async (want: string) => (await m.alive(180, want)) === want && (await m.pause(10), await m.alive(10, want)) === want;
+	const end = (x: Partial<State>) => {
+		save(x);
+		m.tidy(s);
+		return s;
+	};
+
+	let refused = false;
+	if (s.step === 'install') {
+		// tries > 0: предишният опит е прекъснат, например от спрян ток. Първо гледаме какво работи.
+		const running = s.tries ? await m.alive(60) : s.from;
+		if (running === s.to && (await steady(s.to))) return end({ step: 'done', error: undefined });
+		let error = w.interrupted;
+		if ((s.tries ?? 0) < 2) {
+			// Щом предишната работи, след старото копие може да е записано още нещо: копието се прави наново.
+			save({ tries: (s.tries ?? 0) + 1, ...(running === s.from ? { archive: undefined } : {}) });
+			try {
+				m.stop();
+				if (!s.archive) save({ archive: m.archive() });
+			} catch (e) {
+				// Без копие не се пипа нищо.
+				m.log(message(e));
+				let up = false;
+				try {
+					m.start();
+					up = (await m.alive(180, s.from)) === s.from;
+				} catch (x) {
+					m.log(message(x));
+				}
+				return end({ step: 'failed', error: w.noArchive, down: up ? undefined : true });
+			}
+			try {
+				m.install(s.file!);
+				if (await steady(s.to)) return end({ step: 'done', error: undefined });
+				error = w.silent(s.to);
+			} catch (e) {
+				m.log(message(e));
+				refused = true;
+				error = w.refused;
+			}
+		}
+		save({ step: 'back', error, tries: 0 });
+	}
+
+	// Прекъснато връщане: след включването на компютъра предишната може вече да работи.
+	let wait = first.step === 'back' ? 60 : 5;
+	let ok = false;
+	// Два неуспешни опита стигат. Прекъснатите от спрян ток не се броят за неуспех, но и те имат край.
+	for (let failed = 0; failed < 2 && (s.tries ?? 0) < 10; failed++) {
+		// Щом предишната работи, хората записват в нея: нито базата, нито файловете се пипат повече.
+		if ((await m.alive(wait)) === s.from && (await steady(s.from))) {
+			ok = true;
+			break;
+		}
+		wait = 5;
+		save({ tries: (s.tries ?? 0) + 1 });
+		try {
+			m.stop();
+			if (s.archive) m.restore(s.archive);
+			// Отказалият инсталатор не е сменил файловете: стига да се пусне пак.
+			if (refused) {
+				refused = false;
+				try {
+					m.start();
+					ok = await steady(s.from);
+				} catch (e) {
+					m.log(message(e));
+				}
+				if (ok) break;
+				m.stop();
+			}
+			m.install(s.old!);
+			if ((ok = await steady(s.from))) break;
+		} catch (e) {
+			m.log(message(e));
+		}
+	}
+	return end({ step: 'failed', down: ok ? undefined : true });
+}

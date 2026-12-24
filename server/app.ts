@@ -18,6 +18,7 @@ import { newId, Store, type Role, type User } from './db.ts';
 import { FileOut, Files } from './files.ts';
 import { residents } from './residents.ts';
 import { say } from './texts.ts';
+import type { Updates } from './updates.ts';
 
 export interface Options {
 	data: string;
@@ -28,6 +29,8 @@ export interface Options {
 	url?: string;
 	/** Вярва на X-Forwarded-For за адреса на посетителя. */
 	proxy?: boolean;
+	/** Нови версии (RG-112). */
+	updates?: (store: Store) => Updates;
 }
 
 class Fail extends Error {
@@ -87,6 +90,9 @@ function readOp(v: unknown): Op {
 export function createApp(o: Options) {
 	const store = new Store(o.data);
 	const vault = new Files(o.data);
+	const updates = o.updates?.(store);
+	/** Кога някой последно е записал нещо: тогава сървърът не се спира сам. */
+	let lastUse = Date.now();
 	const byLogin = new Limiter(5, 15);
 	const byIp = new Limiter(30, 15);
 	/** Книгите, изчислени от историята. Ключът е и по rev, за да не остарее. */
@@ -486,6 +492,32 @@ export function createApp(o: Options) {
 			return {};
 		},
 
+		// ── Нова версия (RG-112…RG-114): вижда я който управлява, а я пуска Администраторът ──
+		'GET update': (c) => {
+			const u = need(c);
+			if (!updates || !(u.admin || store.managesAny(u.id))) throw new Fail(404, say.notFound);
+			return { ...updates.view(), admins: u.admin ? [] : store.adminNames() };
+		},
+		'POST update': async (c) => {
+			needAdmin(c);
+			if (!updates) throw new Fail(404, say.notFound);
+			const err = updates.begin();
+			if (err) throw new Fail(409, err);
+			const v = updates.view();
+			if (v.next) note(c, 'app', say.log.update(v.next.version, false), undefined, true);
+			return v;
+		},
+		'POST update/:id': async (c, id) => {
+			needAdmin(c);
+			if (!updates) throw new Fail(404, say.notFound);
+			if (id === 'check') await updates.ask();
+			else if (id === 'auto') {
+				updates.setAuto(c.body.on === true);
+				note(c, 'app', say.log.updateAuto(c.body.on === true), undefined, true);
+			} else throw new Fail(404, say.notFound);
+			return updates.view();
+		},
+
 		// ── Достъп ──
 		'GET books/:id/members': (c, id) => {
 			access(c, id);
@@ -683,7 +715,7 @@ export function createApp(o: Options) {
 	const server = createServer(async (req, res) => {
 		const send = (status: number, v: unknown) => {
 			if (res.headersSent) return void res.end();
-			res.writeHead(status, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(JSON.stringify(v));
+			res.writeHead(status, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Domovapp': o.version }).end(JSON.stringify(v));
 		};
 		let c: Ctx | undefined;
 		try {
@@ -704,6 +736,9 @@ export function createApp(o: Options) {
 			const run = routes[`${req.method} ${a}${id ? '/:id' : ''}${sub ? `/${sub}` : ''}`];
 			if (!run) throw new Fail(404, say.notFound);
 			if (req.method !== 'GET' && !sameOrigin(req)) throw new Fail(403, say.forbidden);
+			// Телефон със старо приложение не може да прочете книга в по-нов формат и би показал грешни суми (RG-115).
+			if (a === 'books' && Number(req.headers['x-domovapp-format'] || 11) < FORMAT_VERSION) throw new Fail(426, say.old);
+			if (req.method !== 'GET' && a !== 'log') lastUse = Date.now();
 			const key = /(?:^|;\s*)dv=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';
 			const s = key ? store.session(key) : undefined;
 			const ip = (o.proxy && String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)?.trim()) || req.socket.remoteAddress || '';
@@ -758,6 +793,12 @@ export function createApp(o: Options) {
 			if (extra) vault.copyTo(extra, keep);
 		},
 		tick: social.tick,
+		updates,
+		/** Нощното обновяване, ако е включено. */
+		async tickUpdate() {
+			const v = await updates?.tick(lastUse);
+			if (v) store.log('app', say.log.update(v, true));
+		},
 		settle: social.settle
 	};
 }

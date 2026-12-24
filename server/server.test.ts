@@ -23,7 +23,7 @@ let app: ReturnType<typeof createApp>;
 let base = '';
 beforeEach(async () => {
 	dir = mkdtempSync(join(tmpdir(), 'dv-'));
-	app = createApp({ data: dir, version: 'тест' });
+	app = createApp({ data: dir, version: '0.0.1' });
 	app.store.migrate();
 	await new Promise<void>((ok) => app.server.listen(0, '127.0.0.1', ok));
 	base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}/api/`;

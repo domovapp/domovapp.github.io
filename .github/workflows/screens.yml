@@ -2,7 +2,7 @@ name: Екрани на телефон, таблет и компютър
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'proba/**']
   pull_request:
   workflow_dispatch:
 
@@ -56,6 +56,13 @@ jobs:
       - name: Сценарии по роли — техник, управител, контрольор, съседи
         if: matrix.engine == 'chromium'
         run: python3 scripts/e2e-roles.py /tmp/site
+      - name: Излиза нова версия — какво виждат управителят и отворените телефони
+        run: python3 scripts/e2e-update.py ${{ matrix.engine }} snimki-versia
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snimki-versia-${{ matrix.engine }}
+          path: snimki-versia
       - name: Съседите — вход, допитване, екраните на телефон
         timeout-minutes: 10
         run: npm run build:server && python3 scripts/e2e-neighbors.py ${{ matrix.engine }} snimki-sasedi

@@ -4,7 +4,7 @@
 
 ## Сървърът
 
-На чиста Linux машина (Ubuntu, Debian), която има интернет. Входящ порт не се отваря.
+На чиста Linux машина (Ubuntu, Debian), която има интернет. Входящ порт не се отваря. За виртуална машина: 2 ядра, 2 GB памет, 25 GB диск.
 
 ```
 curl -fsSLO https://raw.githubusercontent.com/domovapp/domovapp.github.io/main/scripts/proba.sh

@@ -101,9 +101,10 @@ jobs:
           path: out
 
   mac:
-    name: Mac, Apple и Intel
+    # Сглобява се на Intel: машините с Apple в GitHub понякога не достигат.
+    name: Mac с Intel
     needs: app
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -133,10 +134,10 @@ jobs:
           name: file-mac
           path: out
 
-  mac-intel:
-    name: Mac с Intel
+  mac-apple:
+    name: Mac с Apple
     needs: mac
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -174,7 +175,7 @@ jobs:
   release-mac:
     name: Mac към изданието
     if: github.ref == 'refs/heads/main'
-    needs: [release, mac, mac-intel]
+    needs: [release, mac, mac-apple]
     runs-on: ubuntu-latest
     permissions:
       contents: write

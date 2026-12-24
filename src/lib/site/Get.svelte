@@ -3,7 +3,7 @@
 	import { site } from '#lib/texts/index.ts';
 	import Icon from './Icon.svelte';
 	import type { IconName } from './icons.ts';
-	import { YAML } from './pages.ts';
+	import { EXE, YAML } from './pages.ts';
 	import type { System } from './system.ts';
 
 	/** Какво се взема за избраната система. */
@@ -17,12 +17,15 @@
 		href?: string;
 		go?: string;
 		goIcon?: IconName;
+		/** Кои стъпки отваря „Как се инсталира“. */
+		how?: string;
 	}
-	const web = (text: string): Row => ({ icon: 'browser', title: d.web.title, text, href: resolve('/start'), go: d.web.go, goIcon: 'arrow-right' });
+	const web = (text: string): Row => ({ icon: 'browser', title: d.web.title, text, href: resolve('/start'), go: d.web.go, goIcon: 'arrow-right', how: 'personal' });
 	const app = (name: string, ext: string): Row => ({ icon: 'app-window', title: d.app.title, text: d.app.text(name, ext) });
-	const docker = (text: string): Row => ({ icon: 'hard-drives', title: d.docker.title, text, href: YAML, go: d.docker.go, goIcon: 'download-simple' });
+	const docker = (text: string): Row => ({ icon: 'hard-drives', title: d.docker.title, text, href: YAML, go: d.docker.go, goIcon: 'download-simple', how: 'docker' });
+	const exe: Row = { icon: 'desktop', title: d.exe.title, text: d.exe.text, href: EXE, go: d.exe.go, goIcon: 'download-simple', how: 'windows' };
 	const ROWS: Record<System, Row[]> = {
-		Windows: [web(d.web.Windows), app('Windows', '.exe'), docker(d.docker.desktop)],
+		Windows: [web(d.web.Windows), exe, docker(d.docker.desktop), app('Windows', '.exe')],
 		Mac: [web(d.web.Mac), app('Mac', '.dmg'), docker(d.docker.desktop)],
 		Linux: [docker(d.docker.Linux), web(d.web.Linux), app('Linux', '.AppImage')],
 		NAS: [docker(d.docker.nas)],
@@ -41,7 +44,7 @@
 			{#if r.href && r.goIcon}
 				<div class="act">
 					<a class="go" href={r.href}><Icon name={r.goIcon} size={22} tone="light" />{r.go}</a>
-					{#if r.title !== d.mine.title}<a class="how" href={resolve('/install')}>{d.how}</a>{/if}
+					{#if r.how}<a class="how" href="{resolve('/install')}#{r.how}">{d.how}</a>{/if}
 				</div>
 			{/if}
 		</div>

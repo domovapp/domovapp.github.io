@@ -4,7 +4,7 @@
  * Изгубен телефон, маха втората защита: node server/main.ts telefon ime@example.com
  */
 process.env.TZ ||= 'Europe/Sofia';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createApp } from './app.ts';
 import { backup, hasBackupToday } from './backup.ts';
@@ -44,6 +44,13 @@ if (process.argv[2] === 'telefon') {
 	process.exit(done ? 0 : 1);
 }
 
+/** На Windows няма прозорец с лога: кодът за първото влизане е във файл, който иконата прочита. Изчезва, щом не трябва. */
+function codeFile(code: string) {
+	if (!env.CODE_FILE) return;
+	if (code) writeFileSync(env.CODE_FILE, code);
+	else rmSync(env.CODE_FILE, { force: true });
+}
+
 function nightly(force = false) {
 	try {
 		store.sweep();
@@ -57,24 +64,32 @@ function nightly(force = false) {
 	}
 }
 
+server.on('error', (e: NodeJS.ErrnoException) => {
+	console.error(e.code === 'EADDRINUSE' ? `Порт ${port} е зает от друга програма. Сменете PORT в настройките.` : e);
+	process.exit(1);
+});
 server.listen(port, env.HOST || undefined, () => {
 	store.log('app', say.log.start(version));
 	console.log(`Domovapp Server ${version} работи на ${home}\nДанните са в ${data}`);
 	if (!existsSync(web)) console.log(`Няма готово приложение в ${web}. Направете го: npm run build:server`);
 	const code = app.firstCode();
+	codeFile(code);
 	if (code) console.log(`\n  Първо влизане: отворете ${home}/login\n  Код: ${code}\n`);
 	nightly(true);
 	setInterval(nightly, 30 * 60_000).unref();
 	app.tick();
 	setInterval(app.tick, 10 * 60_000).unref();
+	setInterval(() => codeFile(app.firstCode()), 60_000).unref();
 });
 
-for (const s of ['SIGTERM', 'SIGINT'] as const)
-	process.on(s, () => {
-		server.close(() => {
-			store.close();
-			process.exit(0);
-		});
-		server.closeIdleConnections();
-		setTimeout(() => process.exit(0), 5000).unref();
+function stop() {
+	server.close(() => {
+		store.close();
+		process.exit(0);
 	});
+	server.closeIdleConnections();
+	setTimeout(() => process.exit(0), 5000).unref();
+}
+for (const s of ['SIGTERM', 'SIGINT'] as const) process.on(s, stop);
+// Windows няма SIGTERM: услугата затваря входа и така казва „спри“.
+if (env.STOP_ON_STDIN === '1') process.stdin.on('end', stop).resume();

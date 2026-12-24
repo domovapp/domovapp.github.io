@@ -160,5 +160,28 @@ export const say = {
 		backupFailed: (why: string) => `Архивът на базата не успя: ${why}`,
 		cleared: 'Логът на действията е изчистен'
 	},
-	role: { manager: 'домоуправител', auditor: 'контрольор' }
+	role: { manager: 'домоуправител', auditor: 'контрольор' },
+	/** Помощникът на инсталатора за Windows (server/windows.ts). */
+	windows: {
+		about: 'Домовата книга на входа. Данните са в ProgramData\\Domovapp.',
+		noPort: 'Няма свободен порт.',
+		silent: (file: string) => `Програмата не тръгна. Вижте ${file}`,
+		ready: (url: string) => `Domovapp Server работи на ${url}`,
+		fetching: 'Изтеглям програмата на Cloudflare от github.com/cloudflare…',
+		badFile: 'Файлът на Cloudflare не е какъвто трябва. Нищо не е пуснато.',
+		waiting: 'Чакам адрес от Cloudflare…',
+		noTunnel: 'Cloudflare не даде адрес. Проверете интернета и опитайте пак.',
+		trial: (url: string) => `
+  Адрес: ${url}
+
+  Отворете го на телефона. Работи, докато този прозорец е отворен,
+  и следващия път е друг. Ползвайте само измислени данни.
+
+  За край натиснете Enter.
+`,
+		closing: 'Спирам временния адрес…',
+		edit: '\n  Настройките са отворени в Notepad.\n  Променете ги, запишете файла и натиснете Enter тук: сървърът ще се рестартира.\n',
+		enter: 'Натиснете Enter, за да затворите.',
+		failed: 'Не стана:'
+	}
 };

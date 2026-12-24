@@ -4,7 +4,7 @@
 	import Get from '#lib/site/Get.svelte';
 	import Icon from '#lib/site/Icon.svelte';
 	import type { IconName } from '#lib/site/icons.ts';
-	import { REPO, YAML } from '#lib/site/pages.ts';
+	import { EXE, REPO, YAML } from '#lib/site/pages.ts';
 	import Systems from '#lib/site/Systems.svelte';
 	import { mySystem, SYSTEMS, type System } from '#lib/site/system.ts';
 	import { site } from '#lib/texts/index.ts';
@@ -25,6 +25,7 @@
 	const files: Array<{ icon: IconName; name: string; for: Array<{ name: string; icon: IconName }>; link?: [string, string]; note?: string }> = [
 		{ icon: 'browser', name: d.web.title, for: [win, mac, linux, phone], link: [resolve('/start'), 'domovapp.github.io/start'] },
 		{ icon: 'app-window', name: d.app.title, for: [{ ...win, name: 'Windows .exe' }, { ...mac, name: 'Mac .dmg' }, { ...linux, name: 'Linux .AppImage' }], note: d.app.where },
+		{ icon: 'desktop', name: d.exe.title, for: [win], link: [EXE, 'Domovapp-Server-Setup.exe'], note: d.exe.where },
 		{ icon: 'hard-drives', name: d.docker.title, for: [linux, nas, win, mac], link: [YAML, 'compose.yaml'], note: d.docker.where },
 		{ icon: 'file-code', name: d.node.title, for: [win, mac, linux], link: [`${REPO}/archive/refs/heads/main.zip`, d.node.file], note: d.node.where }
 	];

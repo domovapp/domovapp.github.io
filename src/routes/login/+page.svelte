@@ -61,6 +61,11 @@
 	async function fromHash() {
 		const hash = location.hash.slice(1);
 		if (!hash) return;
+		// Иконата на Windows отваря първото влизане с попълнен код.
+		if (hash.startsWith('kod=')) {
+			history.replaceState(null, '', location.pathname);
+			return void (code = hash.slice(4));
+		}
 		session.opening = true;
 		link = token = '';
 		note = null;

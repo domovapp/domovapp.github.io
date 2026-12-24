@@ -33,3 +33,9 @@ vite.config.ts.timestamp-*
 !/static/shablon/domovapp-shablon.xlsx
 !/static/shablon/domovapp-primer-popalnen.xlsx
 __pycache__/
+
+# Инсталаторът за Windows се сглобява в GitHub
+/windows/stage/
+/windows/out/
+/windows/*.exe
+/windows/Version.cs

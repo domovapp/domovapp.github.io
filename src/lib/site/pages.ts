@@ -17,5 +17,7 @@ export interface Head {
 	title: string;
 	description: string;
 }
+/** Инсталаторът за Windows: винаги от последното издание. Прави го .github/workflows/windows.yml. */
+export const EXE = `${REPO}/releases/latest/download/Domovapp-Server-Setup.exe`;
 /** Готовият файл за Docker. */
 export const YAML = 'https://raw.githubusercontent.com/domovapp/domovapp.github.io/main/compose.yaml';

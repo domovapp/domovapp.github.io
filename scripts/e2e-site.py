@@ -112,7 +112,7 @@ with sync_playwright() as p:
         return [getComputedStyle(b).color, bg]; }''')
     ok('имената на системите се четат върху фона', seen[0] != seen[1], seen)
     ok('версията е от package.json', f'версия е {VERSION} от' in a.inner_text('.hero'), a.inner_text('.hero'))
-    want = {'Windows': ['Personal в браузъра', 'Personal като програма', 'Server с Docker'], 'NAS': ['Server с Docker'], 'Телефон': ['Personal в браузъра', 'Моята сметка, за съседи']}
+    want = {'Windows': ['Personal в браузъра', 'Server за Windows', 'Server с Docker', 'Personal като програма'], 'NAS': ['Server с Docker'], 'Телефон': ['Personal в браузъра', 'Моята сметка, за съседи']}
     for name, rows in want.items():
         a.get_by_role('group', name='Система').get_by_role('button', name=name).click()
         got = names()
@@ -124,10 +124,16 @@ with sync_playwright() as p:
         size = a.evaluate('async u => { const r = await fetch(u); return r.ok ? (await r.arrayBuffer()).byteLength : 0; }', href)
         ok(f'„{name}“ се сваля', size > 20_000, (href, size))
 
+    exe = a.locator('.result', has_text='Server за Windows')
+    ok('инсталаторът е от последното издание в GitHub', exe.get_by_role('link', name='Изтегли .exe').get_attribute('href').endswith('/releases/latest/download/Domovapp-Server-Setup.exe'))
+
     # Инсталиране
-    a.locator('.result', has_text='Server с Docker').get_by_role('link', name='Как се инсталира').click()
-    a.wait_for_url('**/install')
-    a.get_by_role('button', name='Windows').click()
+    exe.get_by_role('link', name='Как се инсталира').click()
+    a.wait_for_url('**/install#windows')
+    a.get_by_role('heading', name='Server за Windows').wait_for()
+    ok('стъпките за Windows са четири и са без Docker', a.locator('.step').count() == 4 and 'Docker' not in a.inner_text('.main'))
+    a.get_by_role('button', name='Server с Docker').click()
+    a.get_by_role('group', name='Система').get_by_role('button', name='Windows').click()
     ok('на Windows са пет стъпки с Docker Desktop', a.locator('.step').count() == 5 and 'Docker Desktop' in a.locator('.step').first.inner_text())
     a.get_by_role('button', name='Linux', exact=True).click()
     ok('на Linux файлът се сваля с команда', 'curl -LO' in a.locator('.step').nth(1).inner_text())

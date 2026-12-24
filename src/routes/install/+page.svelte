@@ -17,6 +17,7 @@
 	}
 	const KINDS = [
 		{ id: 'personal', icon: 'browser', x: s.personal },
+		{ id: 'windows', icon: 'desktop', x: s.windows },
 		{ id: 'docker', icon: 'hard-drives', x: s.docker },
 		{ id: 'node', icon: 'file-code', x: s.node },
 		{ id: 'phone', icon: 'device-mobile', x: s.phone }
@@ -45,6 +46,13 @@
 				{ icon: 'globe-simple', text: s.personal.open, cmd: 'domovapp.github.io/start' },
 				{ icon: 'push-pin', text: s.personal.pin },
 				{ icon: 'folder-open', text: s.personal.folder }
+			];
+		if (kind === 'windows')
+			return [
+				{ icon: 'download-simple', text: s.windows.get },
+				{ icon: 'arrow-right', text: s.windows.next },
+				{ icon: 'user-circle', text: s.windows.first },
+				{ icon: 'device-mobile', text: s.windows.trial }
 			];
 		if (kind === 'docker')
 			return [
@@ -78,6 +86,7 @@
 		const want = location.hash.slice(1);
 		const hit = KINDS.find((k) => k.id === want);
 		if (hit) kind = hit.id;
+		else if (/Windows/.test(a)) kind = 'windows';
 	});
 
 	async function copy(cmd: string) {
@@ -102,7 +111,7 @@
 
 	<div class="in kinds" role="group" aria-label={s.what}>
 		{#each KINDS as k (k.id)}
-			<button class="pick" type="button" aria-pressed={kind === k.id} onclick={() => (kind = k.id)}>
+			<button class="pick" id={k.id} type="button" aria-pressed={kind === k.id} onclick={() => (kind = k.id)}>
 				<Icon name={k.icon} size={40} tone={kind === k.id ? 'light' : ''} /><span><strong>{k.x.name}</strong><span>{k.x.note}</span></span>
 			</button>
 		{/each}
@@ -154,11 +163,12 @@
 	.kinds {
 		position: relative;
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
 		gap: 12px;
 		margin-top: -34px;
 	}
 	.kinds .pick {
+		scroll-margin-top: 120px;
 		display: flex;
 		align-items: center;
 		gap: 14px;

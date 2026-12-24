@@ -44,7 +44,7 @@
 				{#each b.floors as f (f.floor)}
 					<div class="floor">
 						<span class="fno" aria-hidden="true">{f.floor}</span>
-						<div class="wins">
+						<div class="wins" style:--n={f.units.length} style:--least={f.units.every((u) => u.number.length < 3) ? '42px' : null}>
 							{#each f.units as u (u.id)}
 								{#if plain}<span class="win paid"><span class="no">{u.number}</span></span>{:else}<button
 									class={['win', unknown?.has(u.id) ? 'unknown' : statusOf(u.id), filter !== 'all' && filter !== statusOf(u.id) && 'dim', selected === u.id && 'sel']}
@@ -119,8 +119,8 @@
 	}
 	.wins {
 		display: grid;
-		/* auto-fit: етаж с два имота има два широки прозореца, а с пет — пет тесни. */
-		grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+		/* auto-fit: етаж с два имота има два широки прозореца, а със седем — седем тесни, стига номерата да се четат. */
+		grid-template-columns: repeat(auto-fit, minmax(clamp(var(--least, 56px), calc((100% - (var(--n) - 1) * 7px) / var(--n) - 0.1px), 56px), 1fr));
 		gap: 7px;
 	}
 	.win {
@@ -130,7 +130,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: 0 8px;
+		padding: 0 clamp(4px, 14%, 8px);
 		cursor: pointer;
 		transition: opacity 0.2s;
 		position: relative;
@@ -192,7 +192,7 @@
 			gap: 6px;
 		}
 		.wins {
-			grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+			grid-template-columns: repeat(auto-fit, minmax(clamp(var(--least, 48px), calc((100% - (var(--n) - 1) * 5px) / var(--n) - 0.1px), 48px), 1fr));
 			gap: 5px;
 		}
 		.win {

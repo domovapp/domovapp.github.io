@@ -242,12 +242,17 @@ export function createApp(o: Options) {
 
 	type Handler = (c: Ctx, id: string, sub: string) => unknown | Promise<unknown>;
 	const routes: Record<string, Handler> = {
-		'GET health': () => ({ ok: true, version: o.version }),
+		// Общото приложение пита оттук дали адресът е на сграда (RG-107). Друго не се отваря за чужди страници.
+		'GET health': (c) => {
+			c.res.setHeader('Access-Control-Allow-Origin', '*');
+			return { ok: true, version: o.version };
+		},
 
 		// ── Вход ──
 		'GET session': (c) => {
 			if (!store.hasUsers()) return { setup: true };
-			return { ...(c.user ? me(c.user) : {}), mail: social.mailWorks() };
+			const v = c.user ? me(c.user) : null;
+			return { ...v, mail: social.mailWorks(), ...(v?.user.manages ? { url: o.url ?? null } : {}) };
 		},
 		'POST setup': async (c) => {
 			if (store.hasUsers()) throw new Fail(409, say.alreadySetUp);

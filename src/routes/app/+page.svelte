@@ -49,6 +49,8 @@
 		const what = t.meet.dash(day(a.on), a.at);
 		return d ? [{ id: a.id, warn: d.what !== 'meet' && d.by <= todayIso(new Date(Date.now() + 2 * 864e5)), text: d.what === 'post' && d.by < todayIso() ? t.meet.todo.late(what, day(d.by)) : t.meet.todo[d.what](what, day(d.by)) }] : [];
 	}));
+	/** Докато няма нито сметка, нито плащане, „Платили 100%“ не значи нищо. */
+	const started = $derived(book.expenses.length > 0 || book.payments.length > 0 || book.units.some((u) => u.opening));
 	const moves = $derived(payOn(book) ? waiting(book).length : 0);
 	const formerOpen = $derived(s.former.filter((f) => f.balance !== 0));
 	const lateAnnual = $derived(new Set([...(annual?.byUnit ?? new Map()).entries()].filter(([, st]) => st.state === 'late').map(([id]) => id)));
@@ -58,8 +60,8 @@
 
 {#if !book.expenses.length && !book.payments.length}
 	<section class="notice spread start">
-		<span>Начало: проверете имотите (живущи, идеални части, освободени), после въведете сметките на месеца и плащанията.</span>
-		<span class="row"><a class="btn small" href={resolve('/app/units')}>Имоти</a><a class="btn small primary" href={resolve('/app/expenses')}>Сметки на месеца</a></span>
+		<span>{t.into.start}</span>
+		<span class="row"><a class="btn small" href="{resolve('/import')}?into=1">{t.into.link}</a><a class="btn small" href={resolve('/app/units')}>Имоти</a><a class="btn small primary" href={resolve('/app/expenses')}>Сметки на месеца</a></span>
 	</section>
 {/if}
 
@@ -119,8 +121,8 @@
 			<section class="card">
 				<p class="label muted">Дължат</p>
 				<p class="big num">{s.share.owes} <span class="muted of">от {s.share.total}</span></p>
-				<p class={['num', s.owingCount ? 'due' : 'ok']}>{s.owingCount ? `общо ${formatEur(s.owingTotal)}` : 'Никой не дължи'}</p>
-				{#if s.share.total}
+				<p class={['num', s.owingCount ? 'due' : 'ok']}>{s.owingCount ? `общо ${formatEur(s.owingTotal)}` : started ? 'Никой не дължи' : t.fix.none}</p>
+				{#if s.share.total && started}
 					<div class="bar" role="img" aria-label="Платили {s.share.paidPct}%, дължат {100 - s.share.paidPct}%"><span style:width="{s.share.paidPct}%"></span></div>
 					<p class="hint muted">Платили {s.share.paid} ({s.share.paidPct}%) · Дължат {s.share.owes} ({100 - s.share.paidPct}%)</p>
 				{/if}

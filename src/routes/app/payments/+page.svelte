@@ -7,6 +7,9 @@
 	import { INCOME } from '#lib/core/report.ts';
 	import type { Income, IncomeKind, Payment, Transfer } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
+	import { role } from '#lib/store/role.svelte.ts';
+	import { t } from '#lib/texts/index.ts';
+	import FixForm from '#lib/ui/FixForm.svelte';
 	import { cap, dateBg, entranceName, eurInput, low, todayIso, unitDoc, unitLabel, unitName } from '#lib/ui/labels.ts';
 	import Receipt from '#lib/ui/Receipt.svelte';
 
@@ -116,6 +119,9 @@
 		note = '';
 	}
 
+	/** Разписката, която се поправя на място. */
+	let fixing = $state<number | null>(null);
+	let fixed = $state('');
 	async function reverse(no: number, ps: Payment[]) {
 		const open = ps.filter((p) => !p.reversed);
 		const reason = prompt(`Сторно на разписка № ${no} (${formatEur(open.reduce((t, p) => t + p.amount, 0))}). Причина:`);
@@ -243,6 +249,7 @@
 	<div class="stack">
 		<section class="card stack">
 			<div class="spread"><h2>Разписки ({receipts.length})</h2><input class="inp" type="search" placeholder="№ имот или разписка" bind:value={q} aria-label="Търсене" /></div>
+			{#if fixed}<p class="notice" role="status">{fixed}</p>{/if}
 			{#if receipts.length}
 				<div class="tbl-wrap">
 					<table class="tbl">
@@ -256,8 +263,11 @@
 									<td class="nw">{r.ps[0].method === 'cash' ? 'в брой' : 'банка'}</td>
 									{#if holders.length > 1}<td>{holderName(r.ps[0].holder)}</td>{/if}
 									<td class="r">{formatEur(r.total)}</td>
-									<td>{#if !r.reversed && !isClosed(book, monthOf(r.ps[0].date))}<button class="btn small" onclick={() => reverse(r.no, r.ps)}>Сторно</button>{/if}</td>
+									<td class="nw">{#if !r.reversed && !isClosed(book, monthOf(r.ps[0].date))}<button class="btn small" aria-expanded={fixing === r.no} onclick={() => ((err = ''), (fixing = fixing === r.no ? null : r.no))}>{t.fix.button}</button> <button class="btn small" onclick={() => reverse(r.no, r.ps)}>Сторно</button>{/if}</td>
 								</tr>
+								{#if fixing === r.no && !r.reversed}
+									{#each r.ps.filter((p) => !p.reversed) as p (p.id)}<tr><td colspan={holders.length > 1 ? 7 : 6}><FixForm {book} kind="payments" id={p.id} admin={role.admin} run={(items) => store.run(items)} done={(m) => { fixed = m; fixing = null; }} cancel={() => (fixing = null)} /></td></tr>{/each}
+								{/if}
 							{/each}
 						</tbody>
 					</table>

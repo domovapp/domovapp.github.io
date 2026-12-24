@@ -14,6 +14,8 @@
 	import CategoryForm from '#lib/ui/CategoryForm.svelte';
 	import FileLinks from '#lib/ui/FileLinks.svelte';
 	import FilePicker from '#lib/ui/FilePicker.svelte';
+	import FixForm from '#lib/ui/FixForm.svelte';
+	import { role } from '#lib/store/role.svelte.ts';
 	import { dateBg, entranceName, floorsText, KIND, kindsIn, low, METHOD, todayIso, unitName } from '#lib/ui/labels.ts';
 
 	const book = $derived(store.book!);
@@ -45,6 +47,8 @@
 	let holder = $state('');
 	let doc = $state('');
 	let receipt = $state.raw<File[]>([]);
+	/** Сметката, която се поправя на място. */
+	let fixing = $state<string | null>(null);
 	const papers = (x: Expense) => book.docs.filter((d) => d.expense === x.id);
 	/** По кое решение е (RG-76). */
 	let decision = $state('');
@@ -259,8 +263,9 @@
 								<td>{#if x.unpaid}<span class="badge owes">{paidText(x)}</span>{:else}{paidText(x)}{#if x.paidOn}<br /><small class="muted">{dateBg(x.paidOn)}</small>{/if}{/if}</td>
 								<td class="muted">{[x.doc ? `№ ${x.doc}` : '', x.note ?? '', x.decision ? t.news.byDecision(book.rulings.find((r) => r.id === x.decision)?.no) : ''].filter(Boolean).join(' · ')}{#each papers(x) as d (d.id)}<FileLinks book={store.rec!.id} files={d.files} title={d.title} />{/each}</td>
 								<td class="r">{formatEur(x.amount)}</td>
-								<td>{#if !closed}<button class="btn small" onclick={() => remove(x)}>Изтрий</button>{:else if x.paidOn && !isClosed(book, monthOf(x.paidOn))}<button class="btn small" onclick={() => unpay(x)}>Не е платена</button>{/if}</td>
+								<td class="nw">{#if !closed}<button class="btn small" aria-expanded={fixing === x.id} onclick={() => ((msg = err = ''), (fixing = fixing === x.id ? null : x.id))}>{t.fix.button}</button> <button class="btn small" onclick={() => remove(x)}>Изтрий</button>{:else if x.paidOn && !isClosed(book, monthOf(x.paidOn))}<button class="btn small" onclick={() => unpay(x)}>Не е платена</button>{/if}</td>
 							</tr>
+							{#if fixing === x.id && !closed}<tr><td colspan="7"><FixForm {book} kind="expenses" id={x.id} admin={role.admin} run={(items) => store.run(items)} done={(m) => { msg = m; fixing = null; }} cancel={() => (fixing = null)} /></td></tr>{/if}
 						{/each}
 					</tbody>
 				</table>

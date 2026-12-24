@@ -70,6 +70,12 @@ async function invite(a: Browser, email: string, role: string, name = 'Чове�
 const pay = (book: ReturnType<typeof replay>, amount: number, x: object = {}): { op: Op; text: string } => ({ op: { t: 'put', c: 'payments', r: { id: `p${Math.random()}`, unitId: book!.units[0].id, date: today, amount, method: 'cash', receipt: 1, ...x } }, text: 'Плащане' });
 
 describe('първо пускане и вход', () => {
+	it('общото приложение може да попита само дали тук има Domovapp (RG-107)', async () => {
+		const r = await fetch(`${base}health`, { headers: { origin: 'https://domovapp.github.io' } });
+		expect(r.headers.get('access-control-allow-origin')).toBe('*');
+		expect(await r.json()).toMatchObject({ ok: true });
+		expect((await fetch(`${base}session`)).headers.get('access-control-allow-origin')).toBeNull();
+	});
 	it('без кода от сървъра никой не може да го заеме; втори път не се настройва', async () => {
 		const b = browser();
 		expect((await b.get('session')).body).toEqual({ setup: true });

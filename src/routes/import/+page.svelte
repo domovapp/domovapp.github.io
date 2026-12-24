@@ -1,32 +1,38 @@
 <script lang="ts">
 	import { asset, resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
+
+	/** Дошъл е от отворена сграда: данните се предлагат за нея. */
+	const into = $derived(page.url.searchParams.has('into'));
+	const q = $derived(into ? '?into=1' : '');
 </script>
 
 <svelte:head><title>Внасяне на данни — Domovapp</title></svelte:head>
 
 <div class="wrap narrow">
-	<header class="spread top"><Brand /><a class="btn" href={resolve('/start')}>Отказ</a></header>
+	<header class="spread top"><Brand /><a class="btn" href={resolve(into ? '/app' : '/start')}>Отказ</a></header>
 	<h1 class="title">Откъде идват данните ви?</h1>
 	<p class="muted">Навсякъде първо виждате проверка и преглед. Нищо не се записва, преди да потвърдите. {t.place.nothingLeaves}</p>
 
 	<ul class="ways">
 		<li class="card">
-			<h2><a href={resolve('/import/other')}>Друго приложение или моя таблица</a></h2>
+			<h2><a href="{resolve('/import/other')}{q}">Друго приложение или моя таблица</a></h2>
 			<p>Etaja, Property-Manager, LIVO, еДомоуправител или ваш Excel. Отваряте справките или поставяте копирана таблица, а Domovapp разпознава колоните.</p>
 			<p class="muted small">.xlsx, .ods, .csv, копирано от Excel или Google Sheets</p>
 		</li>
 		<li class="card">
-			<h2><a href={resolve('/import/ai')}>С помощта на AI</a></h2>
+			<h2><a href="{resolve('/import/ai')}{q}">С помощта на AI</a></h2>
 			<p>Вашите данни, както и да са подредени. AI ги пренарежда по нашата чернова с готов текст, а вие внасяте резултата.</p>
 			<p class="muted small">Таблици, списъци с контакти, PDF, снимки, тетрадка</p>
 		</li>
 		<li class="card">
-			<h2><a href={resolve('/import/excel')}>Excel шаблон на Domovapp</a></h2>
+			<h2><a href="{resolve('/import/excel')}{q}">Excel шаблон на Domovapp</a></h2>
 			<p>Попълвате нашия файл и го отваряте. Най-пълният начин: имоти, хора, салда, правила, сметки и плащания.</p>
 			<p class="small"><a class="up" href={asset('shablon/domovapp-primer-popalnen.xlsx')} download>Попълнен пример (Excel)</a></p>
 		</li>
+		{#if !into}
 		<li class="card">
 			<h2><a href={resolve('/new')}>Въвеждам на ръка</a></h2>
 			<p>За малък вход е най-бързо: казвате броя на имотите и правилата, после допълвате салдата.</p>
@@ -35,6 +41,7 @@
 			<h2><a href={resolve('/start')}>Архив от Domovapp</a></h2>
 			<p>От друго устройство или от предишния домоуправител. На началната страница изберете „Отвори архив“.</p>
 		</li>
+		{/if}
 	</ul>
 </div>
 

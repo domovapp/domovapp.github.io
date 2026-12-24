@@ -216,6 +216,13 @@ export function check(book: Book | null, op: Op, today?: string): string | null 
 		return null;
 	}
 	if (op.t === 'settings') {
+		const begin = op.settings.startMonth;
+		if (begin !== undefined && begin !== book.settings.startMonth) {
+			if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(begin)) return 'Началото е въведено грешно.';
+			// Началото може да се премести, но не и след вече въведен запис (RG-106).
+			const first = (['expenses', 'payments', 'transfers', 'incomes', 'ownerChanges'] as const).flatMap((c) => book[c].map((r) => monthOfRecord(c, r)!)).sort()[0];
+			if (first && first < begin) return `Има записи от ${first}. Началото не може да е след тях.`;
+		}
 		if (book.closures.length) {
 			const st = book.settings;
 			const n = op.settings;

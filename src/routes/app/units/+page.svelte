@@ -77,6 +77,16 @@
 		save(changeUnit($state.snapshot(full) as Unit, { [field]: value }, from, start), `${unitName(u)}: ${label} → ${shown}${since}`);
 	}
 
+	function setFloor(u: Unit, input: HTMLInputElement) {
+		const floor = num(input.value.replace('−', '-'));
+		if (!Number.isInteger(floor) || floor < -5 || floor > 60) {
+			input.value = String(u.floor);
+			return void (err = `${unitName(u)}: невалиден етаж.`);
+		}
+		const full = $state.snapshot(book.units.find((x) => x.id === u.id)!) as Unit;
+		if (full.floor !== floor) save({ ...full, floor }, t.look.moved(unitName(u), full.floor, floor));
+	}
+
 	function addUnit() {
 		const entranceId = entranceFilter !== 'all' ? entranceFilter : book.entrances[0].id;
 		const n = newUnit(entranceId, '', 0, 'shop');
@@ -141,6 +151,7 @@
 					{#each book.entrances as e (e.id)}<option value={e.id}>{entranceName.get(e.id)}</option>{/each}
 				</select>
 			{/if}
+			<a class="btn" href="{resolve('/import')}?into=1">{t.into.link}</a>
 			<button class="btn" onclick={addUnit}>+ Имот</button>
 		</div>
 	</div>
@@ -232,7 +243,7 @@
 					<tr>
 						<td><a class="no" href="{resolve('/app/unit')}?id={u.id}">{u.number}</a>{#if u.exempt} <span class="badge grey">освободен</span>{/if}{#if u.occupancy !== 'occupied'} <span class="badge grey">{OCCUPANCY[u.occupancy].toLowerCase()}</span>{/if}</td>
 						{#if book.entrances.length > 1}<td>{entranceName.get(u.entranceId)}</td>{/if}
-						<td>{u.floor}</td>
+						<td><input class="inp n" inputmode="numeric" value={u.floor} onchange={(e) => setFloor(u, e.currentTarget)} aria-label={t.fix.floor(u.number)} /></td>
 						<td>{KIND[u.kind]}</td>
 						<td><input class="inp n" inputmode="numeric" value={u.residents} onchange={(e) => setField(u, 'residents', e.currentTarget.value)} aria-label="Живущи {u.number}" /></td>
 						<td><input class="inp n" inputmode="numeric" value={u.kidsUnder6} onchange={(e) => setField(u, 'kidsUnder6', e.currentTarget.value)} aria-label="Деца {u.number}" /></td>

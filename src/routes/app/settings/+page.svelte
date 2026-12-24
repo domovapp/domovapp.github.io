@@ -26,12 +26,13 @@
 	import Structure from '#lib/ui/Structure.svelte';
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
 	import { themeName } from '#lib/ui/theme.ts';
-	import { COLLECT, dateBg, eurInput, FUND, fundHistory, kindsIn, MONTH_NAMES, sharesHistory, sharesText } from '#lib/ui/labels.ts';
+	import { low, COLLECT, dateBg, eurInput, FUND, fundHistory, kindsIn, MONTH_NAMES, sharesHistory, sharesText } from '#lib/ui/labels.ts';
 
 	const book = $derived(store.book!);
 	let name = $state(store.book!.settings.name);
 	let address = $state(store.book!.settings.address ?? '');
 	let openingCash = $state((store.book!.settings.openingCash / 100).toLocaleString('bg-BG', { minimumFractionDigits: 2 }));
+	let startMonth = $state(store.book!.settings.startMonth);
 	// Правилото на фонда важи от месец (RG-39).
 	let from = $state(defaultFrom(store.book!, monthOf(new Date())));
 	let fund0 = fundAt(store.book!.settings, defaultFrom(store.book!, monthOf(new Date())));
@@ -126,8 +127,8 @@
 		const since = Object.keys(changed).length && month > book.settings.startMonth ? `, от ${monthLabel(month)}` : '';
 		const res = await store.run([
 			{
-				op: { t: 'settings', settings: { name: name.trim() || book.settings.name, address: address.trim() || undefined, openingCash: cash, fund } },
-				text: `Настройки: ${FUND[fundMethod]}${fundMethod === 'off' ? '' : collect === 'separate' ? ', отделно' : ', включен'}${amount ? ` ${formatEur(amount)}` : ''}${since}, каса при старта ${formatEur(cash)}`
+				op: { t: 'settings', settings: { name: name.trim() || book.settings.name, address: address.trim() || undefined, openingCash: cash, fund, ...(startMonth !== book.settings.startMonth ? { startMonth } : {}) } },
+				text: `Настройки: ${FUND[fundMethod]}${fundMethod === 'off' ? '' : collect === 'separate' ? ', отделно' : ', включен'}${amount ? ` ${formatEur(amount)}` : ''}${since}, каса при старта ${formatEur(cash)}${startMonth !== book.settings.startMonth ? `, ${low(t.fix.start)} ${monthLabel(startMonth)}` : ''}`
 			}
 		]);
 		if (res) return (err = res);
@@ -226,8 +227,9 @@
 			<label class="field">Име<input bind:value={name} /></label>
 			<label class="field">Адрес<input bind:value={address} /></label>
 			<label class="field">Пари в касата при старта (€)<input inputmode="decimal" bind:value={openingCash} disabled={locked} /></label>
-			<label class="field">Начало на воденето<input value={book.settings.startMonth} disabled /></label>
+			<label class="field">{t.fix.start}<input type="month" bind:value={startMonth} disabled={locked} required /></label>
 		</div>
+		{#if !locked}<p class="muted small">{t.fix.startHint}</p>{/if}
 		<h3>Фонд „Ремонт“</h3>
 		{#each Object.entries(FUND) as [id, label] (id)}
 			<label class="check"><input type="radio" name="fund" value={id} bind:group={fundMethod} /> {label}</label>
@@ -267,6 +269,12 @@
 	<section class="card stack">
 		<h2>Сгради и входове</h2>
 		<Structure {book} run={(items) => store.run(items)} />
+	</section>
+
+	<section class="card stack">
+		<h2>{t.into.card}</h2>
+		<p class="muted small">{t.into.cardText}</p>
+		<div><a class="btn" href="{resolve('/import')}?into=1">{t.into.link}</a></div>
 	</section>
 
 	<form class="card stack" onsubmit={saveMoney}>

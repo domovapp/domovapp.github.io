@@ -5,7 +5,7 @@
 interface InstallEvent extends Event {
 	prompt(): Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
-export type Way = 'button' | 'iphone' | 'android' | 'inapp' | 'installed' | 'none';
+export type Way = 'button' | 'iphone' | 'android' | 'inapp' | 'insecure' | 'installed' | 'none';
 
 let event = $state.raw<InstallEvent | null>(null);
 let installed = $state(false);
@@ -20,21 +20,22 @@ if (typeof window !== 'undefined') {
 	});
 }
 
-/** Как се инсталира точно тук. a и touch са за тестовете. */
-export function wayFor(a: string, touch: number, standalone: boolean, canPrompt: boolean): Way {
+/** Как се инсталира точно тук. a и touch са за тестовете; safe: страницата е от https. */
+export function wayFor(a: string, touch: number, standalone: boolean, canPrompt: boolean, safe = true): Way {
 	if (standalone) return 'installed';
 	if (canPrompt) return 'button';
 	const ios = /iPhone|iPad|iPod/.test(a) || (/Macintosh/.test(a) && touch > 1);
 	const android = /Android/.test(a);
 	// Viber, Facebook и подобни отварят връзките в свой прозорец; оттам не може.
 	if ((ios || android) && /FBAN|FBAV|FB_IAB|Instagram|Viber|Line\/|; wv\)/.test(a)) return 'inapp';
-	return ios ? 'iphone' : android ? 'android' : 'none';
+	// Chrome на Android не инсталира от адрес без https, затова менюто му няма такава команда.
+	return ios ? 'iphone' : android ? (safe ? 'android' : 'insecure') : 'none';
 }
 
 export const install = {
 	get way(): Way {
 		const alone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
-		return wayFor(navigator.userAgent, navigator.maxTouchPoints, alone, !!event);
+		return wayFor(navigator.userAgent, navigator.maxTouchPoints, alone, !!event, isSecureContext);
 	},
 	/** Току-що инсталирано от бутона. */
 	get done(): boolean {

@@ -78,6 +78,7 @@ with sync_playwright() as p:
     # Пълен пример, за да има дълги имена и суми
     a.goto(URL + '/import/excel')
     a.locator('input[type=file]').set_input_files(ROOT / 'static/shablon/domovapp-primer-popalnen.xlsx')
+    a.get_by_role('radio', name='Нова етажна собственост').check()
     a.get_by_role('button', name='Внеси 14 имота').click()
     a.wait_for_url('**/app')
     unit = a.evaluate("""async () => {

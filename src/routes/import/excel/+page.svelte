@@ -76,7 +76,7 @@
 
 		{#if result}
 			{#if example}<p class="notice">Това е примерът с измислени данни. Може да го внесете, за да разгледате приложението, и после да го изтриете от „Настройки“.</p>{/if}
-			{#key result}<ImportReview {result} step={3} />{/key}
+			{#key result}<ImportReview {result} step={3} {example} />{/key}
 		{/if}
 	</div>
 </div>

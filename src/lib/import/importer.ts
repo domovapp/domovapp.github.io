@@ -6,7 +6,7 @@ import { checks } from '../core/ledger.ts';
 import { formatEur, type Cents } from '../core/money.ts';
 import { isMonth, monthOf } from '../core/months.ts';
 import { apply, check, newId, type Op } from '../core/ops.ts';
-import { changeUnit } from '../core/timeline.ts';
+import { changeUnit, type UnitState } from '../core/timeline.ts';
 import { DEFAULT_CATEGORIES, MIN_WAGE } from '../core/setup.ts';
 import type { Book, Category, Expense, FundMethod, Method, Occupancy, PaidFrom, Payment, Scope, Settings, ShareTo, Unit, UnitKind } from '../core/types.ts';
 import type { Cell, Sheet } from './xlsx.ts';
@@ -26,12 +26,41 @@ export interface Issue {
 	text: string;
 }
 
+/** Кое наистина пише във файла. Празна клетка не бива да изтрива нещо, когато данните влизат в готова сграда (RG-104). */
+export interface Given {
+	/** По номера на имота във файла: попълнените полета. */
+	units: Map<string, Set<keyof Unit>>;
+	/** Освобождаванията по имоти, за да се приложат и върху готов имот. */
+	during: Map<string, Array<{ from: string; to?: string; exempt?: { reason: string }; category?: string }>>;
+	/** Попълнените полета от лист „Сграда“. */
+	fields: Set<string>;
+	/** Плащания, чийто номер на разписка е даден от програмата, а не от файла. */
+	autoReceipt: Set<string>;
+}
 export interface ImportResult {
 	issues: Issue[];
 	items: Array<{ op: Op; text: string }>;
 	/** Книгата, каквато би станала. null, ако липсва основното. */
 	book: Book | null;
 	ok: boolean;
+	given: Given;
+}
+
+/**
+ * Номер на запис от съдържанието му (RG-105): същият ред от същия файл винаги получава същия номер.
+ * Така второто внасяне го познава, дори после да е поправен, и излишният цент отива при същия имот.
+ */
+export function contentId(prefix: string, parts: unknown[]): string {
+	const s = JSON.stringify(parts);
+	let a = 0x811c9dc5;
+	let b = 0x9e3779b9;
+	for (let i = 0; i < s.length; i++) {
+		const c = s.charCodeAt(i);
+		a = Math.imul(a ^ c, 0x01000193) >>> 0;
+		b = Math.imul(b ^ (c + i), 0x85ebca6b) >>> 0;
+		b = (b ^ (b >>> 13)) >>> 0;
+	}
+	return prefix + (a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0')).slice(0, 14);
 }
 
 const LOOKALIKE: Record<string, string> = { a: 'а', b: 'в', c: 'с', e: 'е', h: 'н', k: 'к', m: 'м', o: 'о', p: 'р', t: 'т', x: 'х', y: 'у' };
@@ -40,9 +69,9 @@ export const fold = (s: string) => s.toLowerCase().replace(/[abcehkmoptxy]/g, (c
 /** Ключ за думи: без регистър, пунктуация, скоби и звездички. */
 export const key = (s: string) => fold(s.replace(/\([^)]*\)/g, ' ')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** Ключ за имена на категории: скобите са част от името. */
-const nameKey = (s: string) => fold(s).replace(/\s+/g, ' ').trim();
+export const nameKey = (s: string) => fold(s).replace(/\s+/g, ' ').trim();
 /** Ключ за номер или име на вход. */
-const idKey = (s: string) => fold(s).replace(/\s+/g, '');
+export const idKey = (s: string) => fold(s).replace(/\s+/g, '');
 
 function dictionary<T>(entries: Array<[T, string[]]>): Map<string, T> {
 	return new Map(entries.flatMap(([v, words]) => words.map((w) => [key(w), v] as const)));
@@ -211,6 +240,14 @@ interface Row {
 
 export function importBook(sheets: Sheet[], today: string): ImportResult {
 	const issues: Issue[] = [];
+	const given: Given = { units: new Map(), during: new Map(), fields: new Set(), autoReceipt: new Set() };
+	/** Еднакви редове в един файл пак са отделни записи. */
+	const nth = new Map<string, number>();
+	const rowId = (prefix: string, parts: unknown[]) => {
+		const k = JSON.stringify([prefix, parts]);
+		nth.set(k, (nth.get(k) ?? 0) + 1);
+		return contentId(prefix, [...parts, nth.get(k)]);
+	};
 	const add = (level: Level, sheet: string, row: number | undefined, message: string) => void issues.push({ level, sheet, row, text: message });
 
 	/** Намира заглавния ред и дава редовете под него. */
@@ -302,7 +339,10 @@ export function importBook(sheets: Sheet[], today: string): ImportResult {
 	for (const r of table('Сграда', true)) {
 		if (r.get('Стойност') === null) continue;
 		const f = fieldKeys.get(key(text(r.get('Поле'))));
-		if (f) fields.set(f, { c: r.get('Стойност'), n: r.n });
+		if (f) {
+			fields.set(f, { c: r.get('Стойност'), n: r.n });
+			given.fields.add(f);
+		}
 		else add('warn', S, r.n, `Полето „${text(r.get('Поле'))}“ не е от шаблона и се пропуска.`);
 	}
 	const fieldText = (f: Field) => text(fields.get(f)?.c);
@@ -480,6 +520,11 @@ export function importBook(sheets: Sheet[], today: string): ImportResult {
 				parts.push({ unit, n: r.n, percent: percent || (typeof ic === 'string' && ic.includes('%')) });
 			}
 		}
+		const has = new Set<keyof Unit>(['number', 'entranceId']);
+		for (const [col, field] of [['Вид', 'kind'], ['Етаж', 'floor'], ['Площ (м²)', 'areaM2'], ['Ид. части (%)', 'idealPart'], ['Живущи', 'residents'], ['Деца под 6 г.', 'kidsUnder6'], ['Животни', 'pets'], ['Статус', 'occupancy'], ['Участва в общите разходи', 'participates']] as const) if (r.get(col) !== null && !(field === 'residents' && peopleUnknown)) has.add(field);
+		// Обитаван или не се познава и по живущите.
+		if (has.has('residents')) has.add('occupancy');
+		given.units.set(unit.id, has);
 		units.push(unit);
 		rowOf.set(unit.id, { ref: text(r.get('Общ собственик с имот')), n: r.n });
 		entOf.set(unit.id, ent);
@@ -544,7 +589,10 @@ export function importBook(sheets: Sheet[], today: string): ImportResult {
 			}
 			const owner = other.owner ?? u.owner ?? newId('w');
 			const merge = new Set([u.owner, other.owner].filter(Boolean));
-			for (const x of units) if (x === u || x === other || (x.owner && merge.has(x.owner))) x.owner = owner;
+			for (const x of units) if (x === u || x === other || (x.owner && merge.has(x.owner))) {
+				x.owner = owner;
+				given.units.get(x.id)!.add('owner');
+			}
 		}
 	}
 
@@ -561,6 +609,7 @@ export function importBook(sheets: Sheet[], today: string): ImportResult {
 			u.contact = { name: text(r.get('Име')) || undefined, phone: text(r.get('Телефон')) || undefined, email: text(r.get('Имейл')) || undefined };
 		}
 		if (main) primary.add(u.id);
+		given.units.get(u.id)!.add('contact');
 	}
 	if (extraPeople) add('info', 'Хора', undefined, `Domovapp пази по един контакт на имот. ${extraPeople === 1 ? 'Още 1 човек остава' : `Още ${extraPeople} души остават`} само във файла.`);
 
@@ -577,6 +626,7 @@ export function importBook(sheets: Sheet[], today: string): ImportResult {
 		if (seen.has(u.id)) add('error', B, r.n, `${label(u)} е повторен.`);
 		seen.add(u.id);
 		u.opening = ahead - owes;
+		given.units.get(u.id)!.add('opening');
 	}
 
 	// ── Категории ─────────────────────────────────────────────
@@ -665,15 +715,18 @@ export function importBook(sheets: Sheet[], today: string): ImportResult {
 		} else if (nb) add('warn', X, r.n, '„Имот на съседа“ се ползва само когато е платил съсед.');
 		if (by === 'fund' && fundMethod === 'off') add('warn', X, r.n, 'Платено е от фонд „Ремонт“, но такъв фонд не е избран в лист „Сграда“.');
 		if (issues.slice(before).some((i) => i.level === 'error') || !month || !cat || amount === undefined) continue;
+		const period = text(r.get('За период')) || undefined;
+		const docNo = text(r.get('Документ №')) || undefined;
+		const remark = text(r.get('Бележка')) || undefined;
 		const rec: Expense = {
-			id: newId('x'),
+			id: rowId('x', [month, nameKey(cat.name), amount, idKey(b), idKey(e), period, docNo, remark, by]),
 			month,
 			categoryId: cat.id,
 			amount,
 			scope,
-			period: text(r.get('За период')) || undefined,
-			doc: text(r.get('Документ №')) || undefined,
-			note: text(r.get('Бележка')) || undefined,
+			period,
+			doc: docNo,
+			note: remark,
 			...(by === 'unpaid' ? { unpaid: true } : paidOn ? { paidOn } : {}),
 			paid
 		};
@@ -700,7 +753,7 @@ export function importBook(sheets: Sheet[], today: string): ImportResult {
 		const h = holder(P, r, 'Кой прибра парите');
 		const receipt = whole(P, r, 'Разписка №', 1, 999_999) ?? 0;
 		if (issues.slice(before).some((i) => i.level === 'error') || !date || !u || amount === undefined) continue;
-		const rec: Payment = { id: newId('p'), unitId: u.id, date, amount, method, receipt, holder: h, forFund: forFund || undefined, forYear: forYear && forYear !== Number(date.slice(0, 4)) ? forYear : undefined, note: text(r.get('Бележка')) || undefined };
+		const rec: Payment = { id: rowId('p', [entrances.length > 1 ? idKey(entOf.get(u.id)!.building.name) + '/' + idKey(entOf.get(u.id)!.name) : '', idKey(u.number), date, amount, forFund, receipt]), unitId: u.id, date, amount, method, receipt, holder: h, forFund: forFund || undefined, forYear: forYear && forYear !== Number(date.slice(0, 4)) ? forYear : undefined, note: text(r.get('Бележка')) || undefined };
 		if (receipt) {
 			const first = receipts.get(receipt);
 			if (first && (first.rec.date !== date || first.rec.holder !== h || first.rec.method !== method))
@@ -713,7 +766,10 @@ export function importBook(sheets: Sheet[], today: string): ImportResult {
 	pays.sort((a, b) => a.rec.date.localeCompare(b.rec.date) || a.n - b.n);
 	let next = Math.max(0, ...receipts.keys());
 	const auto = pays.filter((p) => !p.rec.receipt);
-	for (const p of auto) p.rec.receipt = ++next;
+	for (const p of auto) {
+		p.rec.receipt = ++next;
+		given.autoReceipt.add(p.rec.id);
+	}
 	if (auto.length) add('info', P, undefined, auto.length === 1 ? `1 плащане е без номер на разписка и получава № ${next}.` : `${auto.length} плащания са без номер на разписка. Получават номера от ${auto[0].rec.receipt} до ${next} по реда на датите.`);
 	for (const { rec, n, u } of pays)
 		planned.push({ sheet: P, row: n, op: { t: 'put', c: 'payments', r: rec }, text: `Плащане от ${low(label(u))}: ${formatEur(rec.amount)}, разписка № ${rec.receipt} (от Excel)` });
@@ -742,17 +798,25 @@ export function importBook(sheets: Sheet[], today: string): ImportResult {
 		}
 		// Важи само за месеците си (RG-39).
 		const during = (patch: Parameters<typeof changeUnit>[1]) => void Object.assign(u, changeUnit(u, patch, from ?? settings.startMonth, settings.startMonth, to ?? undefined));
+		const keep = (x: { exempt?: { reason: string }; category?: string }) => {
+			if (!given.during.has(u.id)) given.during.set(u.id, []);
+			given.during.get(u.id)!.push({ from: from ?? settings.startMonth, to: to ?? undefined, ...x });
+		};
 		const what = text(r.get('От какво'));
 		const reason = text(r.get('Причина'));
 		if (!what || ['всичко', 'всички', 'всички вноски', 'всички категории'].includes(key(what))) {
 			if (!reason) add('error', F, r.n, `${label(u)}: въведете причина за освобождаването.`);
 			during({ exempt: { reason } });
+			keep({ exempt: { reason } });
 			continue;
 		}
 		for (const w of catByName(what) ? [what] : what.split(/[,;]/)) {
 			const cat = catByName(w);
 			if (!cat) add('error', F, r.n, `„От какво“: няма категория „${w.trim()}“. Изберете „Всичко“ или име от лист „Категории“.`);
-			else during((v) => (v.excludedFrom?.includes(cat.id) ? {} : { excludedFrom: [...(v.excludedFrom ?? []), cat.id] }));
+			else {
+				during(notPaying(cat.id));
+				keep({ category: cat.id });
+			}
 		}
 	}
 
@@ -793,9 +857,12 @@ export function importBook(sheets: Sheet[], today: string): ImportResult {
 	const rank: Record<Level, number> = { error: 0, warn: 1, info: 2 };
 	issues.sort((a, b) => rank[a.level] - rank[b.level]);
 	const ok = !issues.some((i) => i.level === 'error');
-	return { issues, items, book: units.length ? book : null, ok };
+	return { issues, items, book: units.length ? book : null, ok, given };
 }
 
-function list(names: string[]): string {
+/** Имотът вече не плаща тази категория. */
+export const notPaying = (category: string) => (v: UnitState): Partial<UnitState> => (v.excludedFrom?.includes(category) ? {} : { excludedFrom: [...(v.excludedFrom ?? []), category] });
+
+export function list(names: string[]): string {
 	return names.length > 12 ? `${names.slice(0, 12).join(', ')} и още ${names.length - 12}` : names.join(', ');
 }

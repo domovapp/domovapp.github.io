@@ -318,6 +318,8 @@ async function trial() {
 	await restart();
 	await known(url);
 	console.log(w.trial(url));
+	// Страницата с QR код е на този компютър; explorer я отваря в браузъра на човека, без правата на този прозорец.
+	if (win && !process.env.CI) spawn('explorer.exe', [`http://localhost:${port()}/phone`], { stdio: 'ignore', detached: true }).on('error', () => undefined).unref();
 	process.stdin.once('data', () => void end()).once('end', () => void end());
 	await new Promise(() => {});
 }

@@ -9,8 +9,11 @@
 	import { SERVER } from '#lib/store/remote.ts';
 	import { session } from '#lib/store/session.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
+	import Icon from '#lib/site/Icon.svelte';
 	import Brand from '#lib/ui/Brand.svelte';
+	import Door from '#lib/ui/Door.svelte';
 	import InstallApp from '#lib/ui/InstallApp.svelte';
+	import { savedHouse } from '#lib/ui/door.ts';
 	import { dateBg } from '#lib/ui/labels.ts';
 
 	let books = $state<StoredBook[]>([]);
@@ -18,8 +21,15 @@
 	let error = $state('');
 	let pending = $state.raw<ParsedBackup | null>(null);
 	let replaces = $state(false);
+	/** Първият екран (RG-107): който още няма нищо тук, избира дали създава сграда, или влиза в създадена. */
+	let house = $state<string | null>(null);
+	let choice = $state<'create' | 'join' | null>(null);
+	const asks = $derived(!SERVER && ready && !books.length && !house && !choice);
+	const creates = $derived(SERVER ? !!session.me?.manages : ready && (choice === 'create' || (books.length > 0 && !choice)));
+	const joins = $derived(!SERVER && ready && (choice === 'join' || (!!house && !choice)));
 
 	onMount(async () => {
+		if (!SERVER) house = savedHouse();
 		try {
 			books = (await listBooks()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 		} catch (e) {
@@ -61,7 +71,17 @@
 <div class="wrap">
 	<header class="spread top"><Brand sub="Домова книга за всеки вход" />{#if !SERVER}<a class="btn" href={resolve('/demo')}>Виж демо</a>{/if}</header>
 
-	{#if !SERVER || session.me?.manages}
+	{#if asks}
+		<section class="stack">
+			<h1 class="title">{t.first.title}</h1>
+			<div class="choice">
+				<button class="card pick" onclick={() => (choice = 'join')}><Icon name="user-circle" size={56} /><strong>{t.first.join}</strong><span class="muted">{t.first.joinText}</span></button>
+				<button class="card pick" onclick={() => (choice = 'create')}><Icon name="buildings" size={56} /><strong>{t.first.create}</strong><span class="muted">{t.first.createText}</span></button>
+			</div>
+		</section>
+	{/if}
+	{#if joins}<Door bind:mine={house} />{/if}
+	{#if creates}
 	<section class="hero card">
 		<div class="txt">
 			<h1>Касата и сметките на входа, ясни за всички</h1>
@@ -73,11 +93,19 @@
 				<a class="btn" href={resolve('/import')}>Внеси данни</a>
 				<label class="btn">Отвори архив<input type="file" accept=".json,.zip,application/json,application/zip" onchange={pick} hidden /></label>
 			</div>
+			{#if !SERVER}<p class="alone small">{t.first.alone} {t.first.aloneMore} <a href={resolve('/download')}>{t.first.get}</a></p>{/if}
 		</div>
 		<img src={asset('brand/photo-entrance.webp')} alt="" width="520" height="347" />
 	</section>
-	{:else if ready && !books.length}
+	{:else if SERVER && ready && !books.length}
 		<p class="notice">{t.user.none}</p>
+	{/if}
+	{#if !SERVER && ready && !asks}
+		<div class="row other">
+			{#if !books.length && !house}<button class="btn small" onclick={() => (choice = null)}>{t.first.back}</button>
+			{:else if joins}<button class="btn small" onclick={() => (choice = 'create')}>{t.first.create}</button>
+			{:else}<button class="btn small" onclick={() => (choice = 'join')}>{t.first.join}</button>{/if}
+		</div>
 	{/if}
 
 	{#if error}<p class="notice err">{error}</p>{/if}
@@ -117,6 +145,38 @@
 	}
 	.top {
 		margin-bottom: 20px;
+	}
+	.choice {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+		gap: 16px;
+	}
+	.pick {
+		display: grid;
+		gap: 10px;
+		align-content: start;
+		justify-items: start;
+		padding: 24px;
+		text-align: left;
+		font: inherit;
+		line-height: 1.5;
+		color: inherit;
+		cursor: pointer;
+	}
+	.pick strong {
+		font-size: 1.375rem;
+		line-height: 1.2;
+	}
+	.pick:hover {
+		border-color: var(--primary);
+	}
+	.other {
+		margin-top: 12px;
+	}
+	.hero .alone {
+		margin: 16px 0 0;
+		font-size: 0.875rem;
+		color: var(--muted);
 	}
 	.hero {
 		display: grid;

@@ -18,6 +18,11 @@ describe('как се инсталира на това устройство', ()
 		expect(wayFor(IPAD, 5, false, false)).toBe('iphone');
 		expect(wayFor(IPAD, 0, false, false)).toBe('none');
 	});
+	it('без https Android не може, и това се казва (RG-107)', () => {
+		expect(wayFor(ANDROID, 5, false, false, false)).toBe('insecure');
+		expect(wayFor(IPHONE, 5, false, false, false)).toBe('iphone');
+		expect(wayFor(WINDOWS, 0, false, false, false)).toBe('none');
+	});
 	it('отвореното от иконата не се кани пак', () => {
 		expect(wayFor(IPHONE, 5, true, false)).toBe('installed');
 	});

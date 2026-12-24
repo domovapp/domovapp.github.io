@@ -40,6 +40,8 @@
 	{#if always}<p class="notice">{i.has}</p>{/if}
 {:else if way === 'inapp'}
 	<p class="notice warn">{i.inapp}</p>
+{:else if way === 'insecure'}
+	<p class="notice warn">{i.insecure}</p>
 {:else if way !== 'none' && !hidden && (phone || always)}
 	<section class="card app" aria-label={i.title}>
 		<img src={asset('brand/icon-192.png')} alt="" width="56" height="56" />

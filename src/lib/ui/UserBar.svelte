@@ -32,6 +32,7 @@
 	<div class="bar">
 		<span>{session.me.name}</span>
 		{#if session.me.resident}<a href={resolve('/home')}>{t.home.mineLink}</a>{/if}
+		{#if session.me.manages}<a href={resolve('/phone')}>{t.phone.link}</a>{/if}
 		<button class="lnk" onclick={() => { open = !open; err = msg = ''; }}>{t.user.profile}</button>
 		<button class="lnk" onclick={() => { second = !second; open = false; }}>{t.second.title}</button>
 		<button class="lnk" onclick={() => session.out()}>{t.user.out}</button>

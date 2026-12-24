@@ -4,13 +4,16 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { accessSync, appendFileSync, chmodSync, chownSync, constants, existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { accessSync, appendFileSync, chmodSync, chownSync, constants, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { cpus, freemem, networkInterfaces, release, tmpdir, totalmem, uptime, version as osVersion } from 'node:os';
 import { join, resolve } from 'node:path';
+import { place, TASK, TASK2, updating } from './place.ts';
+import { BadFile, download, getRelease, installerName, isSame, RELEASES } from './release.ts';
 import { clean } from './report.ts';
 import { getSetting, newSettings, setSetting } from './settings.ts';
 import { say } from './texts.ts';
+import { apply, prepare, unfinished, type Machine, type State } from './upgrade.ts';
 
 const w = say.host;
 const app = resolve(import.meta.dirname, '..');
@@ -20,15 +23,10 @@ const SERVICE = win ? 'Domovapp' : mac ? 'io.github.domovapp.server' : 'domovapp
 const USER = mac ? '_domovapp' : 'domovapp';
 const PLIST = `/Library/LaunchDaemons/${SERVICE}.plist`;
 
-/** Къде стои всичко, което не е програмата. */
-const place = (() => {
-	if (process.platform === 'linux')
-		return { file: '/etc/domovapp/nastroyki.txt', data: '/var/lib/domovapp', code: '/run/domovapp/kod.txt', tools: '/var/cache/domovapp', log: 'journalctl -u domovapp' };
-	const root = win ? join(process.env.ProgramData || 'C:\\ProgramData', 'Domovapp') : '/Library/Application Support/Domovapp';
-	return { file: join(root, 'nastroyki.txt'), data: join(root, 'danni'), code: join(root, 'vhod', 'kod.txt'), tools: root, log: join(root, 'danni', 'server.log') };
-})();
+/** Mac: частта, която обновява. На Linux е domovapp-obnovi, на Windows — задача. */
+const UPDATER = 'io.github.domovapp.update';
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const key = () => new Promise<void>((r) => process.stdin.once('data', () => r()).once('end', () => r()));
 const settings = () => (existsSync(place.file) ? readFileSync(place.file, 'utf8') : '');
 const save = (name: string, value: string | null) => writeFileSync(place.file, setSetting(settings(), name, value));
@@ -39,9 +37,9 @@ function log(text: string) {
 	if (journal) appendFileSync(journal, `${new Date().toISOString()} ${text}\n`);
 	else console.log(text);
 }
-/** ok: приетите резултати; null — всеки. */
+/** ok: приетите резултати; null — всеки. Папката на програмата може да се сменя в момента, затова не се стои в нея. */
 function run(ok: number[] | null, cmd: string, ...args: string[]): number {
-	const r = spawnSync(cmd, args, { windowsHide: true });
+	const r = spawnSync(cmd, args, { windowsHide: true, cwd: win ? undefined : '/', timeout: 20 * 60_000, env: { ...process.env, DEBIAN_FRONTEND: 'noninteractive', NEEDRESTART_SUSPEND: '1' } });
 	const code = r.status ?? -1;
 	if (journal) log(`${cmd} ${args.join(' ')} → ${code}`);
 	if (ok && !ok.includes(code)) throw new Error(`${cmd} ${args.join(' ')}: ${code} ${r.error?.message ?? ''} ${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim()}`);
@@ -67,8 +65,8 @@ async function freePort(): Promise<number> {
 }
 
 const get = (path: string) =>
-	fetch(`http://127.0.0.1:${port()}${path}`)
-		.then((r) => r.json() as Promise<{ ok?: boolean; setup?: boolean }>)
+	fetch(`http://127.0.0.1:${port()}${path}`, { signal: AbortSignal.timeout(10_000) })
+		.then((r) => r.json() as Promise<{ ok?: boolean; setup?: boolean; version?: string }>)
 		.catch(() => null);
 async function alive(seconds: number): Promise<boolean> {
 	for (let i = 0; i < seconds * 2; i++) {
@@ -87,13 +85,16 @@ function stop() {
 		for (let i = 0; i < 40 && run(null, 'launchctl', 'print', `system/${SERVICE}`) === 0; i++) run(null, 'sleep', '0.5');
 	}
 }
-async function start() {
+function launch() {
 	if (win) run([0, 2], 'net', 'start', SERVICE);
 	else if (!mac) run([0], 'systemctl', 'start', SERVICE);
 	else {
 		run(null, 'launchctl', 'enable', `system/${SERVICE}`);
 		run([0], 'launchctl', 'bootstrap', 'system', PLIST);
 	}
+}
+async function start() {
+	launch();
 	if (!(await alive(60))) throw new Error(w.silent(place.log));
 }
 const restart = () => (stop(), start());
@@ -130,21 +131,26 @@ function windowsService() {
 	run([0], 'icacls', resolve(place.code, '..'), '/grant:r', `${who}:(OI)(CI)M`);
 }
 
-/** Вика го инсталаторът: и при първо слагане, и при обновяване. На Windows lan идва от отметката, иначе остава каквото е. */
-async function setup(lan?: boolean) {
-	const dirs = [resolve(place.file, '..'), place.data, resolve(place.code, '..'), place.tools];
+/** Вика го инсталаторът: и при първо слагане, и при обновяване. На Windows мрежата идва от отметката; без нея остава каквото е. */
+async function setup(lan?: 'mrezha' | 'samo-tuk') {
+	const dirs = [resolve(place.file, '..'), place.data, resolve(place.code, '..'), place.tools, updating.dir];
 	for (const d of dirs) mkdirSync(d, { recursive: true });
 	journal = join(place.tools, 'instalirane.log');
 	log(`Domovapp Server, ${process.platform} ${process.arch}`);
 	stop();
 	if (!existsSync(place.file)) writeFileSync(place.file, newSettings(await freePort(), win ? 'D:\\Domovapp-arhiv' : mac ? '/Volumes/Disk/domovapp' : '/mnt/disk/domovapp'));
 	if (win) {
-		openLan(!!lan);
+		if (lan) openLan(lan === 'mrezha');
 		windowsService();
+		updaterTask();
+		// Инсталаторът затваря и прозореца на пробата, а с него умира и адресът.
+		if (getSetting(settings(), 'PUBLIC_URL').includes('trycloudflare.com')) save('PUBLIC_URL', null);
 	} else {
 		chmodSync(place.file, 0o644);
 		if (mac) for (const d of [place.data, resolve(place.code, '..')]) run([0], 'chown', '-R', USER, d);
 		if (mac) chmodSync(place.data, 0o700);
+		// Ако вече работи, може точно тя да ни е пуснала: не се спира.
+		if (mac && run(null, 'launchctl', 'print', `system/${UPDATER}`) !== 0) run(null, 'launchctl', 'bootstrap', 'system', `/Library/LaunchDaemons/${UPDATER}.plist`);
 	}
 	await start();
 	journal = '';
@@ -157,11 +163,217 @@ function remove() {
 	if (win) {
 		run(null, 'sc.exe', 'delete', SERVICE);
 		run(null, 'netsh', 'advfirewall', 'firewall', 'delete', 'rule', `name=${SERVICE} Server`);
+		for (const t of [TASK, TASK2]) run(null, 'schtasks', '/delete', '/f', '/tn', t);
+		rmSync(updating.dir, { recursive: true, force: true });
 	} else if (mac) {
-		for (const x of [PLIST, '/Applications/Domovapp', '/usr/local/bin/domovapp', join(place.tools, 'cloudflared'), app]) rmSync(x, { recursive: true, force: true });
+		run(null, 'launchctl', 'bootout', `system/${UPDATER}`);
+		for (const x of [PLIST, `/Library/LaunchDaemons/${UPDATER}.plist`, updating.dir, '/Applications/Domovapp', '/usr/local/bin/domovapp', join(place.tools, 'cloudflared'), app]) rmSync(x, { recursive: true, force: true });
 		run(null, 'pkgutil', '--forget', SERVICE);
 		console.log(w.kept(resolve(place.data, '..')));
 	} else console.log(w.apt);
+}
+
+/**
+ * Задача в Task Scheduler с правата на системата. Без настройките тук Windows не я пуска на лаптоп, който е на батерия.
+ * who: кой освен администратора може да я пуска.
+ */
+function task(name: string, exe: string, args: string, more: { who?: string; boot?: boolean } = {}) {
+	const x = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+	const xml = `<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+<RegistrationInfo><Author>Domovapp</Author><Description>${x(w.taskAbout)}</Description><SecurityDescriptor>D:(A;;FA;;;BA)(A;;FA;;;SY)${more.who ? `(A;;FRFX;;;${more.who})` : ''}</SecurityDescriptor></RegistrationInfo>
+<Triggers>${more.boot ? '<BootTrigger><Enabled>true</Enabled></BootTrigger>' : ''}</Triggers>
+<Principals><Principal id="Author"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><AllowHardTerminate>true</AllowHardTerminate><AllowStartOnDemand>true</AllowStartOnDemand><Enabled>true</Enabled><ExecutionTimeLimit>PT2H</ExecutionTimeLimit></Settings>
+<Actions Context="Author"><Exec><Command>${x(exe)}</Command><Arguments>${x(args)}</Arguments></Exec></Actions>
+</Task>`;
+	const file = join(updating.dir, 'zadacha.xml');
+	writeFileSync(file, `\ufeff${xml}`, 'utf16le');
+	run([0], 'schtasks', '/create', '/f', '/tn', name, '/xml', file);
+	rmSync(file);
+}
+const hostArgs = (dir: string, ...args: string[]) => `--disable-warning=ExperimentalWarning "${join(dir, 'server', 'host.ts')}" ${args.join(' ')}`;
+/** Сървърът може само да пусне тази задача, а не да я промени. */
+function updaterTask() {
+	const sid = /S-1-5-80-[\d-]+/.exec(String(spawnSync('sc.exe', ['showsid', SERVICE], { windowsHide: true }).stdout))?.[0];
+	if (!sid) throw new Error('sc showsid');
+	task(TASK, join(app, 'node.exe'), hostArgs(app, 'obnovi', 'sega'), { who: sid });
+}
+
+const versionAt = (dir: string) => (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { version: string }).version;
+const readState = (): State | null => {
+	try {
+		return JSON.parse(readFileSync(updating.state, 'utf8')) as State;
+	} catch {
+		return null;
+	}
+};
+
+/** Какво значат стъпките от upgrade.ts на този компютър. */
+function machine(): Machine {
+	const base = (getSetting(settings(), 'UPDATE_URL') || RELEASES).replace(/\/+$/, '');
+	const db = join(place.data, 'domovapp.db');
+	const net = (e: unknown) => {
+		log(`${(e as Error).stack ?? e} ${(e as Error).cause ?? ''}`);
+		return new Error(e instanceof BadFile ? say.update.badFile : say.update.noNet);
+	};
+	return {
+		read: readState,
+		write(s) {
+			const part = `${updating.state}.part`;
+			writeFileSync(part, JSON.stringify(s), { mode: 0o644 });
+			// На Windows смяната не става точно докато сървърът чете файла.
+			for (let i = 0; ; i++)
+				try {
+					return renameSync(part, updating.state);
+				} catch (e) {
+					if (i > 20) throw e;
+					Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+				}
+		},
+		release: (version) =>
+			getRelease(base, version).catch((e) => {
+				throw net(e);
+			}),
+		async load(r, progress) {
+			const name = installerName();
+			const want = name && r.files[name];
+			if (!want) return null;
+			const file = join(updating.dir, `${r.version}-${name}`);
+			if (await isSame(file, want)) return file;
+			let last = -1;
+			await download(`${base}/download/v${r.version}/${name}`, file, want, (part) => {
+				const p = Math.floor(part * 20) * 5;
+				if (p > last) progress((last = p));
+			}).catch((e) => {
+				throw net(e);
+			});
+			return file;
+		},
+		room() {
+			const disk = statfsSync(updating.dir);
+			const need = 600 * 2 ** 20 + 3 * (existsSync(db) ? statSync(db).size : 0);
+			const lack = need - disk.bavail * disk.bsize;
+			if (lack > 0) throw new Error(say.update.noRoom(Math.ceil(lack / 2 ** 20)));
+		},
+		stop,
+		start: launch,
+		archive() {
+			const r = main('pipe', 'arhiv');
+			const file = r.stdout?.trim().split('\n').at(-1)?.trim() ?? '';
+			if (r.status !== 0 || !existsSync(file)) throw new Error(`arhiv: ${r.status} ${r.stdout} ${r.stderr}`);
+			return file;
+		},
+		restore(file) {
+			if (win) {
+				copyFileSync(file, `${db}.part`);
+				for (const x of ['-wal', '-shm']) rmSync(db + x, { force: true });
+				renameSync(`${db}.part`, db);
+				return;
+			}
+			// От името на сървъра, и то без неговия код: новата версия може да е счупена.
+			const r = spawnSync('sh', ['-c', 'cp "$1" "$2.part" && rm -f "$2-wal" "$2-shm" && mv "$2.part" "$2"', 'sh', file, db], { cwd: '/', encoding: 'utf8', ...asServer() });
+			if (r.status !== 0) throw new Error(`cp: ${r.stderr}`);
+		},
+		install(file) {
+			if (win) run([0], file, '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/obnovi=1', `/LOG=${join(updating.dir, 'instalator.log')}`);
+			else if (mac) run([0], 'installer', '-pkg', file, '-target', '/');
+			else {
+				// След спрян ток dpkg може да е останал по средата.
+				run(null, 'dpkg', '--configure', '-a');
+				run([0], 'apt-get', 'install', '-y', '--reinstall', '--allow-downgrades', '-o', 'DPkg::Lock::Timeout=600', file);
+			}
+		},
+		onDisk() {
+			try {
+				return versionAt(readState()?.app ?? app);
+			} catch {
+				return null;
+			}
+		},
+		settle() {
+			// Иначе apt отказва всяко следващо инсталиране на този компютър.
+			if (!win && !mac) run([0], 'dpkg', '--configure', '-a');
+		},
+		async alive(seconds, want) {
+			let seen: string | null = null;
+			for (let i = 0; i < seconds; i++) {
+				seen = (await get('/api/health'))?.version ?? null;
+				if (seen && (!want || seen === want)) return seen;
+				await sleep(1000);
+			}
+			return seen;
+		},
+		pause: (seconds) => sleep(seconds * 1000),
+		tidy(s) {
+			// Инсталаторът на работещата версия остава: при следващото обновяване той е пътят назад.
+			const keep = s.step === 'done' ? s.file : s.old;
+			for (const f of readdirSync(updating.dir)) if (installerName() && f.includes(installerName()!) && join(updating.dir, f) !== keep) rmSync(join(updating.dir, f), { force: true });
+		},
+		log
+	};
+}
+
+/** Частта с права: пуска я бележката на сървъра. На Mac и Linux прави всичко, на Windows продължава от копие. */
+async function update(what: string) {
+	mkdirSync(updating.dir, { recursive: true });
+	journal = updating.log;
+	if (existsSync(journal) && statSync(journal).size > 1e6) renameSync(journal, `${journal}.1`);
+	const m = machine();
+	const end = () => {
+		rmSync(updating.open, { force: true });
+		if (!win) return;
+		run(null, 'schtasks', '/delete', '/f', '/tn', TASK2);
+		// Копието още работи и се маха малко след края му.
+		spawn('cmd.exe', ['/d', '/s', '/c', `"ping -n 6 127.0.0.1 >nul & rmdir /s /q "${updating.copy}""`], { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true, cwd: place.tools }).unref();
+	};
+	if (what === 'prodalzhi') {
+		await apply(m);
+		return end();
+	}
+	writeFileSync(updating.open, '');
+	let s: State;
+	try {
+		s = await prepare(m, versionAt(app), app);
+	} finally {
+		// Бележката е в папката на сървъра: маха се само името, каквото и да стои зад него.
+		rmSync(updating.wish, { force: true });
+	}
+	if (!unfinished(s)) return end();
+	if (!win) {
+		await apply(m);
+		return end();
+	}
+	// Продължава от копие: така node.exe може да се смени, а след спрян ток Windows пуска задачата пак.
+	if (!existsSync(join(updating.copy, 'gotovo'))) {
+		rmSync(updating.copy, { recursive: true, force: true });
+		for (const x of ['node.exe', 'package.json', 'server', 'src']) cpSync(join(app, x), join(updating.copy, x), { recursive: true });
+		writeFileSync(join(updating.copy, 'gotovo'), '');
+	}
+	task(TASK2, join(updating.copy, 'node.exe'), hostArgs(updating.copy, 'obnovi', 'prodalzhi'), { boot: true });
+	run([0], 'schtasks', '/run', '/tn', TASK2);
+}
+
+/** Човек от командния ред: оставя същата бележка като сървъра и гледа какво става. */
+async function askUpdate() {
+	const from = new Date().toISOString();
+	mkdirSync(updating.dir, { recursive: true });
+	writeFileSync(updating.wish, '');
+	if (win) {
+		run([0], 'schtasks', '/run', '/tn', TASK);
+		return console.log(w.updatingWin);
+	}
+	console.log(w.updating);
+	for (let i = 0; i < 1800; i++) {
+		await sleep(1000);
+		const s = readState();
+		if (!s || s.at < from || (s.step !== 'done' && s.step !== 'failed')) {
+			if (i === 60 && existsSync(updating.wish) && (!s || s.at < from)) throw new Error(say.update.notStarted);
+			continue;
+		}
+		if (s.step === 'failed') throw new Error(w.notUpdated(s.error ?? '', s.from, !!s.down));
+		return console.log(s.to === s.from ? w.isLatest(s.from) : w.updated(s.to));
+	}
 }
 
 /** Файлът се отваря в Notepad или в редактора на терминала. Notepad на Windows 11 не казва кога е затворен, затова чакаме Enter. */
@@ -182,7 +394,7 @@ const asServer = () => (win ? {} : { uid: id('-u'), gid: id('-g') });
 
 /** Командите за самата база са в main.ts. */
 const main = (stdio: 'inherit' | 'pipe', ...args: string[]) =>
-	spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', `--env-file-if-exists=${place.file}`, join(app, 'server', 'main.ts'), ...args], { cwd: app, stdio, encoding: 'utf8', maxBuffer: 50e6, env: { ...process.env, DATA_DIR: place.data }, ...asServer() });
+	spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', `--env-file-if-exists=${place.file}`, join(app, 'server', 'main.ts'), ...args], { cwd: app, stdio, encoding: 'utf8', maxBuffer: 50e6, windowsHide: true, env: { ...process.env, DATA_DIR: place.data }, ...asServer() });
 /** Нова парола или изгубен телефон. */
 function person(what: string, mail: string): never {
 	process.exit(main('inherit', what, mail).status ?? 1);
@@ -221,6 +433,7 @@ async function check() {
 	add('Сървърът', r.status === 0 ? r.stdout : `Не тръгва (${r.status})\n${clean(`${r.stdout ?? ''}\n${r.stderr ?? ''}`)}`);
 	add('Дневник на сървъра', process.platform === 'linux' ? command('journalctl', '-u', SERVICE, '-n', '400', '--no-pager', '-o', 'short-iso').replace(/^(\S+) \S+ /gm, '$1 ') : tail(place.log, 400));
 	add('Инсталиране', tail(join(place.tools, 'instalirane.log'), 200));
+	add('Обновяване', `${tail(updating.state, 5)}\n${tail(updating.log, 200)}`);
 
 	const name = 'domovapp-za-proverka.txt';
 	const text = `${w.checkHead}\n\n${out.join('\n')}`;
@@ -327,7 +540,8 @@ async function trial() {
 const [what = '', arg = ''] = process.argv.slice(2);
 /** Имат нужда от права на администратор. */
 const ADMIN: Record<string, () => unknown> = {
-	nastroi: () => setup(arg === 'mrezha'),
+	nastroi: () => setup(arg === 'mrezha' || arg === 'samo-tuk' ? arg : undefined),
+	obnovi: () => (arg === 'sega' || arg === 'prodalzhi' ? update(arg) : askUpdate()),
 	mahni: remove,
 	spri: stop,
 	pusni: start,

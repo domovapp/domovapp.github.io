@@ -3,6 +3,7 @@
  * Нова парола за човек: node server/main.ts parola ime@example.com
  * Изгубен телефон, маха втората защита: node server/main.ts telefon ime@example.com
  * Файл за проверка, без лични данни: node server/main.ts proverka
+ * Копие на базата преди обновяване, при спрян сървър: node server/main.ts arhiv
  */
 process.env.TZ ||= 'Europe/Sofia';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { createApp } from './app.ts';
 import { backup, hasBackupToday } from './backup.ts';
 import { report } from './report.ts';
 import { say } from './texts.ts';
+import { createUpdates, type Way } from './updates.ts';
 
 const env = process.env;
 const root = resolve(import.meta.dirname, '..');
@@ -23,7 +25,10 @@ const backups = join(data, 'backups');
 const extra = env.BACKUP_DIR ? resolve(env.BACKUP_DIR) : undefined;
 const keep = Math.max(1, Number(env.BACKUP_KEEP || 30));
 
-const app = createApp({ data, web: existsSync(web) ? web : undefined, version, url, proxy: env.TRUST_PROXY === '1' || !!url });
+// Лицензът на Node.js е само в инсталаторите (scripts/pack-server.mjs).
+const way: Way = env.DOMOVAPP_DOCKER ? 'docker' : existsSync(join(root, 'NODE-LICENSE.txt')) ? 'installed' : 'code';
+
+const app = createApp({ data, web: existsSync(web) ? web : undefined, version, url, proxy: env.TRUST_PROXY === '1' || !!url, updates: (store) => createUpdates({ version, way, store, url: env.UPDATE_CHECK === '0' ? null : env.UPDATE_URL, files: env.UPDATE_DIR ? { wish: join(env.UPDATE_DIR, 'obnovi'), state: join(env.UPDATE_DIR, 'state.json') } : undefined }) });
 const { store, server } = app;
 if (store.outdated()) {
 	// Преди промяна по базата остава копие от старата.
@@ -44,6 +49,13 @@ if (process.argv[2] === 'telefon') {
 	console.log(done ? 'Втората защита е изключена. Човекът влиза само с паролата и може да я включи пак.' : 'Няма човек с такъв имейл и включена втора защита.');
 	store.close();
 	process.exit(done ? 0 : 1);
+}
+
+if (process.argv[2] === 'arhiv') {
+	const file = backup(store, backups, keep, undefined, `predi-${version}-${Date.now()}.db`);
+	store.close();
+	process.stdout.write(`${file}\n`, () => process.exit(0));
+	await new Promise(() => {});
 }
 
 if (process.argv[2] === 'proverka') {
@@ -89,6 +101,10 @@ server.listen(port, env.HOST || undefined, () => {
 	app.tick();
 	setInterval(app.tick, 10 * 60_000).unref();
 	setInterval(() => codeFile(app.firstCode()), 60_000).unref();
+	app.updates?.resume();
+	const updates = () => void app.tickUpdate().catch((e) => console.error(e));
+	setTimeout(updates, 20_000).unref();
+	setInterval(updates, 30 * 60_000).unref();
 });
 
 function stop() {

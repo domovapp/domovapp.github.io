@@ -1,5 +1,5 @@
 /** Връзка с Domovapp Server. В Personal (SERVER = false) този код не се ползва. */
-import type { Entry, Op } from '../core/ops.ts';
+import { FORMAT_VERSION, type Entry, type Op } from '../core/ops.ts';
 import { t } from '../texts/index.ts';
 import type { StoredBook } from './db.ts';
 import type { People } from './people.ts';
@@ -55,11 +55,19 @@ export interface Passing {
 let onExpired = () => {};
 export const whenExpired = (fn: () => void) => (onExpired = fn);
 
+/**
+ * Сървърът е на друга версия (RG-115): отворено приложение на телефона научава при първото питане, а не чак след десет минути.
+ * must: сървърът отказва да даде книгата на тази версия.
+ */
+let onOther = (_must: boolean) => {};
+export const whenOther = (fn: (must: boolean) => void) => (onOther = fn);
+const FORMAT = { 'x-domovapp-format': String(FORMAT_VERSION) };
+
 /** Качва файл както е, без да го превръща в текст. */
 export async function upload<T>(path: string, blob: Blob): Promise<T> {
 	let r: Response;
 	try {
-		r = await fetch(`/api/${path}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: blob });
+		r = await fetch(`/api/${path}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', ...FORMAT }, body: blob });
 	} catch {
 		throw new ApiError(0, t.login.offline);
 	}
@@ -69,13 +77,16 @@ export async function upload<T>(path: string, blob: Blob): Promise<T> {
 export async function api<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
 	let r: Response;
 	try {
-		r = await fetch(`/api/${path}`, { method, ...(method === 'POST' ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) } : {}) });
+		r = await fetch(`/api/${path}`, { method, headers: { ...FORMAT, ...(method === 'POST' ? { 'content-type': 'application/json' } : {}) }, ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}) });
 	} catch {
 		throw new ApiError(0, t.login.offline);
 	}
-	return answer<T>(r, path);
+	return answer<T>(r, path, method === 'GET');
 }
-async function answer<T>(r: Response, path: string): Promise<T> {
+async function answer<T>(r: Response, path: string, reading = false): Promise<T> {
+	const version = r.headers.get('x-domovapp');
+	// Недописана форма не се губи: само при четене приложението може да се презареди само.
+	if (version && (version !== __VERSION__ || r.status === 426)) onOther(r.status === 426 && reading);
 	const v = (await r.json().catch(() => ({}))) as T & { error?: string };
 	if (r.ok) return v;
 	if (r.status === 401 && path !== 'login' && path !== 'join') onExpired();

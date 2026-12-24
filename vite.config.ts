@@ -24,5 +24,6 @@ export default defineConfig(({ mode }) => ({
 			paths: { base: (process.env.BASE_PATH ?? '') as '' | `/${string}` }
 		})
 	],
-	test: { include: ['src/**/*.test.ts', 'server/**/*.test.ts'] }
+	// Паролите се смятат нарочно бавно, а машините в GitHub са по-бавни от обикновен компютър.
+	test: { include: ['src/**/*.test.ts', 'server/**/*.test.ts'], testTimeout: 20_000 }
 }));

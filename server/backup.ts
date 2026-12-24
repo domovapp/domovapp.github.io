@@ -5,6 +5,8 @@ import { todayIso } from '../src/lib/core/months.ts';
 import type { Store } from './db.ts';
 
 const NAME = /^domovapp-\d{4}-\d\d-\d\d\.db$/;
+/** Копията преди обновяване: пазят се последните пет. */
+const BEFORE = /^predi-.*-(\d+)\.db$/;
 
 export function backup(store: Store, dir: string, keep = 30, extra?: string, name = `domovapp-${todayIso()}.db`): string {
 	mkdirSync(dir, { recursive: true });
@@ -18,6 +20,8 @@ export function backup(store: Store, dir: string, keep = 30, extra?: string, nam
 		for (const f of readdirSync(d).filter((x) => NAME.test(x)).sort().slice(0, -keep)) rmSync(join(d, f));
 	};
 	trim(dir);
+	const at = (f: string) => Number(BEFORE.exec(f)![1]);
+	for (const f of readdirSync(dir).filter((x) => BEFORE.test(x)).sort((a, b) => at(a) - at(b)).slice(0, -5)) rmSync(join(dir, f));
 	if (extra) {
 		mkdirSync(extra, { recursive: true });
 		copyFileSync(file, `${join(extra, name)}.part`);

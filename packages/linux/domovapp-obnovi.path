@@ -1,0 +1,10 @@
+[Unit]
+Description=Domovapp Server: чака желание за обновяване
+
+# Първото е бележката на сървъра, второто остава, ако токът е спрял по средата.
+[Path]
+PathExists=/var/lib/domovapp/obnovi
+PathExists=/var/cache/domovapp/obnovyavane/nedovarsheno
+
+[Install]
+WantedBy=multi-user.target

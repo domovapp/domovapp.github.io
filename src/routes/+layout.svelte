@@ -10,11 +10,12 @@
 	import { resolve } from '$app/paths';
 	import { page, updated } from '$app/state';
 	import { flushLog, log, trimLog } from '#lib/store/log.ts';
-	import { SERVER, whenExpired } from '#lib/store/remote.ts';
+	import { SERVER, whenExpired, whenOther } from '#lib/store/remote.ts';
 	import { session } from '#lib/store/session.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import '#lib/ui/install.svelte.ts';
-	import { applyUpdate } from '#lib/ui/update.ts';
+	import { applyUpdate, forceUpdate } from '#lib/ui/update.ts';
+	import Brand from '#lib/ui/Brand.svelte';
 	import UserBar from '#lib/ui/UserBar.svelte';
 
 	let { children }: LayoutProps = $props();
@@ -26,25 +27,39 @@
 	const head = $derived(page.data.head);
 	const atHome = $derived(page.url.pathname.startsWith(resolve('/home')));
 	$effect(() => {
-		if (!SERVER || !session.ready) return;
+		if (!SERVER || !session.ready || session.down) return;
 		if (!session.me && !atLogin) goto(resolve('/login'));
 		else if (session.me && atLogin && !location.hash && !session.opening) goto(resolve('/start'));
 		// Съсед без друга роля отива направо при своята сметка, а сгради създава само който управлява (RG-109).
 		else if (session.me && !session.me.manages) {
-			const at = (p: '/' | '/start' | '/new' | '/import' | '/phone') => (p === '/' || p === '/start' ? page.url.pathname === resolve(p) : page.url.pathname.startsWith(resolve(p)));
-			const build = at('/new') || at('/import') || at('/phone');
+			const at = (p: '/' | '/start' | '/new' | '/import' | '/phone' | '/version') => (p === '/' || p === '/start' ? page.url.pathname === resolve(p) : page.url.pathname.startsWith(resolve(p)));
+			const build = at('/new') || at('/import') || at('/phone') || at('/version');
 			if (session.me.resident && (build || at('/') || at('/start'))) goto(resolve('/home'));
 			else if (build) goto(resolve('/start'));
 		}
 	});
+	/** Телефонът държи приложението заспало с часове и часовникът му спира: пита се и при всяко връщане в него (RG-115). */
+	let asked = 0;
+	function fresh(sure = false) {
+		if (updated.current || (!sure && (document.hidden || Date.now() - asked < 10_000))) return;
+		asked = Date.now();
+		updated.check().catch(() => {});
+	}
 	onMount(async () => {
 		// Приложението се отваря от запазеното и може да е старо: пита се веднага, а не чак след десет минути.
-		updated.check().catch(() => {});
+		fresh();
 		if (SERVER) {
+			whenOther((must) => (must ? forceUpdate() : fresh(true)));
 			whenExpired(() => session.gone());
 			await session.load();
 			flushLog();
 		}
+	});
+	// Спрян сървър: пита се, докато тръгне, и човекът остава там, където е искал да отиде.
+	$effect(() => {
+		if (!session.down) return;
+		const timer = setInterval(() => void (document.hidden || session.load()), 3000);
+		return () => clearInterval(timer);
 	});
 	// Сайтът е винаги от последната версия, а приложението — от запазената. От едното в другото се минава с ново зареждане, за да не се смесят.
 	beforeNavigate(({ from, to, willUnload, cancel }) => {
@@ -52,6 +67,7 @@
 		cancel();
 		location.href = to.url.href;
 	});
+	let going = $state(false);
 	let opened = false;
 	afterNavigate(({ to }) => {
 		if (!to || site(to.url.pathname)) return;
@@ -66,6 +82,7 @@
 	const failed = (e: unknown) => log('error', e instanceof Error ? `${e.name}: ${e.message}\n${e.stack ?? ''}` : String(e));
 </script>
 
+<svelte:document onvisibilitychange={() => fresh()} />
 <svelte:window onerror={onerror} onunhandledrejection={(e) => failed(e.reason)} />
 
 <svelte:head>
@@ -81,16 +98,31 @@
 </svelte:head>
 
 {#if updated.current}
-	<p class="update"><span>Има нова версия на Domovapp.</span><button class="btn small" onclick={applyUpdate}>Обнови</button></p>
+	<p class="update"><span>{t.version.banner}</span><button class="btn small" disabled={going} onclick={() => { going = true; void applyUpdate(); }}>{going ? t.version.bannerGo : t.version.bannerButton}</button></p>
 {/if}
 {#if !session.ready}
 	<p class="wrap muted">{t.login.loading}</p>
+{:else if session.down}
+	<div class="wrap down"><Brand /><section class="card stack" role="status"><h1>{t.version.down}</h1><p>{t.version.downText}</p><p class="muted">{t.version.downWait}</p></section></div>
 {:else if !SERVER || session.me || atLogin}
 	{#if SERVER && !atLogin && !atHome}<UserBar />{/if}
 	{@render children()}
 {/if}
 
 <style>
+	.down {
+		max-width: 560px;
+	}
+	.down section {
+		margin-top: 18px;
+	}
+	.down h1 {
+		margin: 0;
+		font-size: 1.375rem;
+	}
+	.down p {
+		margin: 0;
+	}
 	.update {
 		position: fixed;
 		z-index: 20;

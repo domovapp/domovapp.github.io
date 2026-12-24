@@ -1,0 +1,9 @@
+[Unit]
+Description=Domovapp Server: слага новата версия, а ако тя не тръгне, връща предишната
+Documentation=https://github.com/domovapp/domovapp.github.io/blob/main/docs/server.md
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/domovapp/node --disable-warning=ExperimentalWarning /usr/lib/domovapp/server/host.ts obnovi sega
+WorkingDirectory=/

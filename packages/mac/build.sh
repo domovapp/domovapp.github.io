@@ -3,13 +3,13 @@
 set -eu
 cd "$(dirname "$0")/../.."
 STAGE=$1 OUT=$2
-VERSION=$(node -p "require('./package.json').version")
+VERSION=$(node -p "require('$(cd "$STAGE" && pwd)/package.json').version")
 D=$(mktemp -d)
 R="$D/root" L=/usr/local/lib/domovapp A=/Applications/Domovapp
 mkdir -p "$R/usr/local/lib" "$R/usr/local/bin" "$R/Library/LaunchDaemons" "$R$A" "$D/scripts" "$D/res" "$D/icon.iconset"
 cp -R "$STAGE" "$R$L"
 sed "s|@LIB@|$L|g" packages/domovapp.sh > "$R/usr/local/bin/domovapp"
-cp packages/mac/io.github.domovapp.server.plist "$R/Library/LaunchDaemons/"
+cp packages/mac/io.github.domovapp.*.plist "$R/Library/LaunchDaemons/"
 
 for s in 16 32 128 256; do
 	sips -z $s $s static/brand/icon-512.png --out "$D/icon.iconset/icon_${s}x${s}.png" >/dev/null
@@ -41,6 +41,8 @@ chmod 755 "$D/scripts/"*
 # Без това Installer може да сложи програмата там, където намери по-старо копие.
 pkgbuild --analyze --root "$R" "$D/parts.plist" >/dev/null
 plutil -replace 0.BundleIsRelocatable -bool NO "$D/parts.plist"
+# При връщане на предишната версия и иконата е по-старата.
+plutil -replace 0.BundleIsVersionChecked -bool NO "$D/parts.plist"
 pkgbuild --root "$R" --component-plist "$D/parts.plist" --scripts "$D/scripts" --identifier io.github.domovapp.server --version "$VERSION" --ownership recommended "$D/server.pkg" >/dev/null
 sed "s/@VERSION@/$VERSION/g" packages/mac/distribution.xml > "$D/distribution.xml"
 cp packages/mac/welcome.html "$D/res/"

@@ -10,4 +10,5 @@ if [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
 	systemctl enable domovapp >/dev/null 2>&1
 	domovapp nastroi || echo 'Файловете са сложени, но сървърът не тръгна. Вижте: journalctl -u domovapp'
+	systemctl enable --now domovapp-obnovi.path >/dev/null 2>&1 || true
 fi

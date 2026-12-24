@@ -5,7 +5,7 @@ name: Инсталатори за Windows, Mac и Linux
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'proba/**']
   pull_request:
   workflow_dispatch:
 
@@ -37,7 +37,7 @@ jobs:
     name: Windows
     needs: app
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -60,6 +60,14 @@ jobs:
           Copy-Item packages\windows\domovapp.cmd packages\windows\stage
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /O"$PWD\out" packages\windows\domovapp.iss
           if ($LASTEXITCODE) { exit 1 }
+      - name: Измислени следващи издания, две добри и едно счупено
+        run: |
+          foreach ($e in @(@('good', '98.1.0'), @('good2', '98.2.0'), @('bad', '98.0.3', 'schupena'))) {
+            node scripts/pack-next.mjs packages/windows/stage $e[1] $e[2]
+            $env:DOMOVAPP_VERSION = $e[1]
+            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /O"$PWD\next\$($e[0])" packages\windows\domovapp.iss
+            if ($LASTEXITCODE) { exit 1 }
+          }
       - run: python scripts/e2e-install.py out/Domovapp-Server-Setup.exe
       - uses: actions/upload-artifact@v4
         with:
@@ -76,7 +84,7 @@ jobs:
           - { arch: x64, runner: ubuntu-24.04 }
           - { arch: arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       DEB: out/Domovapp-Server-Linux-${{ matrix.arch }}.deb
     steps:
@@ -89,6 +97,11 @@ jobs:
           name: build
           path: build
       - run: node scripts/pack-server.mjs /tmp/stage && packages/linux/build.sh /tmp/stage "$DEB" && dpkg-deb --info "$DEB"
+      - name: Измислени следващи издания, две добри и едно счупено
+        run: |
+          node scripts/pack-next.mjs /tmp/stage 98.1.0 && packages/linux/build.sh /tmp/stage "next/good/$(basename "$DEB")"
+          node scripts/pack-next.mjs /tmp/stage 98.2.0 && packages/linux/build.sh /tmp/stage "next/good2/$(basename "$DEB")"
+          node scripts/pack-next.mjs /tmp/stage 98.0.3 schupena && packages/linux/build.sh /tmp/stage "next/bad/$(basename "$DEB")"
       - run: sudo python3 scripts/e2e-install.py "$DEB"
       - name: Слага се и на чист Debian 12 и Ubuntu 22.04
         run: |
@@ -105,7 +118,7 @@ jobs:
     name: Mac с Intel
     needs: app
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -128,6 +141,15 @@ jobs:
           lipo -create "node-$V-darwin-arm64/bin/node" "node-$V-darwin-x64/bin/node" -output both/bin/node
           codesign --verify --all-architectures both/bin/node && lipo -info both/bin/node
       - run: node scripts/pack-server.mjs /tmp/stage /tmp/n/both/bin/node && packages/mac/build.sh /tmp/stage out/Domovapp-Server-Mac.pkg && ls -la out
+      - name: Измислени следващи издания, две добри и едно счупено
+        run: |
+          node scripts/pack-next.mjs /tmp/stage 98.1.0 && packages/mac/build.sh /tmp/stage next/good/Domovapp-Server-Mac.pkg
+          node scripts/pack-next.mjs /tmp/stage 98.2.0 && packages/mac/build.sh /tmp/stage next/good2/Domovapp-Server-Mac.pkg
+          node scripts/pack-next.mjs /tmp/stage 98.0.3 schupena && packages/mac/build.sh /tmp/stage next/bad/Domovapp-Server-Mac.pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: next-mac
+          path: next
       - run: sudo python3 scripts/e2e-install.py out/Domovapp-Server-Mac.pkg
       - uses: actions/upload-artifact@v4
         with:
@@ -138,13 +160,17 @@ jobs:
     name: Mac с Apple
     needs: mac
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with:
           name: file-mac
           path: out
+      - uses: actions/download-artifact@v5
+        with:
+          name: next-mac
+          path: next
       - run: sudo python3 scripts/e2e-install.py out/Domovapp-Server-Mac.pkg
 
   release:
@@ -170,6 +196,8 @@ jobs:
           # Бележките са частта от CHANGELOG.md за тази версия.
           awk -v v="## ${V#v} " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
           (cd out && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          # По release.json инсталираните сървъри разбират, че има нова версия.
+          node scripts/release-json.mjs out
           gh release create "$V" out/* --target "$GITHUB_SHA" --title "Domovapp ${V#v}" --notes-file notes.md
 
   release-mac:
@@ -190,6 +218,7 @@ jobs:
         run: |
           V=v$(node -p "require('./package.json').version")
           gh release view "$V" --json assets -q '.assets[].name' | grep -q Mac.pkg && { echo 'Вече е там'; exit 0; }
-          gh release download "$V" -p SHA256SUMS.txt
+          gh release download "$V" -p SHA256SUMS.txt -p release.json
           (cd out && sha256sum -- *) >> SHA256SUMS.txt
+          node scripts/release-json.mjs out release.json
           gh release upload "$V" out/* SHA256SUMS.txt --clobber

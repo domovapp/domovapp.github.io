@@ -41,7 +41,7 @@
 			<div class="say">
 				<h1 class="big">{d.title}</h1>
 				<p class="lead">{d.lead(data.releases[0].version, data.releases[0].date)}</p>
-				<div class="pick"><Systems bind:system /></div>
+				<div class="choice"><Systems bind:system /></div>
 			</div>
 			<img class="art" src={asset('brand/banner-devices.svg')} alt={d.devices} width="520" height="256" />
 		</div>
@@ -133,7 +133,7 @@
 		width: 100%;
 		height: auto;
 	}
-	.pick {
+	.choice {
 		max-width: 580px;
 		margin-top: 28px;
 	}

@@ -107,6 +107,10 @@ with sync_playwright() as p:
     ok('началото: стъпките водят до инсталиране и настройване', [x.get_attribute('href').split('/')[-1] for x in a.locator('.steps a').all()] == ['install', 'setup'])
     a.get_by_role('link', name='Всички файлове и версии').click()
     a.wait_for_url('**/download')
+    seen = a.evaluate('''() => { const b = [...document.querySelectorAll('.hero .systems button')].find((x) => x.getAttribute('aria-pressed') === 'false');
+        let e = b, bg = 'rgba(0, 0, 0, 0)'; while (e && bg === 'rgba(0, 0, 0, 0)') { bg = getComputedStyle(e).backgroundColor; e = e.parentElement; }
+        return [getComputedStyle(b).color, bg]; }''')
+    ok('имената на системите се четат върху фона', seen[0] != seen[1], seen)
     ok('версията е от package.json', f'версия е {VERSION} от' in a.inner_text('.hero'), a.inner_text('.hero'))
     want = {'Windows': ['Personal в браузъра', 'Personal като програма', 'Server с Docker'], 'NAS': ['Server с Docker'], 'Телефон': ['Personal в браузъра', 'Моята сметка, за съседи']}
     for name, rows in want.items():

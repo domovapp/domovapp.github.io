@@ -1,0 +1,92 @@
+﻿; Инсталаторът за Windows. Прави се в GitHub: .github/workflows/windows.yml
+#define Version GetEnv('DOMOVAPP_VERSION')
+
+[Setup]
+AppId={{6E1C4B0A-52D7-4B7E-9C39-0D6A1F3B8E27}
+AppName=Domovapp Server
+AppVersion={#Version}
+AppPublisher=Domovapp
+AppPublisherURL=https://domovapp.github.io
+AppSupportURL=https://github.com/domovapp/domovapp.github.io/issues
+VersionInfoVersion={#Version}
+DefaultDirName={autopf}\Domovapp
+DisableWelcomePage=no
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+DefaultGroupName=Domovapp
+PrivilegesRequired=admin
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+OutputDir=out
+OutputBaseFilename=Domovapp-Server-Setup
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+WizardSmallImageFile=logo.bmp
+SetupIconFile=domovapp.ico
+UninstallDisplayIcon={app}\Domovapp.exe
+UninstallDisplayName=Domovapp Server
+CloseApplications=force
+RestartApplications=no
+
+[Languages]
+Name: "bg"; MessagesFile: "compiler:Languages\Bulgarian.isl"
+
+[Messages]
+bg.WelcomeLabel2=Програмата ще сложи Domovapp Server {#Version} на този компютър.%n%nСървърът тръгва сам при всяко включване. Данните остават на компютъра, а при обновяване се пазят.
+
+[Tasks]
+Name: "ikona"; Description: "Икона на работния плот"
+Name: "mrezha"; Description: "Да се отваря и от другите устройства в домашната мрежа"; Flags: unchecked
+
+[InstallDelete]
+; Да не остават файлове от старата версия.
+Type: filesandordirs; Name: "{app}\build"
+Type: filesandordirs; Name: "{app}\server"
+Type: filesandordirs; Name: "{app}\src"
+
+[Files]
+Source: "stage\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+[Icons]
+Name: "{group}\Domovapp"; Filename: "{app}\Domovapp.exe"
+Name: "{group}\Проба от телефон (временен адрес)"; Filename: "{app}\Domovapp.exe"; Parameters: "proba"
+Name: "{autodesktop}\Domovapp"; Filename: "{app}\Domovapp.exe"; Tasks: ikona
+
+[Run]
+Filename: "{app}\Domovapp.exe"; Description: "Отвори Domovapp"; Flags: postinstall nowait skipifsilent runasoriginaluser
+
+[UninstallRun]
+Filename: "{app}\node.exe"; Parameters: """{app}\server\windows.ts"" mahni"; Flags: runhidden; RunOnceId: "usluga"
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  // При обновяване: сървърът записва всичко и спира, преди файловете му да се сменят.
+  Exec(ExpandConstant('{sys}\net.exe'), 'stop Domovapp', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Code: Integer;
+  Lan: String;
+begin
+  if CurStep <> ssPostInstall then exit;
+  WizardForm.StatusLabel.Caption := 'Пускане на сървъра…';
+  if WizardIsTaskSelected('mrezha') then Lan := ' mrezha' else Lan := '';
+  if not Exec(ExpandConstant('{app}\node.exe'), ExpandConstant('--disable-warning=ExperimentalWarning "{app}\server\windows.ts" nastroi') + Lan, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) then Code := -1;
+  Log('nastroi: ' + IntToStr(Code));
+  if Code <> 0 then
+    SuppressibleMsgBox('Файловете са сложени, но сървърът не тръгна.' + #13#10 + 'Какво се е случило, пише в:' + #13#10 + ExpandConstant('{commonappdata}\Domovapp\instalirane.log'), mbError, MB_OK, IDOK);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if (CurUninstallStep <> usPostUninstall) or UninstallSilent then exit;
+  if MsgBox('Програмата е махната. Данните на входа са запазени в ' + ExpandConstant('{commonappdata}\Domovapp') + '.' + #13#10#13#10 + 'Да ги изтрия ли завинаги, заедно с архивите?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    DelTree(ExpandConstant('{commonappdata}\Domovapp'), True, True, True);
+end;

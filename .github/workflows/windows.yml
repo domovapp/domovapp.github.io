@@ -1,0 +1,82 @@
+# Инсталаторът за Windows, без Docker: сглобява го, слага го на истински Windows, пробва го
+# и го качва като издание, когато версията в package.json е нова.
+name: Domovapp Server за Windows
+
+on:
+  push:
+    branches: [main, windows-instalator]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    permissions: { contents: write }
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:server
+      - name: Събира файловете
+        run: node scripts/pack-windows.mjs
+      - name: Сглобява програмата и инсталатора
+        run: |
+          $env:DOMOVAPP_VERSION = node -p "require('./package.json').version"
+          Set-Content windows\Version.cs "[assembly: System.Reflection.AssemblyVersion(`"$env:DOMOVAPP_VERSION.0`")]"
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize /win32icon:windows\domovapp.ico /r:System.ServiceProcess.dll /r:System.Windows.Forms.dll /out:windows\stage\Domovapp.exe windows\Domovapp.cs windows\Version.cs
+          if ($LASTEXITCODE) { exit 1 }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp windows\domovapp.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Get-FileHash windows\out\Domovapp-Server-Setup.exe
+      - name: Слага го, влиза, спира, обновява, маха
+        run: python scripts/e2e-windows.py windows/out/Domovapp-Server-Setup.exe
+      - name: ВРЕМЕННО снимки
+        if: always() && github.ref == 'refs/heads/windows-instalator'
+        shell: bash
+        env: { T: '${{ github.token }}' }
+        run: |
+          pip install pillow -q
+          python scripts/_shots.py windows/out/Domovapp-Server-Setup.exe || true
+          cp "$TEMP/setup.log" shots/ || true; cp /c/ProgramData/Domovapp/instalirane.log shots/ || true; cp /c/ProgramData/Domovapp/danni/server.log shots/ || true
+          ls -la windows/out > shots/out.txt; cd shots; git init -q -b windows-snimki; git add -A; git -c user.name=x -c user.email=x@example.com commit -qm x
+          git push -qf "https://x-access-token:$T@github.com/${{ github.repository }}" windows-snimki
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Domovapp-Server-Setup
+          path: windows/out
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: Domovapp-Server-Setup
+          path: out
+      - name: Качва изданието, ако тази версия я няма
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=v$(node -p "require('./package.json').version")
+          gh release view "$V" > /dev/null 2>&1 && { echo "$V вече е качена"; exit 0; }
+          # Бележките са частта от CHANGELOG.md за тази версия.
+          awk -v v="## ${V#v} " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          printf '\nSHA-256 на Domovapp-Server-Setup.exe: `%s`\n' "$(sha256sum out/Domovapp-Server-Setup.exe | cut -d' ' -f1)" >> notes.md
+          gh release create "$V" out/Domovapp-Server-Setup.exe --target "$GITHUB_SHA" --title "Domovapp ${V#v}" --notes-file notes.md

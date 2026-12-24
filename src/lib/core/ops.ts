@@ -465,13 +465,27 @@ function lastOpenBefore(book: Book, month: Month): Month | null {
 	return null;
 }
 
+/**
+ * Изключена настройка (RG-110). Празната стойност изчезва, когато операцията се запише или прати като текст,
+ * и настройката би останала включена. Затова пътува като null, а тук се маха наистина.
+ */
+export function portable(op: Op): Op {
+	if (op.t !== 'settings' || !Object.values(op.settings).some((v) => v === undefined)) return op;
+	return { ...op, settings: Object.fromEntries(Object.entries(op.settings).map(([k, v]) => [k, v ?? null])) as Partial<Settings> };
+}
+function merged(now: Settings, patch: Partial<Settings>): Settings {
+	const next = { ...now, ...patch } as Record<string, unknown>;
+	for (const [k, v] of Object.entries(patch)) if (v === null || v === undefined) delete next[k];
+	return next as unknown as Settings;
+}
+
 /** Прилага операция и връща нова книга. Не проверява — за това е check(). */
 export function apply(book: Book | null, op: Op): Book {
 	if (op.t === 'init') return emptyBook(op.settings);
 	if (!book) throw new Error('Няма етажна собственост');
 	switch (op.t) {
 		case 'settings':
-			return withCodes({ ...book, settings: { ...book.settings, ...op.settings } });
+			return withCodes({ ...book, settings: merged(book.settings, op.settings) });
 		case 'put': {
 			const coll = (book[op.c] ?? []) as Array<RecordOf<Coll>>;
 			const i = coll.findIndex((x) => x.id === op.r.id);

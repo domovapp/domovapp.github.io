@@ -139,9 +139,9 @@
 		</section>
 
 		<section class="card">
-			<div class="spread"><h2>{p.waiting} ({wait.length})</h2>{#if exact}<button class="btn primary small" onclick={confirmExact}>{p.exactAll(exact)}</button>{/if}</div>
+			<div class="spread"><h2>{p.waiting} ({wait.length})</h2>{#if exact}<button class="btn primary small act" onclick={confirmExact}>{p.exactAll(exact)}</button>{/if}</div>
 			{#each wait as w (`${w.m.id}|${w.s.why}`)}
-				<MoveCard {book} m={w.m} s={w.s} accounts={byUnit} onconfirm={(d, fee) => confirm(w.m, d, fee)} />
+				<div inert={!store.canEdit}><MoveCard {book} m={w.m} s={w.s} accounts={byUnit} onconfirm={(d, fee) => confirm(w.m, d, fee)} /></div>
 			{:else}
 				<p class="muted">{p.none}</p>
 			{/each}
@@ -155,7 +155,7 @@
 						{#each settled as m (m.id)}
 							<li class="spread">
 								<span>{dateBg(m.date)}, <strong class="num">{formatEur(m.amount, { sign: true })}</strong> <span class="muted small">{[m.name, m.text].filter(Boolean).join(' — ')}</span></span>
-								<span class="row"><span class="badge grey">{doneAs(m)}</span>{#if m.ignored}<button class="btn small" onclick={() => back(m)}>{p.back}</button>{/if}</span>
+								<span class="row"><span class="badge grey">{doneAs(m)}</span>{#if m.ignored}<button class="btn small act" onclick={() => back(m)}>{p.back}</button>{/if}</span>
 							</li>
 						{/each}
 					</ul>

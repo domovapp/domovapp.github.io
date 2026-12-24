@@ -2,7 +2,7 @@
 import { unlock } from '../core/fix.ts';
 import { summarize } from '../core/ledger.ts';
 import { todayIso } from '../core/months.ts';
-import { apply, check, replay, type Entry, type Op } from '../core/ops.ts';
+import { apply, check, portable, replay, type Entry, type Op } from '../core/ops.ts';
 import type { Book } from '../core/types.ts';
 import { archive } from './archive.svelte.ts';
 import { dropUnused } from './files.ts';
@@ -21,6 +21,8 @@ class BookStore {
 
 	book = $derived<Book | null>(this.rec ? attach(replay(this.rec.entries), this.rec.people) : null);
 	sum = $derived(this.book ? summarize(this.book) : null);
+	/** Контрольорът само гледа: действията не му се показват, а сървърът и без това ги отказва (RG-109). */
+	canEdit = $derived(this.rec?.role !== 'auditor');
 
 	async load(id: string | null): Promise<boolean> {
 		this.loading = true;
@@ -67,7 +69,8 @@ class BookStore {
 	}
 
 	/** Записва една или няколко операции. Връща текст на грешката или null. */
-	async run(items: Array<{ op: Op; text: string }>): Promise<string | null> {
+	async run(asked: Array<{ op: Op; text: string }>): Promise<string | null> {
+		const items = asked.map((x) => ({ ...x, op: portable(x.op) }));
 		if (!this.rec) return 'Няма отворена етажна собственост.';
 		if (this.saving) return 'Изчакайте, предишният запис още не е готов.';
 		if (SERVER) return this.send(items);

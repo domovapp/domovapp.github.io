@@ -55,7 +55,21 @@
 	const locked = $derived(book.closures.length > 0 && !role.admin);
 	const num = (v: string) => Number(v.replace(',', '.').replace(/\s/g, ''));
 
-	function setField(u: Unit, field: 'residents' | 'kidsUnder6' | 'pets' | 'idealPart' | 'opening', raw: string) {
+	type Field = 'residents' | 'kidsUnder6' | 'pets' | 'idealPart' | 'opening' | 'floor';
+	/** Както е записано. Отказаното не бива да остане в полето, сякаш е влязло. */
+	function shownNow(id: string, field: Field): string {
+		const full = book.units.find((x) => x.id === id);
+		if (!full) return '';
+		const u = unitAt(full, from);
+		if (field === 'opening') return u.opening ? (u.opening / 100).toLocaleString('bg-BG', { minimumFractionDigits: 2 }) : '';
+		return field === 'idealPart' ? (u.idealPart?.toLocaleString('bg-BG') ?? '') : String(u[field]);
+	}
+	async function change(u: Unit, field: Field, input: HTMLInputElement) {
+		err = '';
+		await (field === 'floor' ? setFloor(u, input.value) : setField(u, field, input.value));
+		if (err) input.value = shownNow(u.id, field);
+	}
+	async function setField(u: Unit, field: Exclude<Field, 'floor'>, raw: string) {
 		const label = { residents: 'живущи', kidsUnder6: 'деца под 6 г.', pets: 'животни', idealPart: 'ид. части %', opening: 'пренесено' }[field];
 		let value: number | undefined;
 		try {
@@ -74,17 +88,14 @@
 		const shown = field === 'opening' ? formatEur(value ?? 0, { sign: true }) : String(value ?? '—');
 		const full = book.units.find((x) => x.id === u.id)!;
 		if (field === 'idealPart' || field === 'opening') return save({ ...$state.snapshot(full), [field]: value } as Unit, `${unitName(u)}: ${label} → ${shown}`);
-		save(changeUnit($state.snapshot(full) as Unit, { [field]: value }, from, start), `${unitName(u)}: ${label} → ${shown}${since}`);
+		await save(changeUnit($state.snapshot(full) as Unit, { [field]: value }, from, start), `${unitName(u)}: ${label} → ${shown}${since}`);
 	}
 
-	function setFloor(u: Unit, input: HTMLInputElement) {
-		const floor = num(input.value.replace('−', '-'));
-		if (!Number.isInteger(floor) || floor < -5 || floor > 60) {
-			input.value = String(u.floor);
-			return void (err = `${unitName(u)}: невалиден етаж.`);
-		}
+	async function setFloor(u: Unit, raw: string) {
+		const floor = raw.trim() ? num(raw.replace('−', '-')) : NaN;
+		if (!Number.isInteger(floor) || floor < -5 || floor > 60) return void (err = `${unitName(u)}: невалиден етаж.`);
 		const full = $state.snapshot(book.units.find((x) => x.id === u.id)!) as Unit;
-		if (full.floor !== floor) save({ ...full, floor }, t.look.moved(unitName(u), full.floor, floor));
+		if (full.floor !== floor) await save({ ...full, floor }, t.look.moved(unitName(u), full.floor, floor));
 	}
 
 	function addUnit() {
@@ -151,16 +162,16 @@
 					{#each book.entrances as e (e.id)}<option value={e.id}>{entranceName.get(e.id)}</option>{/each}
 				</select>
 			{/if}
-			<a class="btn" href="{resolve('/import')}?into=1">{t.into.link}</a>
-			<button class="btn" onclick={addUnit}>+ Имот</button>
+			<a class="btn act" href="{resolve('/import')}?into=1">{t.into.link}</a>
+			<button class="btn act" onclick={addUnit}>+ Имот</button>
 		</div>
 	</div>
 
-	<div class="card from">
+	<div class="card from act">
 		<label class="field">Промените важат от<input class="inp" type="month" bind:value={from} min={first} /></label>
 		<p class="muted small">Живущи, деца, животни, статус и освобождаване се променят от избрания месец. По-старите месеци остават както са били.{from === start ? ' Сега е началото: важи за всичко.' : ''}</p>
 	</div>
-	<p class="muted small">Числата се запазват веднага щом напуснете полето. Номерът отваря сметката на имота; там се свързват гараж и апартамент на един собственик. „Пренесено“: плюс, ако имотът е платил напред; минус, ако дължи от преди началото.{locked ? ' Заключено е, защото има приключен месец.' : ''}</p>
+	<p class="muted small act">Числата се запазват веднага щом напуснете полето. Номерът отваря сметката на имота; там се свързват гараж и апартамент на един собственик. „Пренесено“: плюс, ако имотът е платил напред; минус, ако дължи от преди началото.{locked ? ' Заключено е, защото има приключен месец.' : ''}</p>
 	{#each idealSums as b (b.name)}
 		{#if b.sum > 0 && Math.abs(b.sum - 100) > 0.05}<p class="notice warn">{b.name}: сборът на идеалните части е {b.sum.toLocaleString('bg-BG')} %, а трябва да е 100 %.</p>{/if}
 	{/each}
@@ -243,15 +254,15 @@
 					<tr>
 						<td><a class="no" href="{resolve('/app/unit')}?id={u.id}">{u.number}</a>{#if u.exempt} <span class="badge grey">освободен</span>{/if}{#if u.occupancy !== 'occupied'} <span class="badge grey">{OCCUPANCY[u.occupancy].toLowerCase()}</span>{/if}</td>
 						{#if book.entrances.length > 1}<td>{entranceName.get(u.entranceId)}</td>{/if}
-						<td><input class="inp n" inputmode="numeric" value={u.floor} onchange={(e) => setFloor(u, e.currentTarget)} aria-label={t.fix.floor(u.number)} /></td>
+						<td><input class="inp n" inputmode="numeric" value={u.floor} disabled={!store.canEdit} onchange={(e) => change(u, 'floor', e.currentTarget)} aria-label={t.fix.floor(u.number)} /></td>
 						<td>{KIND[u.kind]}</td>
-						<td><input class="inp n" inputmode="numeric" value={u.residents} onchange={(e) => setField(u, 'residents', e.currentTarget.value)} aria-label="Живущи {u.number}" /></td>
-						<td><input class="inp n" inputmode="numeric" value={u.kidsUnder6} onchange={(e) => setField(u, 'kidsUnder6', e.currentTarget.value)} aria-label="Деца {u.number}" /></td>
-						<td><input class="inp n" inputmode="numeric" value={u.pets} onchange={(e) => setField(u, 'pets', e.currentTarget.value)} aria-label="Животни {u.number}" /></td>
-						<td><input class="inp m" inputmode="decimal" value={u.idealPart?.toLocaleString('bg-BG') ?? ''} onchange={(e) => setField(u, 'idealPart', e.currentTarget.value)} aria-label="Идеални части {u.number}" /></td>
-						<td><input class="inp m" inputmode="decimal" value={u.opening ? (u.opening / 100).toLocaleString('bg-BG', { minimumFractionDigits: 2 }) : ''} disabled={locked} onchange={(e) => setField(u, 'opening', e.currentTarget.value)} aria-label="Пренесено {u.number}" /></td>
+						<td><input class="inp n" inputmode="numeric" value={u.residents} disabled={!store.canEdit} onchange={(e) => change(u, 'residents', e.currentTarget)} aria-label="Живущи {u.number}" /></td>
+						<td><input class="inp n" inputmode="numeric" value={u.kidsUnder6} disabled={!store.canEdit} onchange={(e) => change(u, 'kidsUnder6', e.currentTarget)} aria-label="Деца {u.number}" /></td>
+						<td><input class="inp n" inputmode="numeric" value={u.pets} disabled={!store.canEdit} onchange={(e) => change(u, 'pets', e.currentTarget)} aria-label="Животни {u.number}" /></td>
+						<td><input class="inp m" inputmode="decimal" value={u.idealPart?.toLocaleString('bg-BG') ?? ''} disabled={!store.canEdit} onchange={(e) => change(u, 'idealPart', e.currentTarget)} aria-label="Идеални части {u.number}" /></td>
+						<td><input class="inp m" inputmode="decimal" value={u.opening ? (u.opening / 100).toLocaleString('bg-BG', { minimumFractionDigits: 2 }) : ''} disabled={locked || !store.canEdit} onchange={(e) => change(u, 'opening', e.currentTarget)} aria-label="Пренесено {u.number}" /></td>
 						<td class={['r', 'num', s.accounts.get(u.id)?.status === 'owes' ? 'due' : 'ok']}>{STATUS_SIGN[s.accounts.get(u.id)?.status ?? 'paid']} {formatEur(s.accounts.get(u.id)?.balance ?? 0)}</td>
-						<td><button class="btn small" onclick={() => edit(u)}>Още</button></td>
+						<td><button class="btn small act" onclick={() => edit(u)}>Още</button></td>
 					</tr>
 				{/each}
 			</tbody>

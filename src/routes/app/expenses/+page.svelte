@@ -229,7 +229,7 @@
 					<li>
 						<div class="spread">
 							<span>{catName.get(x.categoryId)}, {monthLabel(x.month)}{x.paid.from === 'cash' && x.paid.refundTo ? ` — да се върнат на съсед от ${unitNo(x.paid.refundTo)}` : ''}</span>
-							<span class="row"><strong class="num">{formatEur(x.amount)}</strong>{#if paying?.id !== x.id}<button class="btn small" onclick={() => ((paying = x), (payOn = todayIso()), (payHolder = ''))}>Платена</button>{/if}</span>
+							<span class="row"><strong class="num">{formatEur(x.amount)}</strong>{#if paying?.id !== x.id}<button class="btn small act" onclick={() => ((paying = x), (payOn = todayIso()), (payHolder = ''))}>Платена</button>{/if}</span>
 						</div>
 						{#if paying?.id === x.id}
 							<form class="row" onsubmit={pay}>
@@ -263,7 +263,7 @@
 								<td>{#if x.unpaid}<span class="badge owes">{paidText(x)}</span>{:else}{paidText(x)}{#if x.paidOn}<br /><small class="muted">{dateBg(x.paidOn)}</small>{/if}{/if}</td>
 								<td class="muted">{[x.doc ? `№ ${x.doc}` : '', x.note ?? '', x.decision ? t.news.byDecision(book.rulings.find((r) => r.id === x.decision)?.no) : ''].filter(Boolean).join(' · ')}{#each papers(x) as d (d.id)}<FileLinks book={store.rec!.id} files={d.files} title={d.title} />{/each}</td>
 								<td class="r">{formatEur(x.amount)}</td>
-								<td class="nw">{#if !closed}<button class="btn small" aria-expanded={fixing === x.id} onclick={() => ((msg = err = ''), (fixing = fixing === x.id ? null : x.id))}>{t.fix.button}</button> <button class="btn small" onclick={() => remove(x)}>Изтрий</button>{:else if x.paidOn && !isClosed(book, monthOf(x.paidOn))}<button class="btn small" onclick={() => unpay(x)}>Не е платена</button>{/if}</td>
+								<td class="nw">{#if !closed}<button class="btn small act" aria-expanded={fixing === x.id} onclick={() => ((msg = err = ''), (fixing = fixing === x.id ? null : x.id))}>{t.fix.button}</button> <button class="btn small act" onclick={() => remove(x)}>Изтрий</button>{:else if x.paidOn && !isClosed(book, monthOf(x.paidOn))}<button class="btn small act" onclick={() => unpay(x)}>Не е платена</button>{/if}</td>
 							</tr>
 							{#if fixing === x.id && !closed}<tr><td colspan="7"><FixForm {book} kind="expenses" id={x.id} admin={role.admin} run={(items) => store.run(items)} done={(m) => { msg = m; fixing = null; }} cancel={() => (fixing = null)} /></td></tr>{/if}
 						{/each}
@@ -278,7 +278,7 @@
 		{#if future}
 			<p class="notice">Месецът още не е започнал. Сметка се въвежда в месеца, в който е излязла.</p>
 		{:else if !closed}
-			<form class="add stack" onsubmit={add}>
+			<form class="add stack act" onsubmit={add}>
 				<h3>Нова сметка</h3>
 				<div class="fields">
 					<label class="field">Категория<select bind:value={categoryId} required><option value="" disabled>Изберете</option>{#each book.categories as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
@@ -319,8 +319,8 @@
 			<p class="muted">Месецът е приключен. Дяловете са записани и не се преизчисляват.</p>
 			<div><a class="btn primary" href="{resolve('/app/report')}?m={month}">Отчет за {monthLabel(month)}</a></div>
 			{#if lastClosed}
-				<p class="muted small">Има грешка? Отворете месеца, поправете я и го приключете пак. Остава записано в историята.</p>
-				<div><button class="btn small" onclick={reopenMonth}>Отвори пак {monthLabel(month)}</button></div>
+				<p class="muted small act">Има грешка? Отворете месеца, поправете я и го приключете пак. Остава записано в историята.</p>
+				<div class="act"><button class="btn small" onclick={reopenMonth}>Отвори пак {monthLabel(month)}</button></div>
 			{:else}
 				<p class="muted small">Отварят се поред, от последния приключен месец назад.</p>
 			{/if}
@@ -328,8 +328,8 @@
 			<p class="muted small">Сметки за месеца: {formatEur(total)}. Плащания през месеца: {formatEur(monthPayments)}. След приключване месецът се заключва.</p>
 			{#if issues.length}<ul class="notice warn">{#each issues as i, n (n)}<li>{i.text}</li>{/each}</ul>{/if}
 			{#if running}<p class="muted small">Може да се приключи от последния ден на месеца нататък.</p>{/if}
-			{#if SERVER && !running}<label class="check"><input type="checkbox" bind:checked={tell} /> {t.month.withClose}</label>{/if}
-			<div><button class="btn" onclick={closeMonth} disabled={running}>Приключи {monthLabel(month)}</button></div>
+			{#if SERVER && !running}<label class="check act"><input type="checkbox" bind:checked={tell} /> {t.month.withClose}</label>{/if}
+			<div class="act"><button class="btn" onclick={closeMonth} disabled={running}>Приключи {monthLabel(month)}</button></div>
 		{/if}
 	</section>
 
@@ -347,7 +347,7 @@
 								<td>{METHOD[c.method]}{#if c.past?.length}<br /><small class="muted">сменяно от {c.past.map((x) => monthLabel(x.before)).join(', ')}</small>{/if}</td>
 								<td class="muted">{who(c)}</td>
 								<td class="muted">{c.decision ?? ''}</td>
-								<td><button class="btn small" onclick={() => (editing = c)}>Промени</button></td>
+								<td><button class="btn small act" onclick={() => (editing = c)}>Промени</button></td>
 							</tr>
 						{/each}
 					</tbody>
@@ -358,7 +358,7 @@
 					<CategoryForm category={editing} units={book.units} {kinds} onsave={saveCategory} oncancel={() => (editing = null)} ondelete={catName.has(editing.id) ? () => editing && delCategory(editing) : undefined} />
 				{/key}
 			{:else}
-				<div><button class="btn small" onclick={() => (editing = { id: newId('c'), name: '', method: 'equal' })}>+ Категория</button></div>
+				<div class="act"><button class="btn small" onclick={() => (editing = { id: newId('c'), name: '', method: 'equal' })}>+ Категория</button></div>
 			{/if}
 		{/if}
 	</section>

@@ -61,7 +61,7 @@
 {#if !book.expenses.length && !book.payments.length}
 	<section class="notice spread start">
 		<span>{t.into.start}</span>
-		<span class="row"><a class="btn small" href="{resolve('/import')}?into=1">{t.into.link}</a><a class="btn small" href={resolve('/app/units')}>Имоти</a><a class="btn small primary" href={resolve('/app/expenses')}>Сметки на месеца</a></span>
+		<span class="row"><a class="btn small act" href="{resolve('/import')}?into=1">{t.into.link}</a><a class="btn small" href={resolve('/app/units')}>Имоти</a><a class="btn small primary" href={resolve('/app/expenses')}>Сметки на месеца</a></span>
 	</section>
 {/if}
 
@@ -151,7 +151,7 @@
 				<AccountPanel {book} account={s.accounts.get(sel)!} charges={s.charges} unitId={sel} />
 				<div class="row">
 					<a class="btn small" href="{resolve('/app/unit')}?id={sel}">Отвори имота</a>
-					<a class="btn small primary" href="{resolve('/app/payments')}?unit={sel}">+ Плащане</a>
+					<a class="btn small primary act" href="{resolve('/app/payments')}?unit={sel}">+ Плащане</a>
 				</div>
 			</section>
 		{:else}

@@ -119,7 +119,8 @@ class Mac:
         q = sh('sudo', '-u', 'nobody', 'ls', self.DATA)
         return q[0] != 0, q[1]
 
-    address = lambda self: sh('sudo', '-u', 'nobody', *self.CMD, 'adres')[1].strip()
+    # Папката на пробата е затворена за nobody и обвивката би добавила предупреждение към адреса.
+    address = lambda self: sh('sudo', '-u', 'nobody', *self.CMD, 'adres', cwd='/')[1].strip()
     crash = lambda self: sh('pkill', '-9', '-u', '_domovapp', '-f', 'server/main.ts')
     calm = lambda self: True
 

@@ -29,8 +29,13 @@
 		if (!SERVER || !session.ready) return;
 		if (!session.me && !atLogin) goto(resolve('/login'));
 		else if (session.me && atLogin && !location.hash && !session.opening) goto(resolve('/start'));
-		// Съсед без друга роля отива направо при своята сметка.
-		else if (session.me?.resident && !session.me.manages && [resolve('/'), resolve('/start')].some((p) => p === page.url.pathname)) goto(resolve('/home'));
+		// Съсед без друга роля отива направо при своята сметка, а сгради създава само който управлява (RG-109).
+		else if (session.me && !session.me.manages) {
+			const at = (p: '/' | '/start' | '/new' | '/import' | '/phone') => (p === '/' || p === '/start' ? page.url.pathname === resolve(p) : page.url.pathname.startsWith(resolve(p)));
+			const build = at('/new') || at('/import') || at('/phone');
+			if (session.me.resident && (build || at('/') || at('/start'))) goto(resolve('/home'));
+			else if (build) goto(resolve('/start'));
+		}
 	});
 	onMount(async () => {
 		// Приложението се отваря от запазеното и може да е старо: пита се веднага, а не чак след десет минути.

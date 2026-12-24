@@ -65,7 +65,7 @@
 	{#if err}<p class="notice err" role="alert">{err}</p>{:else if msg}<p class="notice" role="status">{msg}</p>{/if}
 
 	<PushToggle key={info.push} />
-	{#if info.email}<label class="check"><input type="checkbox" checked={info.mail} onchange={(e) => wantMail(e.currentTarget.checked)} /> {m.mail}</label>
+	{#if info.email}<label class="check"><input type="checkbox" checked={info.mail} onchange={async (e) => { const box = e.currentTarget; await wantMail(box.checked); box.checked = !!info?.mail; }} /> {m.mail}</label>
 	{:else if info.mailWorks}
 		<form class="row" onsubmit={addEmail}><input class="inp" type="email" bind:value={email} placeholder={m.email} aria-label={m.email} autocomplete="email" required /><button class="btn small">{m.add}</button></form>
 	{/if}

@@ -221,7 +221,7 @@
 
 	{#if SERVER && store.rec}{#key store.rec.passing?.id}<Members book={store.rec.id} canEdit={store.rec.role !== 'auditor'} />{/key}{/if}
 
-	<form class="card stack" onsubmit={saveSettings}>
+	<form class="card stack" onsubmit={saveSettings} inert={!store.canEdit}>
 		<h2>Етажна собственост</h2>
 		<div class="fields">
 			<label class="field">Име<input bind:value={name} /></label>
@@ -251,7 +251,7 @@
 		<div><button class="btn primary">Запази</button></div>
 	</form>
 
-	<form class="card stack" onsubmit={saveShares}>
+	<form class="card stack" onsubmit={saveShares} inert={!store.canEdit}>
 		<h2>Имоти, които не плащат</h2>
 		<SharesPicker bind:value={shares} floors={anyExcluded} />
 		{#if sharesFrom !== book.settings.startMonth || book.settings.startMonth < monthOf(new Date())}<label class="field narrow">Важи от<input type="month" bind:value={sharesFrom} min={firstOpenMonth(book)} /></label>{/if}
@@ -260,24 +260,24 @@
 		<div><button class="btn primary">Запази</button></div>
 	</form>
 
-	<section class="card stack">
+	<section class="card stack" inert={!store.canEdit}>
 		<h2>{t.look.title}</h2>
 		<p class="muted small">{t.look.lead}</p>
 		<ThemePicker value={book.settings.theme ?? 'aqua'} onpick={pickTheme} />
 	</section>
 
-	<section class="card stack">
+	<section class="card stack" inert={!store.canEdit}>
 		<h2>Сгради и входове</h2>
 		<Structure {book} run={(items) => store.run(items)} />
 	</section>
 
-	<section class="card stack">
+	<section class="card stack act">
 		<h2>{t.into.card}</h2>
 		<p class="muted small">{t.into.cardText}</p>
 		<div><a class="btn" href="{resolve('/import')}?into=1">{t.into.link}</a></div>
 	</section>
 
-	<form class="card stack" onsubmit={saveMoney}>
+	<form class="card stack" onsubmit={saveMoney} inert={!store.canEdit}>
 		<h2>Пари и вноски</h2>
 		<h3>У кого са парите</h3>
 		{#each holders as h, i (h.id)}
@@ -312,9 +312,9 @@
 		<div><button class="btn primary">Запази</button></div>
 	</form>
 
-	<PayModule {book} run={(items) => store.run(items)} />
+	<div inert={!store.canEdit}><PayModule {book} run={(items) => store.run(items)} /></div>
 
-	<form class="card stack" onsubmit={saveWage}>
+	<form class="card stack" onsubmit={saveWage} inert={!store.canEdit}>
 		<h2>Минимална работна заплата (за минимума на фонда)</h2>
 		<p class="small muted">{Object.entries(wages(book)).map(([y, v]) => `${y}: ${formatEur(v)}`).join('; ')}</p>
 		<div class="row">

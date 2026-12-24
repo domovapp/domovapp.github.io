@@ -44,10 +44,11 @@
 		err = (await run(items)) ?? '';
 		return !err;
 	};
-	function rename(c: 'buildings' | 'entrances', r: Building | Entrance, input: HTMLInputElement) {
+	async function rename(c: 'buildings' | 'entrances', r: Building | Entrance, input: HTMLInputElement) {
 		const next = input.value.trim();
 		if (!next || next === r.name) return (input.value = r.name);
-		put([{ op: { t: 'put', c, r: { ...r, name: next } }, text: `${c === 'buildings' ? 'Сграда' : 'Вход'} „${r.name}“ → „${next}“` }]);
+		const saved = await put([{ op: { t: 'put', c, r: { ...r, name: next } }, text: `${c === 'buildings' ? 'Сграда' : 'Вход'} „${r.name}“ → „${next}“` }]);
+		if (!saved) input.value = r.name;
 	}
 	const remove = (c: 'buildings' | 'entrances', r: Building | Entrance) => put([{ op: { t: 'del', c, id: r.id }, text: `Махнат ${c === 'buildings' ? 'блок' : 'вход'} „${r.name}“` }]);
 	const addBuilding = () => put([{ op: { t: 'put', c: 'buildings', r: { id: newId('b'), name: `Блок ${book.buildings.length + 1}` } }, text: 'Нова сграда' }]);

@@ -141,7 +141,7 @@
 				</details>
 			{/if}
 			<div class="row">
-				<a class="btn primary" href="{resolve('/app/payments')}?unit={unit.id}">+ Плащане</a>
+				<a class="btn primary act" href="{resolve('/app/payments')}?unit={unit.id}">+ Плащане</a>
 				<a class="btn" href="{resolve('/app/report')}?unit={unit.id}">Извлечение</a>
 				<a class="btn" href={resolve('/app/units')}>Към имотите</a>
 			</div>
@@ -159,12 +159,12 @@
 		<h2>Имоти на същия собственик</h2>
 		{#if same.length}
 			<OwnerPanel {book} accounts={s.accounts} charges={s.charges} unitId={unit.id} />
-			<div class="row"><span class="muted small">Отдели:</span>{#each [unit, ...same] as u (u.id)}<button class="btn small" onclick={() => leaveOwner(u)}>{label(u)}</button>{/each}</div>
+			<div class="row act"><span class="muted small">Отдели:</span>{#each [unit, ...same] as u (u.id)}<button class="btn small" onclick={() => leaveOwner(u)}>{label(u)}</button>{/each}</div>
 		{:else}
 			<p class="muted small">Ако собственикът има и гараж, мазе или друг имот, свържете ги. Сметката им е обща, а се вижда колко струва всеки и за какво.</p>
 		{/if}
 		{#if groupErr}<p class="notice err">{groupErr}</p>{/if}
-		<div class="row">
+		<div class="row act">
 			<select class="inp" bind:value={addId} aria-label="Имот на същия собственик"><option value="" disabled>Изберете имот</option>{#each free as u (u.id)}<option value={u.id}>{label(u)}, {KIND[u.kind].toLowerCase()}</option>{/each}</select>
 			<button class="btn small" disabled={!addId} onclick={addToOwner}>Свържи</button>
 		</div>
@@ -173,7 +173,7 @@
 	<section class="card stack mt">
 		<div class="spread">
 			<h2>Смяна на собственика</h2>
-			{#if !saleOpen}<button class="btn small" onclick={() => { saleOpen = true; formerName = unit.contact?.name ?? ''; }}>Имотът е продаден</button>{/if}
+			{#if !saleOpen}<button class="btn small act" onclick={() => { saleOpen = true; formerName = unit.contact?.name ?? ''; }}>Имотът е продаден</button>{/if}
 		</div>
 		{#if err}<p class="notice err">{err}</p>{:else if msg}<p class="notice">{msg}</p>{/if}
 		{#if saleOpen}
@@ -207,7 +207,7 @@
 							{:else if o.settled}{o.balance < 0 ? `платени ${formatEur(-o.balance)}` : `върнати ${formatEur(o.balance)}`} на {dateBg(o.settled.date)}{holders.length > 1 ? ` (${holderName(o.settled.holder)})` : ''}
 							{:else}<span class={o.balance < 0 ? 'due' : 'ok'}>{o.balance < 0 ? `дължи ${formatEur(-o.balance)}` : `да му се върнат ${formatEur(o.balance)}`}</span>{/if}
 						</span>
-						<span class="row">
+						<span class="row act">
 							{#if o.mode === 'reset' && o.balance !== 0 && !o.settled}<button class="btn small" onclick={() => settle(o)}>Уредено</button>{/if}
 							{#if o.formerName && (o.settled || o.mode === 'keep' || o.balance === 0)}<button class="btn small" onclick={() => forget(o)}>Изтрий името</button>{/if}
 							{#if !o.settled && !isClosed(book, monthOf(o.date))}<button class="btn small" onclick={() => removeChange(o)}>Изтрий</button>{/if}

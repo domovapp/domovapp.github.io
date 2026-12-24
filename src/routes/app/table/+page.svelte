@@ -33,7 +33,7 @@
 	const firstSort = $derived(kind === 'units' || kind === 'categories' ? { col: 0, dir: 1 as const } : { col: 0, dir: -1 as const });
 	let editing = $state<string | null>(null);
 	let msg = $state('');
-	const mayFix = (r: Row) => isFix(kind) && !r.off && (role.admin || !r.closed);
+	const mayFix = (r: Row) => store.canEdit && isFix(kind) && !r.off && (role.admin || !r.closed);
 
 	const LOG_KIND: Record<LogRow['kind'], string> = { data: 'Промяна', app: 'Приложение', page: 'Страница', book: 'Книга', archive: 'Архив', file: 'Файл или печат', role: 'Режим', refused: 'Отказано', error: 'Грешка' };
 	let events = $state.raw<LogEvent[]>([]);

@@ -82,6 +82,7 @@ export function readTemplate(name: string, data: Uint8Array): Sheet[] {
 	if (zip || (has(sheets, 'Обекти') && has(sheets, 'Сграда'))) return sheets;
 	// Стар Excel, PDF или снимка: readFile казва какво да се направи.
 	readFile(name, data);
+	if (/\.(xlsx|ods|xls)$/i.test(name)) throw new Error('Файлът не е Excel таблица или е повреден. Отворете го в Excel, запишете го наново като .xlsx и го изберете пак.');
 	throw new Error(NOT_TEMPLATE);
 }
 export function readAnswer(raw: string): Sheet[] {

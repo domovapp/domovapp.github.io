@@ -384,3 +384,9 @@ fieldset {
 		animation: none !important;
 	}
 }
+
+/* Контрольорът само гледа (RG-109): .act е действие, а в [inert] остават само стойностите. */
+.ro .act,
+.ro [inert] .btn {
+	display: none !important;
+}

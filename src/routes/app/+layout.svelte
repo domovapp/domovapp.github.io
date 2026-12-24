@@ -79,7 +79,7 @@
 {#if store.loading}
 	<p class="wrap muted">Зареждане…</p>
 {:else if store.book}
-	<div class="wrap">
+	<div class={['wrap', !store.canEdit && 'ro']}>
 		<header class="spread top">
 			<Brand sub={store.book.settings.name} />
 			<nav aria-label="Раздели">

@@ -193,8 +193,8 @@
 
 <svelte:head><title>Плащания — Domovapp</title></svelte:head>
 
-<div class="grid">
-	<section class="card stack">
+<div class={['grid', !store.canEdit && 'view']}>
+	<section class="card stack act">
 		<h1 class="title">Ново плащане</h1>
 		<form class="stack" onsubmit={add}>
 			{#each lines as l, i (i)}
@@ -263,7 +263,7 @@
 									<td class="nw">{r.ps[0].method === 'cash' ? 'в брой' : 'банка'}</td>
 									{#if holders.length > 1}<td>{holderName(r.ps[0].holder)}</td>{/if}
 									<td class="r">{formatEur(r.total)}</td>
-									<td class="nw">{#if !r.reversed && !isClosed(book, monthOf(r.ps[0].date))}<button class="btn small" aria-expanded={fixing === r.no} onclick={() => ((err = ''), (fixing = fixing === r.no ? null : r.no))}>{t.fix.button}</button> <button class="btn small" onclick={() => reverse(r.no, r.ps)}>Сторно</button>{/if}</td>
+									<td class="nw">{#if !r.reversed && !isClosed(book, monthOf(r.ps[0].date))}<button class="btn small act" aria-expanded={fixing === r.no} onclick={() => ((err = ''), (fixing = fixing === r.no ? null : r.no))}>{t.fix.button}</button> <button class="btn small act" onclick={() => reverse(r.no, r.ps)}>Сторно</button>{/if}</td>
 								</tr>
 								{#if fixing === r.no && !r.reversed}
 									{#each r.ps.filter((p) => !p.reversed) as p (p.id)}<tr><td colspan={holders.length > 1 ? 7 : 6}><FixForm {book} kind="payments" id={p.id} admin={role.admin} run={(items) => store.run(items)} done={(m) => { fixed = m; fixing = null; }} cancel={() => (fixing = null)} /></td></tr>{/each}
@@ -280,7 +280,7 @@
 		<section class="card stack">
 			<h2>Друг приход</h2>
 			<p class="muted small">Пари, които не са вноска на имот: наем, реклама, дарение, субсидия. Влизат в касата, а не в нечия лична сметка.</p>
-			<form class="stack" onsubmit={income}>
+			<form class="stack act" onsubmit={income}>
 				<div class="fields">
 					<label class="field">От какво<select bind:value={iKind}>{#each Object.entries(INCOME) as [k, l] (k)}<option value={k}>{l}</option>{/each}</select></label>
 					<label class="field">Сума (€)<input inputmode="decimal" bind:value={iAmount} required /></label>
@@ -297,7 +297,7 @@
 					{#each [...book.incomes].reverse() as i (i.id)}
 						<li class="spread">
 							<span>{dateBg(i.date)}: {INCOME[i.kind]}{i.note ? ` (${i.note})` : ''}{i.toFund ? ', във фонда' : ''}</span>
-							<span class="row"><strong class="num">{formatEur(i.amount)}</strong>{#if !isClosed(book, monthOf(i.date))}<button class="btn small" onclick={() => delIncome(i)}>Изтрий</button>{/if}</span>
+							<span class="row"><strong class="num">{formatEur(i.amount)}</strong>{#if !isClosed(book, monthOf(i.date))}<button class="btn small act" onclick={() => delIncome(i)}>Изтрий</button>{/if}</span>
 						</li>
 					{/each}
 				</ul>
@@ -309,7 +309,7 @@
 				<h2>Предаване на пари</h2>
 				<p class="muted small">Например касиерът предава събраното на домоуправителя. Касата не се променя — само при кого са парите.</p>
 				<p class="small">{#each holders as h, i (h.id)}{i ? ' · ' : ''}{h.name}: <strong class="num">{formatEur(s.cashByHolder.get(h.id) ?? 0)}</strong>{/each}</p>
-				<form class="stack" onsubmit={transfer}>
+				<form class="stack act" onsubmit={transfer}>
 					<div class="fields">
 						<label class="field">От<select bind:value={() => tFrom || holders[0].id, (v) => (tFrom = v)}>{#each holders as h (h.id)}<option value={h.id}>{h.name}</option>{/each}</select></label>
 						<label class="field">На<select bind:value={() => tTo || holders.find((h) => h.id !== (tFrom || holders[0].id))!.id, (v) => (tTo = v)}>{#each holders as h (h.id)}<option value={h.id}>{h.name}</option>{/each}</select></label>
@@ -325,7 +325,7 @@
 						{#each [...book.transfers].reverse() as t (t.id)}
 							<li class="spread">
 								<span>{dateBg(t.date)}: {holderName(t.from)} → {holderName(t.to)}{t.note ? ` (${t.note})` : ''}</span>
-								<span class="row"><strong class="num">{formatEur(t.amount)}</strong>{#if !isClosed(book, monthOf(t.date))}<button class="btn small" onclick={() => delTransfer(t)}>Изтрий</button>{/if}</span>
+								<span class="row"><strong class="num">{formatEur(t.amount)}</strong>{#if !isClosed(book, monthOf(t.date))}<button class="btn small act" onclick={() => delTransfer(t)}>Изтрий</button>{/if}</span>
 							</li>
 						{/each}
 					</ul>
@@ -341,6 +341,9 @@
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
 		gap: 16px;
 		align-items: start;
+	}
+	.grid.view {
+		grid-template-columns: 1fr;
 	}
 	h2 {
 		margin: 0;

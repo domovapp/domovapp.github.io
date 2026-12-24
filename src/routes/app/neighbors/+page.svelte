@@ -136,7 +136,7 @@
 								<tr>
 									<td><strong>{unitLabel(book, u)}</strong></td>
 									<td>{r.name}<br /><span class="muted small">{r.active ? `${f.status.active} ${t.members.since(dateBg(r.since))}` : f.status.invited}</span></td>
-									<td>{#if canEdit}<select class="inp" value={r.kind} onchange={(e) => setKind(r, e.currentTarget.value)} aria-label="{f.as}: {r.name}">{#each ['owner', 'tenant'] as const as k (k)}<option value={k}>{f.kind[k]}</option>{/each}</select>{:else}{f.kind[r.kind]}{/if}</td>
+									<td>{#if canEdit}<select class="inp" value={r.kind} onchange={async (e) => { const box = e.currentTarget; await setKind(r, box.value); if (err) box.value = r.kind; }} aria-label="{f.as}: {r.name}">{#each ['owner', 'tenant'] as const as k (k)}<option value={k}>{f.kind[k]}</option>{/each}</select>{:else}{f.kind[r.kind]}{/if}</td>
 									<td>{[r.phone?.replace(/^359/, '0'), r.email].filter(Boolean).join(', ')}</td>
 									<td>{r.push ? f.gets.push : r.email && mail ? f.gets.mail : f.gets.none}</td>
 									<td class="r">{#if canEdit}<button class="btn small" onclick={() => remove(r)}>{f.remove}</button>{/if}</td>
@@ -157,7 +157,7 @@
 
 		{#if canEdit}
 			<section class="card stack">
-				<label class="check"><input type="checkbox" checked={!!book.settings.showDebts} onchange={(e) => debts(e.currentTarget.checked)} /> {f.debts}</label>
+				<label class="check"><input type="checkbox" checked={!!book.settings.showDebts} onchange={async (e) => { const box = e.currentTarget; await debts(box.checked); box.checked = !!store.book?.settings.showDebts; }} /> {f.debts}</label>
 				<p class="muted small">{f.debtsLead}</p>
 			</section>
 		{/if}

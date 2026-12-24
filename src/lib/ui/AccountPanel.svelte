@@ -79,7 +79,7 @@
 		<ul class="pays">
 			{#each payments as p (p.id)}
 				<li class={[p.reversed && 'off']}>
-					<span>№ {p.receipt}, {dateBg(p.date)}, {p.method === 'cash' ? 'в брой' : 'по банка'}{p.forFund ? ', за фонда' : ''}{p.forYear ? `, за ${p.forYear} г.` : ''}{#if p.reversed} (сторнирано){/if}</span>
+					<span>№ {p.receipt}, {dateBg(p.date)}, {p.method === 'cash' ? 'в брой' : 'по банка'}{p.forFund ? ', за фонда' : ''}{p.forYear ? `, за ${p.forYear} г.` : ''}{p.reversed ? ' (сторнирано)' : ''}</span>
 					<span class="num">{formatEur(p.amount, { sign: true })}</span>
 				</li>
 			{/each}

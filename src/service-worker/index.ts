@@ -34,7 +34,8 @@ self.addEventListener('install', (e) => {
 	e.waitUntil(
 		caches
 			.open(CACHE)
-			.then((c) => c.addAll([...FILES]))
+			// GitHub Pages казва на браузъра да пази страниците 10 минути: без „reload“ в новата версия влизат старите (RG-115).
+			.then((c) => c.addAll([...FILES].map((f) => (f.includes('/immutable/') ? f : new Request(f, { cache: 'reload' })))))
 			.then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
 			.then((open) => (SITE.size && open.every((w) => SITE.has(new URL(w.url).pathname)) ? self.skipWaiting() : undefined))
 	);

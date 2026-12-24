@@ -81,7 +81,7 @@ with sync_playwright() as p:
     a.get_by_role('button', name='Отчет и бюджет').click()
     a.get_by_role('button', name='Избор на домоуправител').click()
     a.get_by_role('button', name='+ Друга точка').click()
-    third = a.locator('fieldset').nth(2)
+    third = a.locator('form .item').nth(2)
     third.get_by_label('Въпрос', exact=True).fill('Саниране на сградата')
     third.get_by_label('Какъв е въпросът').select_option('renovation')
     ok('казва колко гласа трябват', third.get_by_text('поне 51 % от всички идеални части').count() == 1)

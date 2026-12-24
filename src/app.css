@@ -185,7 +185,6 @@ h1.title {
 }
 .field {
 	display: grid;
-	/* В Safari списък с дълги думи разтяга колоната, ако тя не може да се свие. */
 	grid-template-columns: minmax(0, 1fr);
 	min-width: 0;
 	gap: 5px;
@@ -325,6 +324,10 @@ table.wide {
 	color: var(--muted);
 }
 
+/* В Safari дългите думи в списък стърчат невидимо и страницата започва да се плъзга настрани. */
+select {
+	contain: paint;
+}
 fieldset {
 	border: 0;
 	margin: 0;

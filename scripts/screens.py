@@ -11,7 +11,7 @@ SIZES = {
 # Елемент, който стърчи от екрана, без да е в кутия, която се плъзга. Кирилица в бутон не бива да се реже.
 CHECK = """() => {
   const w = document.documentElement.clientWidth, bad = [];
-  if (document.documentElement.scrollWidth > w) bad.push('страницата е ' + document.documentElement.scrollWidth + ' от ' + w);
+  if (document.documentElement.scrollWidth > w) { const e = [...document.querySelectorAll('main *, body *')].filter(x => x.getBoundingClientRect().right > w + 1 && !x.closest('[hidden]')).at(-1); bad.push('страницата е ' + document.documentElement.scrollWidth + ' от ' + w + (e ? ': ' + e.tagName + '.' + e.className : '')); }
   const scrolls = e => { for (let p = e.parentElement; p; p = p.parentElement) if (['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(p).overflowX)) return true; return false; };
   for (const e of document.querySelectorAll('button, a, input, select, h1, h2, h3, p, label, svg, .win, .card')) {
     const r = e.getBoundingClientRect();

@@ -39,15 +39,15 @@
 
 	<div><h2>{m.agenda}</h2><p class="muted small">{m.agendaHint}</p></div>
 	{#each a.items as i, n (i.id)}
-		<fieldset class="item stack">
-			<legend>{m.item(n + 1)}</legend>
+		<div class="item stack" role="group" aria-label={m.item(n + 1)}>
+			<h3>{m.item(n + 1)}</h3>
 			<label class="field">{m.question}<input bind:value={i.title} maxlength="300" required /></label>
 			<label class="field">{m.kindLabel}<select bind:value={i.kind}>{#each ITEM_KINDS as k (k)}<option value={k}>{m.kinds[k]}</option>{/each}</select></label>
 			<p class="muted small">{needText(i.kind, a.on || today)}</p>
 			{#if i.kind === 'evict'}<label class="field">{m.whose}<select bind:value={i.unitId} required><option value={undefined} disabled></option>{#each book.units as u (u.id)}<option value={u.id}>{unitLabel(book, u)}</option>{/each}</select></label>{/if}
 			{#if i.kind !== 'talk'}<label class="field">{a.remote && majority(i.kind, a.on || today)?.remote ? m.draftMust : m.draft}<textarea rows="2" bind:value={i.draft} maxlength="2000"></textarea></label>{/if}
 			<div class="row">{#if n}<button type="button" class="btn small" onclick={() => up(n)}>{m.up}</button>{/if}<button type="button" class="btn small" onclick={() => drop(i)}>{m.removeItem}</button></div>
-		</fieldset>
+		</div>
 	{/each}
 	<div class="row">
 		<span class="small muted">{m.quick}:</span>
@@ -72,15 +72,14 @@
 	}
 	.item {
 		margin: 0;
-		padding: 12px 14px 14px;
+		padding: 14px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
 		min-width: 0;
 	}
-	legend {
-		padding: 0 6px;
-		font-weight: 600;
-		font-size: 0.875rem;
+	h3 {
+		margin: 0;
+		font-size: 0.9375rem;
 	}
 	select {
 		width: 100%;

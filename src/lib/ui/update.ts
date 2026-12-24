@@ -13,12 +13,21 @@ export async function applyUpdate(): Promise<void> {
 		if (gone) return;
 		gone = true;
 		location.reload();
+		// Докато новата страница не е дошла, тази още работи: увиснало зареждане се пуска пак.
+		setInterval(() => location.reload(), 10_000);
 	};
 	const reg = await navigator.serviceWorker?.getRegistration();
 	if (!reg) return reload();
-	navigator.serviceWorker.addEventListener('controllerchange', reload, { once: true });
+	const sw = navigator.serviceWorker;
+	// Презареждане, докато новият още поема, понякога увисва.
+	const taken = async () => {
+		for (let i = 0; sw.controller?.state !== 'activated' && i < 30; i++) await wait(100);
+		reload();
+	};
+	sw.addEventListener('controllerchange', () => void taken(), { once: true });
 	await Promise.race([reg.update().catch(() => {}), wait(15_000)]);
-	const next = reg.waiting ?? reg.installing;
+	// Първо тази, която се сваля: чакащата може да е по-старо издание, което телефонът е пропуснал.
+	const next = reg.installing ?? reg.waiting;
 	if (!next) return reload();
 
 	// Файловете се свалят; на бавен телефон може да отнеме време.
@@ -28,6 +37,7 @@ export async function applyUpdate(): Promise<void> {
 		next.postMessage('skip-waiting');
 		await wait(1000);
 	}
+	for (let i = 0; next.state === 'activating' && i < 50; i++) await wait(100);
 	// activated: друг раздел вече го е пуснал; redundant: файловете не са се свалили докрай.
 	if (next.state === 'installed') await dropSaved();
 	reload();

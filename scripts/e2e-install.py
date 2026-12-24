@@ -150,6 +150,13 @@ class Mac:
     cut = lambda self: sh('pkill', '-9', '-f', 'host.ts obnovi sega')[0] == 0
 
 
+def crashed(kind, e, tb):
+    """Грешка в самата проба също се вижда в GitHub без лога."""
+    import traceback
+    ok('пробата стига докрай', False, ''.join(traceback.format_exception(kind, e, tb))[-3000:])
+
+
+sys.excepthook = crashed
 os_ = {'Windows': Windows, 'Linux': Linux, 'Darwin': Mac}[platform.system()]()
 cmd = lambda *a, **k: sh(*os_.CMD, *a, **k)
 
@@ -404,15 +411,24 @@ ok(f'след прекъсване обновяването довършва с�
 ok('човекът е още вътре, мрежата и настройките са същите', keep() and login(), text(os_.SETTINGS) + str(ask('/api/session')))
 out = asked[0].communicate(timeout=60)[0].decode('utf-8', 'replace')
 ok('командата „obnovi“ казва какво става', asked[0].returncode == 0 and ('Готово: версия 98.1.0' in out or 'продължава само' in out), out)
+if platform.system() == 'Linux':
+    c, o = sh('dpkg', '--audit')
+    ok('и системата за пакети не остава прекъсната', c == 0 and not o.strip(), o)
 v = ask('/api/update')
 ok('на екрана пише „Готово“ и няма друга нова', (v.get('state') or {}).get('step') == 'done' and v.get('next') is None, v)
 before = [x for x in os.listdir(os.path.join(os_.DATA, 'backups')) if x.startswith('predi-')]
 ok('копията отпреди обновяването са запазени', 1 <= len(before) <= 5, before)
 left = sorted(os.listdir(os_.UPD))
 ok('не остават излишни инсталатори', sum(NAME in x for x in left) == 1 and any(x.startswith('98.1.0') for x in left), left)
+
+# Още едно, без произшествия: колко време сградата остава без сървър.
+publish('98.2.0', (NEXT / 'good2' / NAME).read_bytes())
+offered('98.2.0')
+fine, got, gap = update('98.2.0')
+ok(f'обикновено обновяване ({gap:.0f} сек. без сървър)', fine and state()['step'] == 'done' and version() == '98.2.0' and keep(), f'{got} {ulog()}')
 c, o = cmd('obnovi', timeout=200)
 wait(lambda: not os.path.exists(os.path.join(os_.UPD, 'nedovarsheno')), 60)
-ok('последната версия не се слага пак', c == 0 and version() == '98.1.0' and (platform.system() == 'Windows' or 'Имате последната' in o), o + ulog())
+ok('последната версия не се слага пак', c == 0 and version() == '98.2.0' and (platform.system() == 'Windows' or 'Имате последната' in o), o + ulog())
 
 # ── Махане ──
 c, o = os_.uninstall()

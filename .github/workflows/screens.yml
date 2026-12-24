@@ -57,7 +57,7 @@ jobs:
         if: matrix.engine == 'chromium'
         run: python3 scripts/e2e-roles.py /tmp/site
       - name: Излиза нова версия — какво виждат управителят и отворените телефони
-        run: python3 scripts/e2e-update.py ${{ matrix.engine }} snimki-versia
+        run: for i in 1 2 3; do UPDATE_WORK=/tmp/izdania python3 scripts/e2e-update.py ${{ matrix.engine }} snimki-versia || exit 1; done
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

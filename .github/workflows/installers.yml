@@ -60,9 +60,9 @@ jobs:
           Copy-Item packages\windows\domovapp.cmd packages\windows\stage
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /O"$PWD\out" packages\windows\domovapp.iss
           if ($LASTEXITCODE) { exit 1 }
-      - name: Две измислени следващи издания, добро и счупено
+      - name: Измислени следващи издания, две добри и едно счупено
         run: |
-          foreach ($e in @(@('good', '98.1.0'), @('bad', '98.0.3', 'schupena'))) {
+          foreach ($e in @(@('good', '98.1.0'), @('good2', '98.2.0'), @('bad', '98.0.3', 'schupena'))) {
             node scripts/pack-next.mjs packages/windows/stage $e[1] $e[2]
             $env:DOMOVAPP_VERSION = $e[1]
             & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /O"$PWD\next\$($e[0])" packages\windows\domovapp.iss
@@ -97,9 +97,10 @@ jobs:
           name: build
           path: build
       - run: node scripts/pack-server.mjs /tmp/stage && packages/linux/build.sh /tmp/stage "$DEB" && dpkg-deb --info "$DEB"
-      - name: Две измислени следващи издания, добро и счупено
+      - name: Измислени следващи издания, две добри и едно счупено
         run: |
           node scripts/pack-next.mjs /tmp/stage 98.1.0 && packages/linux/build.sh /tmp/stage "next/good/$(basename "$DEB")"
+          node scripts/pack-next.mjs /tmp/stage 98.2.0 && packages/linux/build.sh /tmp/stage "next/good2/$(basename "$DEB")"
           node scripts/pack-next.mjs /tmp/stage 98.0.3 schupena && packages/linux/build.sh /tmp/stage "next/bad/$(basename "$DEB")"
       - run: sudo python3 scripts/e2e-install.py "$DEB"
       - name: Слага се и на чист Debian 12 и Ubuntu 22.04
@@ -140,9 +141,10 @@ jobs:
           lipo -create "node-$V-darwin-arm64/bin/node" "node-$V-darwin-x64/bin/node" -output both/bin/node
           codesign --verify --all-architectures both/bin/node && lipo -info both/bin/node
       - run: node scripts/pack-server.mjs /tmp/stage /tmp/n/both/bin/node && packages/mac/build.sh /tmp/stage out/Domovapp-Server-Mac.pkg && ls -la out
-      - name: Две измислени следващи издания, добро и счупено
+      - name: Измислени следващи издания, две добри и едно счупено
         run: |
           node scripts/pack-next.mjs /tmp/stage 98.1.0 && packages/mac/build.sh /tmp/stage next/good/Domovapp-Server-Mac.pkg
+          node scripts/pack-next.mjs /tmp/stage 98.2.0 && packages/mac/build.sh /tmp/stage next/good2/Domovapp-Server-Mac.pkg
           node scripts/pack-next.mjs /tmp/stage 98.0.3 schupena && packages/mac/build.sh /tmp/stage next/bad/Domovapp-Server-Mac.pkg
       - uses: actions/upload-artifact@v4
         with:

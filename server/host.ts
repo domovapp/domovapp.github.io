@@ -284,6 +284,17 @@ function machine(): Machine {
 				run([0], 'apt-get', 'install', '-y', '--reinstall', '--allow-downgrades', '-o', 'DPkg::Lock::Timeout=600', file);
 			}
 		},
+		onDisk() {
+			try {
+				return versionAt(readState()?.app ?? app);
+			} catch {
+				return null;
+			}
+		},
+		settle() {
+			// Иначе apt отказва всяко следващо инсталиране на този компютър.
+			if (!win && !mac) run([0], 'dpkg', '--configure', '-a');
+		},
 		async alive(seconds, want) {
 			let seen: string | null = null;
 			for (let i = 0; i < seconds; i++) {

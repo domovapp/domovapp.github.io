@@ -41,7 +41,7 @@
 	/** Телефонът държи приложението заспало с часове и часовникът му спира: пита се и при всяко връщане в него (RG-115). */
 	let asked = 0;
 	function fresh(sure = false) {
-		if (updated.current || (!sure && (document.hidden || Date.now() - asked < 30_000))) return;
+		if (updated.current || (!sure && (document.hidden || Date.now() - asked < 10_000))) return;
 		asked = Date.now();
 		updated.check().catch(() => {});
 	}

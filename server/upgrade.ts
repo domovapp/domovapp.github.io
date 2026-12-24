@@ -42,8 +42,12 @@ export interface Machine {
 	/** Копие на цялата база при спрян сървър. */
 	archive(): string;
 	restore(file: string): void;
-	/** Хвърля, ако инсталаторът е отказал: тогава той сам е върнал файловете. */
+	/** Хвърля, ако инсталаторът каже, че не е станало. */
 	install(file: string): void;
+	/** Версията на файловете на диска. */
+	onDisk(): string | null;
+	/** Прекъснат от спрян ток инсталатор, чиято версия вече работи: оправя каквото е останало недовършено в системата. */
+	settle(): void;
 	/** Версията, която отговаря; чака до толкова секунди. want: чака точно нея. */
 	alive(seconds: number, want?: string): Promise<string | null>;
 	pause(seconds: number): Promise<void>;
@@ -98,8 +102,18 @@ export async function apply(m: Machine): Promise<State | null> {
 		m.write((s = { ...s, ...x, at: now() }));
 		m.log(`${s.step} ${s.from} → ${s.to}${s.error ? `: ${s.error}` : ''}`);
 	};
-	/** Отговаря и след десетина секунди още отговаря: версия, която пада скоро след пускането, не минава. */
-	const steady = async (want: string) => (await m.alive(180, want)) === want && (await m.pause(10), await m.alive(10, want)) === want;
+	/**
+	 * Отговаря и след десетина секунди още отговаря: версия, която пада скоро след пускането, не минава. Новата се чака по-кратко,
+	 * защото дотогава сградата е без сървър, а инсталаторът вече я е чакал една минута.
+	 */
+	const steady = async (want: string) => (await m.alive(want === s.to ? 60 : 180, want)) === want && (await m.pause(10), await m.alive(10, want)) === want;
+	const settle = () => {
+		try {
+			m.settle();
+		} catch (e) {
+			m.log(message(e));
+		}
+	};
 	const end = (x: Partial<State>) => {
 		save(x);
 		m.tidy(s);
@@ -110,7 +124,10 @@ export async function apply(m: Machine): Promise<State | null> {
 	if (s.step === 'install') {
 		// tries > 0: предишният опит е прекъснат, например от спрян ток. Първо гледаме какво работи.
 		const running = s.tries ? await m.alive(60) : s.from;
-		if (running === s.to && (await steady(s.to))) return end({ step: 'done', error: undefined });
+		if (running === s.to) {
+			settle();
+			if (await steady(s.to)) return end({ step: 'done', error: undefined });
+		}
 		let error = w.interrupted;
 		if ((s.tries ?? 0) < 2) {
 			// Щом предишната работи, след старото копие може да е записано още нещо: копието се прави наново.
@@ -136,8 +153,9 @@ export async function apply(m: Machine): Promise<State | null> {
 				error = w.silent(s.to);
 			} catch (e) {
 				m.log(message(e));
-				refused = true;
-				error = w.refused;
+				// На Mac инсталаторът се оплаква и когато е сложил файловете, но сървърът не е тръгнал.
+				refused = m.onDisk() === s.from;
+				error = refused ? w.refused : w.silent(s.to);
 			}
 		}
 		save({ step: 'back', error, tries: 0 });
@@ -149,16 +167,16 @@ export async function apply(m: Machine): Promise<State | null> {
 	// Два неуспешни опита стигат. Прекъснатите от спрян ток не се броят за неуспех, но и те имат край.
 	for (let failed = 0; failed < 2 && (s.tries ?? 0) < 10; failed++) {
 		// Щом предишната работи, хората записват в нея: нито базата, нито файловете се пипат повече.
-		if ((await m.alive(wait)) === s.from && (await steady(s.from))) {
-			ok = true;
-			break;
+		if ((await m.alive(wait)) === s.from) {
+			if (first.step === 'back') settle();
+			if ((ok = await steady(s.from))) break;
 		}
 		wait = 5;
 		save({ tries: (s.tries ?? 0) + 1 });
 		try {
 			m.stop();
 			if (s.archive) m.restore(s.archive);
-			// Отказалият инсталатор не е сменил файловете: стига да се пусне пак.
+			// Инсталаторът е отказал и файловете са същите: стига да се пусне пак.
 			if (refused) {
 				refused = false;
 				try {

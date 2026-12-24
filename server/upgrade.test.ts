@@ -30,8 +30,10 @@ class Computer {
 	steps = 0;
 	log: string[] = [];
 
-	/** good; dead: не тръгва; fades: тръгва и пада; refused: инсталаторът отказва; same: казва, че е готов, а нищо не е сменил. */
-	kind: 'good' | 'dead' | 'fades' | 'refused' | 'same';
+	/** good; dead: не тръгва; fades: тръгва и пада; refused: инсталаторът отказва; same: казва, че е готов, а нищо не е сменил; grumbles: сменя файловете, версията не тръгва и инсталаторът дава грешка. */
+	kind: 'good' | 'dead' | 'fades' | 'refused' | 'same' | 'grumbles';
+	/** Инсталаторът е прекъснат и системата още го чака. */
+	half = false;
 	/** Преди кои стъпки спира токът. */
 	cuts: number[];
 	constructor(kind: Computer['kind'], cuts: number[] = []) {
@@ -58,7 +60,7 @@ class Computer {
 		this.running = null;
 		if (this.disk === NEW) this.db.schema = 2;
 		if (this.disk === OLD && this.db.schema === 1) this.running = OLD;
-		if (this.disk === NEW && this.kind !== 'dead') this.running = NEW;
+		if (this.disk === NEW && this.kind !== 'dead' && this.kind !== 'grumbles') this.running = NEW;
 		if (this.kind !== 'fades' || this.running === OLD) this.use();
 	}
 	machine(): Machine {
@@ -100,11 +102,19 @@ class Computer {
 				if (v === NEW && this.kind === 'same') return this.launch();
 				this.running = null;
 				this.disk = null;
+				this.half = true;
 				this.tick('по средата на файловете');
 				this.disk = v;
 				this.tick('файловете са сложени');
 				this.launch();
 				this.tick('инсталаторът свърши');
+				this.half = false;
+				if (v === NEW && this.kind === 'grumbles') throw new Error('сървърът не тръгна');
+			},
+			onDisk: () => this.disk,
+			settle: () => {
+				this.tick('довършва');
+				this.half = false;
 			},
 			alive: async () => this.running,
 			pause: async () => {
@@ -149,11 +159,11 @@ describe('обновяване (RG-113, RG-114)', () => {
 		expect(c.log.indexOf('копие')).toBeGreaterThan(c.log.indexOf('спира'));
 	});
 
-	it.each(['dead', 'refused', 'same'] as const)('лоша версия (%s): връща се старата с всички записи', async (kind) => {
+	it.each(['dead', 'refused', 'same', 'grumbles'] as const)('лоша версия (%s): връща се старата с всички записи', async (kind) => {
 		const { c } = await steps(kind);
 		expect(c.state).toMatchObject({ step: 'failed', from: OLD, to: NEW });
 		expect(c.state?.down).toBeUndefined();
-		expect(c.state?.error).toBeTruthy();
+		expect(c.state?.error).toContain(kind === 'refused' ? 'отказа' : 'не тръгна');
 		expect([c.running, c.disk, c.db.schema]).toEqual([OLD, OLD, 1]);
 		expect(c.db.rows).toBe(c.promised);
 	});
@@ -170,7 +180,7 @@ describe('обновяване (RG-113, RG-114)', () => {
 
 	it('спрян ток преди всяка стъпка, веднъж и два пъти: накрая винаги работи и нищо записано не липсва', async () => {
 		let n = 0;
-		for (const kind of ['good', 'dead', 'refused', 'same'] as const) {
+		for (const kind of ['good', 'dead', 'refused', 'same', 'grumbles'] as const) {
 			const total = (await steps(kind)).n;
 			for (let a = 0; a < total; a++)
 				for (let b = a; b < total + 14; b++) {
@@ -179,6 +189,7 @@ describe('обновяване (RG-113, RG-114)', () => {
 					const where = `${kind} ${a} ${b}: ${c.log.join(', ')}`;
 					expect(c.running, where).toBe(c.state?.step === 'done' ? NEW : OLD);
 					expect(c.db.rows, where).toBe(c.promised);
+					expect(c.half, where).toBe(false);
 					expect(c.state?.down, where).toBeUndefined();
 					if (kind === 'good' && a === b) expect(c.state?.step, where).toBe('done');
 					if (kind !== 'good') expect(c.state?.step, where).toBe('failed');

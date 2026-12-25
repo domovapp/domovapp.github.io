@@ -44,7 +44,10 @@ const MIGRATIONS = [
 	ALTER TABLE unit_codes ADD COLUMN temp INTEGER NOT NULL DEFAULT 0;`,
 	// Съсед иска промяна на данните за имота си (v0.17). Вътре може да има телефон, затова стои извън историята.
 	`CREATE TABLE asks (id INTEGER PRIMARY KEY, book TEXT NOT NULL, unit TEXT NOT NULL, user TEXT NOT NULL, at TEXT NOT NULL, data TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'wait', reason TEXT, done TEXT) STRICT;
-	CREATE INDEX asks_book ON asks (book, state);`
+	CREATE INDEX asks_book ON asks (book, state);`,
+	// Сметки от пощата (v0.17): кои доставчици се четат и какво чака домоуправителя.
+	`CREATE TABLE senders (id INTEGER PRIMARY KEY, book TEXT NOT NULL, email TEXT NOT NULL, has TEXT NOT NULL DEFAULT '', category TEXT NOT NULL, scope TEXT NOT NULL, iban TEXT, box INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0, last TEXT, skipped INTEGER NOT NULL DEFAULT 0) STRICT;
+	CREATE TABLE bills (id INTEGER PRIMARY KEY, book TEXT NOT NULL, key TEXT NOT NULL, sender INTEGER NOT NULL, at TEXT NOT NULL, data TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'wait', done TEXT, UNIQUE (book, key)) STRICT;`
 ];
 
 /** Достъпът важи: не е спрян и срокът на заместника не е минал. */
@@ -97,6 +100,32 @@ export interface AskRow {
 	data: string;
 	state: 'wait' | 'yes' | 'no';
 	reason: string | null;
+}
+export interface SenderRow {
+	id: number;
+	book: string;
+	/** Адрес или цял домейн: „@example.com“. */
+	email: string;
+	/** Само писма, в които пише това: клиентски номер, когато от един адрес идват няколко сметки. */
+	has: string;
+	category: string;
+	scope: string;
+	/** Сметката от последната потвърдена фактура. */
+	iban: string | null;
+	/** Докъде е прочетено: номерацията на кутията и последното писмо. */
+	box: number;
+	seen: number;
+	last: string | null;
+	skipped: number;
+}
+export interface BillRow {
+	id: number;
+	book: string;
+	key: string;
+	sender: number;
+	at: string;
+	data: string;
+	state: 'wait' | 'yes' | 'no';
 }
 export interface Outgoing {
 	id: number;
@@ -365,6 +394,29 @@ export class Store {
 	decideAsk(id: number, ok: boolean, data: string, reason: string | null): void {
 		this.run('UPDATE asks SET state = ?, data = ?, reason = ?, done = ? WHERE id = ?', ok ? 'yes' : 'no', data, reason, now(), id);
 	}
+	// ── Сметки от пощата (RG-139) ──
+	senders = (book: string) => this.all<SenderRow>('SELECT * FROM senders WHERE book = ? ORDER BY id', book);
+	/** Нов доставчик или промяна. При промяна пощата се чете пак отначало: вече решените писма не се връщат. */
+	saveSender(book: string, id: number | null, s: { email: string; has: string; category: string; scope: string }): void {
+		if (id === null) this.run('INSERT INTO senders (book, email, has, category, scope) VALUES (?, ?, ?, ?, ?)', book, s.email, s.has, s.category, s.scope);
+		else this.run('UPDATE senders SET email = ?, has = ?, category = ?, scope = ?, box = 0, seen = 0, skipped = 0, iban = CASE WHEN email = ?1 THEN iban END WHERE id = ? AND book = ?', s.email, s.has, s.category, s.scope, id, book);
+	}
+	dropSender(book: string, id: number): void {
+		this.run("DELETE FROM bills WHERE book = ? AND sender = ? AND state = 'wait'", book, id);
+		this.run('DELETE FROM senders WHERE book = ? AND id = ?', book, id);
+	}
+	readTo = (id: number, box: number, seen: number, last: string | null, skipped: number) => this.run('UPDATE senders SET box = ?, seen = ?, last = coalesce(?, last), skipped = skipped + ? WHERE id = ?', box, seen, last, skipped, id);
+	/** false — писмото вече е било тук. */
+	addBill = (book: string, key: string, sender: number, at: string, data: string) => this.run('INSERT OR IGNORE INTO bills (book, key, sender, at, data) VALUES (?, ?, ?, ?, ?)', book, key, sender, at, data).changes === 1;
+	hasBill = (book: string, key: string) => !!this.one('SELECT 1 FROM bills WHERE book = ? AND key = ?', book, key);
+	bills = (book: string) => this.all<BillRow>("SELECT * FROM bills WHERE book = ? AND state = 'wait' ORDER BY at, id", book);
+	bill = (book: string, id: number) => this.one<BillRow>("SELECT * FROM bills WHERE book = ? AND id = ? AND state = 'wait'", book, id);
+	/** Решено: от писмото остава само отпечатъкът, за да не се предложи пак. */
+	decideBill(b: BillRow, ok: boolean, iban?: string): void {
+		this.run("UPDATE bills SET state = ?, data = '{}', done = ? WHERE id = ?", ok ? 'yes' : 'no', now(), b.id);
+		if (ok && iban) this.run('UPDATE senders SET iban = ? WHERE id = ?', iban, b.sender);
+	}
+
 	/** Имотът е на друг: достъпът на досегашните съседи, кодовете и чакащите връзки за него спират. Връща колко души са били. */
 	freeUnit(book: string, unit: string): number {
 		const like = `%${JSON.stringify(unit)}%`;

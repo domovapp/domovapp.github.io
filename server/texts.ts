@@ -55,6 +55,13 @@ export const say = {
 	askGone: 'Искането вече е решено или е оттеглено.',
 	askLog: (unit: string, x: { residents?: number; kidsUnder6?: number; pets?: number; contact: boolean }, from: string) =>
 		`${unit}: ${[x.residents !== undefined && `живущи → ${x.residents}`, x.kidsUnder6 !== undefined && `деца под 6 г. → ${x.kidsUnder6}`, x.pets !== undefined && `животни → ${x.pets}`, x.contact && 'нов контакт'].filter(Boolean).join(', ')}, по искане на съседа${x.residents !== undefined || x.kidsUnder6 !== undefined || x.pets !== undefined ? `, от ${from}` : ''}`,
+	bills: {
+		noMailbox: 'Първо настройте пощата на сградата.',
+		badSender: 'Напишете адреса, от който идват сметките, напр. faktura@example.com, или цял домейн: @example.com.',
+		needCategory: 'Изберете към коя категория са сметките.',
+		noBox: (host: string, why: string) => `Пощата не може да се чете през ${host}: ${why}`,
+		notSaved: 'Сметката още не е записана в книгата.'
+	},
 	mail: {
 		badHost: 'Проверете адреса и порта на пощенския сървър.',
 		login: 'Пощата отказа вход. Проверете адреса и паролата. За Gmail трябва парола за приложение, а не обикновената.',
@@ -126,6 +133,8 @@ export const say = {
 		ahead: (sum: string) => `платено напред ${sum}`,
 		even: 'всичко е платено',
 		seeReport: 'Виж отчета',
+		bills: (n: number) => (n === 1 ? 'Дойде сметка по пощата' : `Дойдоха ${n} сметки по пощата`),
+		billsBody: 'Проверете сумата и я запишете.',
 		issue: (title: string, unit: string) => `Сигнал от ${unit}: ${title}`,
 		issueBody: 'Отворете го, за да отговорите.',
 		issueState: { new: 'Сигналът ви е приет', work: 'Работи се по сигнала ви', done: 'Оправено е' },
@@ -133,6 +142,9 @@ export const say = {
 	},
 	log: {
 		mailFailed: (why: string) => `Имейл не тръгна: ${why}`,
+		billBox: (why: string) => `Пощата за сметки не се чете: ${why}`,
+		sender: (email: string) => `Сметки по пощата: чете се ${email}`,
+		senderGone: (email: string) => `Сметки по пощата: вече не се чете ${email}`,
 		pushFailed: (why: string) => `Известие не тръгна: ${why}`,
 		badNote: 'Грешен код от бележка',
 		asked: (unit: string) => `Искане за промяна на данните: ${unit}`,

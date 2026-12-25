@@ -45,7 +45,10 @@
 	let asks = $state(0);
 	onMount(() => {
 		if (SERVER && store.rec) api<unknown[]>('GET', `books/${encodeURIComponent(store.rec.id)}/asks`).then((l) => (asks = l.length), () => undefined);
+		if (SERVER && store.rec) api<{ list: unknown[] }>('GET', `books/${encodeURIComponent(store.rec.id)}/bills`).then((b) => (bills = b.list.length), () => undefined);
 	});
+	/** Сметки от доставчици, дошли по пощата (RG-139). */
+	let bills = $state(0);
 	const fresh = $derived(book.issues.filter((i) => i.state === 'new').length);
 	/** Договор или застраховка, които изтичат до месец. */
 	const ending = $derived(book.docs.filter((d) => d.until && d.until >= todayIso() && d.until <= todayIso(new Date(Date.now() + 30 * 864e5))));
@@ -74,6 +77,7 @@
 
 {#if fresh}<p class="notice warn"><a href={resolve('/app/issues')}>{t.issues.dash(fresh)}</a></p>{/if}
 {#if asks}<p class="notice warn"><a href="{resolve('/app/neighbors')}#iskania">{t.folk.asksDash(asks)}</a></p>{/if}
+{#if bills}<p class="notice warn"><a href="{resolve('/app/expenses')}#poshta">{t.bills.dash(bills)}</a></p>{/if}
 {#each ending as d (d.id)}<p class="notice warn"><a href={resolve('/app/documents')}>{t.docs.ending(d.title, dateBg(d.until!))}</a></p>{/each}
 {#each meet as x (x.id)}<p class={['notice', x.warn && 'warn']}><a href="{resolve('/app/assembly')}?id={x.id}">{x.text}</a></p>{/each}
 {#if polls}<p class="notice"><a href={resolve('/app/news')}>{t.news.dash(polls)}</a></p>{/if}

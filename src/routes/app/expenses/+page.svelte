@@ -11,6 +11,7 @@
 	import { SERVER } from '#lib/store/remote.ts';
 	import { t } from '#lib/texts/index.ts';
 	import { sendMonth } from '#lib/ui/month.ts';
+	import Bills from '#lib/ui/Bills.svelte';
 	import CategoryForm from '#lib/ui/CategoryForm.svelte';
 	import FileLinks from '#lib/ui/FileLinks.svelte';
 	import FilePicker from '#lib/ui/FilePicker.svelte';
@@ -222,6 +223,8 @@
 	</div>
 
 	{#if err}<p class="notice err">{err}</p>{:else if msg}<p class="notice">{msg}</p>{/if}
+
+	{#if SERVER && store.rec}<Bills {book} id={store.rec.id} canEdit={store.canEdit} {scopes} onmonth={(m) => (month = m)} />{/if}
 
 	{#if waiting.length}
 		<section class="card stack">

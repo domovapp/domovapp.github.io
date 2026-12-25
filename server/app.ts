@@ -15,6 +15,7 @@ import type { Book, OwnerChange } from '../src/lib/core/types.ts';
 import { attach, detach, extract, type People } from '../src/lib/store/people.ts';
 import { checkPassword, hashPassword, Limiter, MIN_PASSWORD, otpSecret, otpStep, otpUri, setupCode } from './auth.ts';
 import { newId, Store, type Role, type User } from './db.ts';
+import { bills } from './bills.ts';
 import { FileOut, Files, TextOut } from './files.ts';
 import { residents } from './residents.ts';
 import { say } from './texts.ts';
@@ -253,6 +254,8 @@ export function createApp(o: Options) {
 		cache.set(id, { rev: row.rev + 1, book, n: n + items.length });
 	}
 	const social = residents({ store, vault, url: o.url, fail: (s, m) => new Fail(s, m), need: (c) => need(c as Ctx), needAdmin: (c) => needAdmin(c as Ctx), access: (c, b, w) => access(c as Ctx, b, w), bookNow, append, enter: (c, u, d) => enter(c as Ctx, u, d), me, second: (c, u) => second(c as Ctx, u), note: (c, ...a) => note(c as Ctx, ...a), members: (id) => members(id) });
+
+	const invoices = bills(social.kit, social.billsWait);
 
 	type Handler = (c: Ctx, id: string, sub: string) => unknown | Promise<unknown>;
 	const routes: Record<string, Handler> = {
@@ -661,7 +664,8 @@ export function createApp(o: Options) {
 			note(c, 'role', say.log.cleared, undefined, true);
 			return {};
 		},
-		...(social.routes as Record<string, Handler>)
+		...(social.routes as Record<string, Handler>),
+		...(invoices.routes as Record<string, Handler>)
 	};
 
 	/** Същият файл като „Изтегли архив“ в приложението. */
@@ -812,10 +816,15 @@ export function createApp(o: Options) {
 		archiveOf,
 		/** За нощния архив: ненужните файлове се махат, новите се копират на второто място. */
 		keepFiles(extra?: string, keep = 30) {
-			for (const id of store.bookIds()) vault.sweep(id, new Set(usedFiles(bookNow(id).book).keys()));
+			for (const id of store.bookIds()) vault.sweep(id, new Set([...usedFiles(bookNow(id).book).keys(), ...invoices.files(id).map(fileKey)]));
 			if (extra) vault.copyTo(extra, keep);
 		},
-		tick: social.tick,
+		tick: (now?: Date) => {
+			social.tick(now);
+			invoices.tick();
+		},
+		/** За тестовете: чете пощата веднага. */
+		checkBills: invoices.check,
 		updates,
 		/** Нощното обновяване, ако е включено. */
 		async tickUpdate() {

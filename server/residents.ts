@@ -163,7 +163,7 @@ export function residents(k: Kit) {
 					.finally(() => pending.delete(job));
 				pending.add(job);
 			}
-			if (u.email && u.mail && mailSettings()) store.queue({ to: u.email, subject: `${row.name}: ${x.title}`, ...letter({ house: row.name, title: x.title, text: x.mail, button: x.button, url: link, foot: say.letter.newsFoot }) } as { to: string; subject: string; text: string; html?: string });
+			if (x.mail && u.email && u.mail && mailSettings()) store.queue({ to: u.email, subject: `${row.name}: ${x.title}`, ...letter({ house: row.name, title: x.title, text: x.mail, button: x.button, url: link, foot: say.letter.newsFoot }) } as { to: string; subject: string; text: string; html?: string });
 		}
 		flush();
 	}
@@ -826,6 +826,9 @@ export function residents(k: Kit) {
 
 	return {
 		routes,
+		kit: k,
+		/** Дошли са сметки от доставчици: само известие на телефона, защото имейлът вече е в пощата. */
+		billsWait: (id: string, n: number) => send(id, { title: say.letter.bills(n), body: say.letter.billsBody, mail: '', button: say.letter.open, path: '/app/expenses', tag: `bills-${id}` }, managers(id)),
 		MAX_PHOTO,
 		mailWorks: () => !!mailSettings() && !!home(),
 		announce,

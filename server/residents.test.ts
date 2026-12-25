@@ -1,6 +1,6 @@
 /** Съседите през истински HTTP и истинска (местна) поща: RG-77…RG-81. */
 import { createDecipheriv, createECDH, createPublicKey, hkdfSync, verify } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, rmSync, utimesSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -305,6 +305,173 @@ describe('вход на съседа (RG-77)', () => {
 		expect((await both.get('home/es-1')).body.book.units.map((u: { number: string }) => u.number)).toEqual(['3', '4']);
 		for (let i = 1; i < 5; i++) expect((await browser().post('claim', { code, phone: `08884444${i}0`, pin: '4826' })).status).toBe(200);
 		expect((await browser().post('claim', { code, phone: '0888555555', pin: '4826' })).status).toBe(403);
+	});
+	it('„Да, това съм аз“: влиза без телефон и ПИН; второ устройство е в същия профил, а наемателят — в свой (RG-125)', async () => {
+		const a = await manager(false);
+		const { notes } = (await a.post('books/es-1/notes')).body as { notes: Array<{ units: string[]; code: string }> };
+		const { code } = notes.find((x) => x.units.includes(unit('1')))!;
+		const b = browser();
+		const me = (await b.post('claim', { code, device: true })).body.user;
+		expect(me).toMatchObject({ name: 'Ап. 1, гараж Г1', email: null, manages: false, resident: true });
+		expect((await b.get('home')).body).toMatchObject({ noticed: true, phone: null, email: null });
+		expect((await b.get('home/es-1')).body.book.units).toHaveLength(2);
+		const c = browser();
+		expect((await c.post('claim', { code, device: true })).body.user.id).toBe(me.id);
+		const d = browser();
+		expect((await d.post('claim', { code, device: true, kind: 'tenant' })).body.user.id).not.toBe(me.id);
+		expect((await d.get('home/es-1')).body.votes).toBe(false);
+		expect((await b.get('home/es-1')).body.votes).toBe(true);
+		const list = (await a.get('books/es-1/residents')).body.list as Array<{ user: string; devices: number; kind: string }>;
+		expect(list.map((r) => [r.kind, r.devices])).toEqual([['owner', 2], ['owner', 2], ['tenant', 1], ['tenant', 1]]);
+		// Вече влязъл със същата бележка: не се брои, не се трупат сесии и не се пита пак.
+		expect((await b.post('note', { code })).body.mine).toBe(true);
+		for (let i = 0; i < 6; i++) expect((await b.post('claim', { code, device: true })).status).toBe(200);
+		expect((app.store.db.prepare('SELECT count(*) n FROM sessions WHERE user = ?').get(me.id) as { n: number }).n).toBe(2);
+		expect((await browser().post('claim', { code, device: true })).status).toBe(200);
+		expect((await browser().post('claim', { code, device: true })).status).toBe(200);
+		expect((await browser().post('claim', { code, device: true })).status).toBe(403);
+		// Входът се помни 180 дни.
+		const days = (app.store.db.prepare('SELECT max(expires) e FROM sessions WHERE user = ?').get(me.id) as { e: number }).e - Date.now();
+		expect(Math.round(days / 864e5)).toBe(180);
+	});
+	it('бележка не отваря личен профил, чужди имоти и книгата; шест устройства наведнъж са пет (RG-125)', async () => {
+		const a = await manager(false);
+		const note = async (no: string) => (await a.post('books/es-1/notes', { units: [unit(no)] })).body.notes[0].code as string;
+		const code = await note('3');
+		const b = browser();
+		const first = (await b.post('claim', { code, device: true })).body.user.id;
+		// Щом си сложи телефон и ПИН, профилът е личен: бележката вече не води в него.
+		expect((await b.post('me/pin', { phone: '0888333333', pin: '4826' })).status).toBe(200);
+		const c = browser();
+		expect((await c.post('claim', { code, device: true })).body.user.id).not.toBe(first);
+		expect((await c.get('home')).body.phone).toBeNull();
+		expect((await browser().post('pin', { phone: '0888333333', pin: '4826' })).body.user.id).toBe(first);
+		// Профил с още един имот не се отваря с бележката само за единия.
+		const four = await note('4');
+		expect((await c.post('claim', { code: four })).status).toBe(200);
+		expect((await c.get('home/es-1')).body.book.units).toHaveLength(2);
+		const d = browser();
+		await d.post('claim', { code: four, device: true });
+		expect((await d.get('home/es-1')).body.book.units.map((u: { number: string }) => u.number)).toEqual(['4']);
+		for (const p of ['books/es-1', 'books/es-1/residents', `books/es-1/as?u=${unit('3')}`, `books/es-1/asreport?u=${unit('3')}`]) expect((await d.get(p)).status).toBe(404);
+		expect((await d.post('books/es-1/notes', { units: [unit('4')], temp: true })).status).toBe(404);
+		const two = await note('2');
+		const all = await Promise.all(Array.from({ length: 6 }, () => browser().post('claim', { code: two, device: true })));
+		expect(all.map((r) => r.status).sort()).toEqual([200, 200, 200, 200, 200, 403]);
+	});
+	it('чужд, изтекъл, спрян и налучкван код не отварят нищо, а кодът не е в лога', async () => {
+		const a = await manager(false);
+		const one = (await a.post('books/es-1/notes', { units: [unit('3')] })).body.notes[0].code as string;
+		expect((await browser().post('claim', { code: 'ABCD-EFGH', device: true })).status).toBe(403);
+		const two = (await a.post('books/es-1/notes', { units: [unit('3')] })).body.notes[0].code as string;
+		expect((await browser().post('claim', { code: one, device: true })).status).toBe(403);
+		app.store.db.exec('UPDATE unit_codes SET expires = 1');
+		expect((await browser().post('claim', { code: two, device: true })).status).toBe(403);
+		for (let i = 0; i < 20; i++) await browser().post('claim', { code: `ABCD-EF${i + 10}`, device: true });
+		expect((await browser().post('claim', { code: two, device: true })).status).toBe(429);
+		const log = JSON.stringify(app.store.db.prepare('SELECT * FROM log').all());
+		for (const x of [one, two]) for (const y of [x, x.replace('-', '')]) expect(log).not.toContain(y);
+	});
+	it('изгубен телефон: нова бележка спира досегашните устройства, но не и домоуправителя (RG-126)', async () => {
+		const a = await manager(false);
+		await a.post('books/es-1/mine', { unit: unit('3') });
+		const code = (await a.post('books/es-1/notes', { units: [unit('3')] })).body.notes[0].code as string;
+		const b = browser();
+		const id = (await b.post('claim', { code, device: true })).body.user.id;
+		const other = await neighbour(a, '2', '0888222222');
+		// Обикновената нова бележка спира само стария код.
+		await a.post('books/es-1/notes', { units: [unit('3')] });
+		expect((await b.get('home/es-1')).status).toBe(200);
+		expect((await a.post('books/es-1/notes', { stop: true })).status).toBe(400);
+		const r = (await a.post('books/es-1/notes', { units: [unit('3')], stop: true })).body;
+		expect(r).toMatchObject({ stopped: 1, days: 120 });
+		expect((await b.get('home/es-1')).status).toBe(401);
+		expect((await a.get('books/es-1')).status).toBe(200);
+		expect((await other.get('home/es-1')).status).toBe(200);
+		// С новата бележка човекът е пак в своя профил.
+		expect((await b.post('claim', { code: r.notes[0].code, device: true })).body.user.id).toBe(id);
+	});
+	it('код за малко: 15 минути и не спира дадената бележка (RG-129)', async () => {
+		const a = await manager(false);
+		const code = (await a.post('books/es-1/notes', { units: [unit('3')] })).body.notes[0].code as string;
+		expect((await a.post('books/es-1/notes', { temp: true })).status).toBe(400);
+		const one = (await a.post('books/es-1/notes', { units: [unit('3')], temp: true })).body;
+		expect(one).toMatchObject({ minutes: 15, notes: [{ units: [unit('3')] }] });
+		const two = (await a.post('books/es-1/notes', { units: [unit('3')], temp: true })).body.notes[0].code as string;
+		expect((await browser().post('claim', { code: one.notes[0].code, device: true })).status).toBe(403);
+		const b = browser();
+		expect((await b.post('claim', { code: two, device: true })).status).toBe(200);
+		vi.useFakeTimers({ now: Date.now() + 16 * 60_000, toFake: ['Date'] });
+		try {
+			expect((await browser().post('note', { code: two })).status).toBe(403);
+			expect((await browser().post('claim', { code, device: true })).body.user.id).toBe((await b.get('session')).body.user.id);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+	it('иконата на iPhone: еднократен запис, който отваря същия профил, докато входът в Safari важи (RG-127)', async () => {
+		const a = await manager(false);
+		mkdirSync(join(dir, 'web'));
+		writeFileSync(join(dir, 'web', 'manifest.webmanifest'), JSON.stringify({ name: 'Domovapp', start_url: './start', scope: './', icons: [{ src: 'brand/icon-192.png' }] }));
+		const web = createApp({ data: dir, version: '0.0.1', web: join(dir, 'web') });
+		await new Promise<void>((ok) => web.server.listen(0, '127.0.0.1', ok));
+		const old = base;
+		base = `http://127.0.0.1:${(web.server.address() as AddressInfo).port}`;
+		const icon = async (b: Browser) => ((await b.get('manifest')).body.start_url as string).split('#i-')[1];
+		const code = (await a.post('books/es-1/notes', { units: [unit('3')] })).body.notes[0].code as string;
+		const b = browser();
+		expect((await b.get('manifest')).body).toMatchObject({ start_url: '/start', scope: '/', icons: [{ src: '/brand/icon-192.png' }] });
+		expect(await icon(a)).toBeUndefined();
+		const me = (await b.post('claim', { code, device: true })).body.user;
+		const key = await icon(b);
+		// Още едно питане от телефона не разваля вече сложената икона.
+		const spare = await icon(b);
+		expect((await browser().post('enter', { token: key })).status).toBe(410);
+		const i = browser();
+		expect((await i.post('icon', { token: key })).body.user.id).toBe(me.id);
+		expect((await i.get('home/es-1')).status).toBe(200);
+		expect((await browser().post('icon', { token: key })).status).toBe(410);
+		// Един телефон, макар и с два входа.
+		expect((await a.get('books/es-1/residents')).body.list[0].devices).toBe(1);
+		await b.post('logout');
+		expect((await browser().post('icon', { token: spare })).status).toBe(410);
+		expect((await i.get('home/es-1')).status).toBe(200);
+		expect(JSON.stringify(app.store.db.prepare('SELECT * FROM log').all()) + JSON.stringify(app.store.db.prepare('SELECT * FROM tokens').all())).not.toContain(spare);
+		base = old;
+		web.server.closeAllConnections();
+		await new Promise((ok) => web.server.close(ok));
+		web.store.close();
+	});
+	it('телефонът за съседите: вижда се от тях, но не влиза в историята (RG-128)', async () => {
+		const a = await manager(false);
+		const b = await neighbour(a, '3', '0888333333');
+		expect((await b.get('home/es-1')).body.book.settings.callPhone).toBeUndefined();
+		await ops(a, { t: 'settings', settings: { callPhone: '0888 000 555' } } as Op);
+		expect((await b.get('home/es-1')).body.book.settings.callPhone).toBe('0888 000 555');
+		const { entries: all, people } = (await a.get('books/es-1')).body;
+		expect(JSON.stringify(all)).not.toContain('000 555');
+		expect(people.call).toEqual({ phone: '0888 000 555' });
+		await ops(a, { t: 'settings', settings: { callPhone: '' } } as Op);
+		expect((await b.get('home/es-1')).body.book.settings.callPhone).toBeUndefined();
+	});
+	it('както го вижда съседът: само гледане, същите данни и само за който води или проверява книгата (RG-130)', async () => {
+		const a = await manager(false);
+		const code = (await a.post('books/es-1/notes', { units: [unit('3')] })).body.notes[0].code as string;
+		expect((await a.post('note', { code })).body.as).toEqual({ book: 'es-1', units: [unit('3')] });
+		expect((await a.post('note', { code })).body.debts).toBeUndefined();
+		await ops(a, { t: 'settings', settings: { showDebts: true } } as Op);
+		expect((await browser().post('note', { code })).body.debts).toBe(true);
+		const b = browser();
+		expect((await b.post('note', { code })).body.as).toBeUndefined();
+		await b.post('claim', { code, device: true });
+		const own = (await b.get('home/es-1')).body;
+		expect((await a.get(`books/es-1/as?u=${unit('3')}`)).body).toEqual(own);
+		expect((await a.get(`books/es-1/asreport?u=${unit('3')}`)).body).toEqual((await b.get('home/es-1/report')).body);
+		expect((await a.get('books/es-1/as?u=nqma')).status).toBe(404);
+		expect((await browser().get(`books/es-1/as?u=${unit('3')}`)).status).toBe(401);
+		// Гледането не прави профил и не добавя имот.
+		expect((await a.get('session')).body.user.resident).toBe(false);
+		expect((await a.get('home/es-1')).status).toBe(404);
 	});
 	it('домоуправител не влиза с ПИН, а като съсед се свързва от своя профил', async () => {
 		const a = await manager(false);

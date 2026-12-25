@@ -8,6 +8,7 @@
 	import type { OwnerChange, Unit } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
 	import { SERVER } from '#lib/store/remote.ts';
+	import Access from '#lib/ui/Access.svelte';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
 	import { payOn } from '#lib/core/bank.ts';
 	import { t } from '#lib/texts/index.ts';
@@ -154,6 +155,8 @@
 			<PayInfo {book} units={[unit]} amount={Math.max(0, -balance)} />
 		</section>
 	{/if}
+
+	{#if SERVER && store.rec}<div class="mt">{#key unit.id}<Access {book} id={store.rec.id} {unit} canEdit={store.canEdit} />{/key}</div>{/if}
 
 	<section class="card stack mt">
 		<h2>Имоти на същия собственик</h2>

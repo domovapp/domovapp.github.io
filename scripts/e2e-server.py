@@ -115,7 +115,7 @@ try:
         shot(a, '2b-kod')
         a.unroute('**/api/session')
         a.evaluate("async () => { for (const b of await (await fetch('/api/books')).json()) if (b.name === 'На ръка') await fetch('/api/books/' + b.id, { method: 'DELETE' }); }")
-        a.goto(URL + '/start')
+        a.goto(URL + '/start?all')
         a.get_by_role('button', name='Отвори', exact=True).click()
         a.wait_for_url('**/app')
 
@@ -139,7 +139,6 @@ try:
         ok('ключът от поканата не остава в адреса', '#' not in b.url, b.url)
         b.get_by_label('Нова парола').fill(PASS)
         b.get_by_role('button', name='Запази и влез').click()
-        b.get_by_role('button', name='Отвори', exact=True).click()
         b.wait_for_url('**/app')
         b.get_by_text('Във фонд „Ремонт“').wait_for()
 
@@ -221,7 +220,7 @@ try:
         b.get_by_text('Кодът не е верен').wait_for()
         b.get_by_label('Код от телефона').fill(code(key, 1))
         b.get_by_role('button', name='Влез').click()
-        b.get_by_role('button', name='Отвори', exact=True).wait_for()
+        b.wait_for_url('**/app')
         ok('влиза се само с паролата и кода от телефона', True)
         a.goto(URL + '/app/settings')
         a.get_by_text('втора защита ✓').wait_for()
@@ -261,7 +260,7 @@ try:
         n.goto(link)
         n.get_by_label('Нова парола').fill(PASS)
         n.get_by_role('button', name='Запази и влез').click()
-        n.get_by_role('button', name='Отвори', exact=True).click()
+        n.wait_for_url('**/app')
         n.get_by_role('link', name='Вижте и приемете').click()
         n.get_by_role('heading', name='ви предава управлението').wait_for()
         ok('новият вижда какво получава', n.locator('#predavane').get_by_text('Ключове').count() == 1)
@@ -293,7 +292,7 @@ try:
         c.get_by_label('Имейл').fill('admin@example.com')
         c.get_by_label('Парола', exact=True).fill(PASS)
         c.get_by_role('button', name='Влез').click()
-        c.get_by_role('button', name='Отвори', exact=True).click()
+        c.wait_for_url('**/app')
         c.get_by_text('Във фонд „Ремонт“').wait_for()
         for r in ('/login', '/', '/app', '/app/settings', '/app/table'):
             c.goto(URL + r)

@@ -6,10 +6,12 @@
 	import { api, SERVER } from '#lib/store/remote.ts';
 	import { session } from '#lib/store/session.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
+	import { isLocal, outside } from '#lib/ui/address.ts';
+	import FolkSees, { type Sees } from '#lib/ui/FolkSees.svelte';
 	import { dateBg, unitLabel } from '#lib/ui/labels.ts';
 	import MailSettings from '#lib/ui/MailSettings.svelte';
+	import NoteSheet, { type Note } from '#lib/ui/NoteSheet.svelte';
 	import { printNode } from '#lib/ui/print.ts';
-	import Qr from '#lib/ui/Qr.svelte';
 
 	const f = t.folk;
 	interface Row {
@@ -23,6 +25,7 @@
 		active: boolean;
 		push: boolean;
 		user: string;
+		devices: number;
 	}
 	const book = $derived(store.book!);
 	const canEdit = $derived(store.rec?.role !== 'auditor');
@@ -78,20 +81,19 @@
 
 	// Бележки
 	let onlyNew = $state(true);
-	let notes = $state.raw<Array<{ units: string[]; code: string }>>([]);
+	let notes = $state.raw<Note[]>([]);
 	let sheet = $state<HTMLElement>();
-	const local = SERVER && typeof location !== 'undefined' && /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
+	const local = $derived(SERVER && isLocal(outside()));
 	const makeNotes = () =>
 		guard(async () => {
 			const units = onlyNew ? book.units.filter((u) => !active.has(u.id)).map((u) => u.id) : undefined;
-			notes = (await api<{ notes: typeof notes }>('POST', `${at}/notes`, { units })).notes;
+			notes = (await api<{ notes: Note[] }>('POST', `${at}/notes`, { units })).notes;
 			await tick();
 			if (sheet) printNode(sheet);
 			notes = [];
 		});
-	const label = (ids: string[]) => ids.map((id) => unitLabel(book, book.units.find((u) => u.id === id)!)).join(', ');
-
-	const debts = (on: boolean) => guard(async () => void (err = (await store.run([{ op: { t: 'settings', settings: { showDebts: on || undefined } }, text: f.debtsLog(on) }])) ?? ''));
+	/** В историята влиза само че телефонът е сменен, а не и самият телефон. */
+	const sees = (x: Sees) => guard(async () => void (err = (await store.run([{ op: { t: 'settings', settings: x }, text: 'callPhone' in x ? f.callLog(!!x.callPhone) : f.debtsLog(!!x.showDebts) }])) ?? ''));
 </script>
 
 <svelte:head><title>{f.tab} — Domovapp</title></svelte:head>
@@ -137,15 +139,15 @@
 									<td><strong>{unitLabel(book, u)}</strong></td>
 									<td>{r.name}<br /><span class="muted small">{r.active ? `${f.status.active} ${t.members.since(dateBg(r.since))}` : f.status.invited}</span></td>
 									<td>{#if canEdit}<select class="inp" value={r.kind} onchange={async (e) => { const box = e.currentTarget; await setKind(r, box.value); if (err) box.value = r.kind; }} aria-label="{f.as}: {r.name}">{#each ['owner', 'tenant'] as const as k (k)}<option value={k}>{f.kind[k]}</option>{/each}</select>{:else}{f.kind[r.kind]}{/if}</td>
-									<td>{[r.phone?.replace(/^359/, '0'), r.email].filter(Boolean).join(', ')}</td>
+									<td>{[r.phone?.replace(/^359/, '0'), r.email].filter(Boolean).join(', ') || f.byNote}{#if r.devices}<br /><span class="muted small">{f.devices(r.devices)}</span>{/if}</td>
 									<td>{r.push ? f.gets.push : r.email && mail ? f.gets.mail : f.gets.none}</td>
-									<td class="r">{#if canEdit}<button class="btn small" onclick={() => remove(r)}>{f.remove}</button>{/if}</td>
+									<td class="r"><div class="acts"><a class="btn small" href="{resolve('/app/unit')}?id={u.id}#dostap">{f.access}</a>{#if canEdit}<button class="btn small" onclick={() => remove(r)}>{f.remove}</button>{/if}</div></td>
 								</tr>
 							{:else}
 								<tr class="empty">
 									<td><strong>{unitLabel(book, u)}</strong></td>
 									<td colspan="4" class="muted">{u.contact?.email ? f.status.email : f.status.none}</td>
-									<td class="r">{#if canEdit && !session.me?.resident}<button class="btn small" onclick={() => mine(u)}>{f.mine}</button>{/if}</td>
+									<td class="r"><div class="acts"><a class="btn small" href="{resolve('/app/unit')}?id={u.id}#dostap">{f.access}</a>{#if canEdit && !session.me?.resident}<button class="btn small" onclick={() => mine(u)}>{f.mine}</button>{/if}</div></td>
 								</tr>
 							{/each}
 						{/each}
@@ -155,29 +157,11 @@
 			<p class="muted small">{f.kindHint}</p>
 		</section>
 
-		{#if canEdit}
-			<section class="card stack">
-				<label class="check"><input type="checkbox" checked={!!book.settings.showDebts} onchange={async (e) => { const box = e.currentTarget; await debts(box.checked); box.checked = !!store.book?.settings.showDebts; }} /> {f.debts}</label>
-				<p class="muted small">{f.debtsLead}</p>
-			</section>
-		{/if}
+		{#if canEdit}<FolkSees value={book.settings} onset={sees} />{/if}
 		{#if session.me?.admin}<MailSettings house={book.settings.name} onready={() => guard(load)} />{/if}
 	</div>
 	{#if notes.length}
-		<div hidden><div bind:this={sheet} class="notes">
-			{#each notes as n (n.code)}
-				<div class="note">
-					<p class="small">{book.settings.name}</p>
-					<h3>{label(n.units)}. {f.noteTitle}</h3>
-					<p>{f.noteText}</p>
-					<div class="in">
-						<Qr text="{location.origin}{resolve('/login')}#k-{n.code.replace('-', '')}" label={f.noteQr} size={118} />
-						<p>{f.noteHow(location.host + resolve('/login'))}<br /><strong class="code">{n.code}</strong></p>
-					</div>
-					<p class="small">{f.noteKeep}</p>
-				</div>
-			{/each}
-		</div></div>
+		<div hidden><div bind:this={sheet}><NoteSheet {book} {notes} base={outside()} /></div></div>
 	{/if}
 {/if}
 
@@ -192,34 +176,10 @@
 		gap: 16px;
 		align-items: start;
 	}
-	.notes {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-	}
-	.note {
-		padding: 5mm;
-		border: 1px dashed #999;
-		font-size: 9.5pt;
-		line-height: 1.35;
-		break-inside: avoid;
-	}
-	.note h3 {
-		margin: 0 0 1.5mm;
-		font-size: 11.5pt;
-	}
-	.note p {
-		margin: 0 0 1.5mm;
-	}
-	.note .small {
-		font-size: 8pt;
-	}
-	.in {
+	.acts {
 		display: flex;
-		gap: 4mm;
-		align-items: center;
-	}
-	.code {
-		font-size: 15pt;
-		letter-spacing: 1px;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 6px;
 	}
 </style>

@@ -8,18 +8,26 @@
 	import { store } from '#lib/store/book.svelte.ts';
 	import { currentId, onOtherTab } from '#lib/store/db.ts';
 	import { log } from '#lib/store/log.ts';
-	import { SERVER } from '#lib/store/remote.ts';
+	import { ApiError, SERVER } from '#lib/store/remote.ts';
 	import { role } from '#lib/store/role.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import { showTheme } from '#lib/ui/theme.ts';
 	import Brand from '#lib/ui/Brand.svelte';
+	import { ALL, refused } from '#lib/ui/launch.ts';
 
 	let { children } = $props();
 
 	onMount(() => {
-		store.load(currentId()).then(
-			(found) => void (found || goto(resolve('/start'))),
-			() => void goto(resolve('/start'))
+		const id = currentId();
+		// Към списъка, а не към „/start“: иначе същата сграда би се отваряла и отказвала безкрай.
+		const back = (text: string) => {
+			if (text) refused(text);
+			void goto(resolve('/start') + ALL, { replaceState: true });
+		};
+		store.load(id).then(
+			(found) => void (found || (id ? back(t.place.gone) : goto(resolve('/start'), { replaceState: true }))),
+			// Изтекъл вход: страницата за вход го казва сама.
+			(e: Error) => back(e instanceof ApiError && e.status === 401 ? '' : e.message)
 		);
 		return onOtherTab((id) => store.refresh(id));
 	});
@@ -81,7 +89,7 @@
 {:else if store.book}
 	<div class={['wrap', !store.canEdit && 'ro']}>
 		<header class="spread top">
-			<Brand sub={store.book.settings.name} />
+			<div class="where"><Brand sub={store.book.settings.name} /><a class="btn small" href="{resolve('/start')}{ALL}">{t.place.all}</a></div>
 			<nav aria-label="Раздели">
 				{#each main as x (x.href)}
 					<a href={resolve(x.href)} class={[active(x.href) && 'on']} aria-current={active(x.href) ? 'page' : undefined}>{x.label}</a>
@@ -122,6 +130,13 @@
 <style>
 	.top {
 		margin-bottom: 18px;
+	}
+	.where {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px 16px;
 	}
 	nav {
 		display: flex;
@@ -178,6 +193,9 @@
 		margin-bottom: 16px;
 	}
 	@media (max-width: 700px) {
+		.where {
+			width: 100%;
+		}
 		nav {
 			border-radius: var(--radius-md);
 			width: 100%;

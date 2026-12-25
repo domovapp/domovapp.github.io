@@ -86,7 +86,7 @@ try:
             return ctx.new_page()
 
         def restore(a, base):
-            a.goto(base + '/start')
+            a.goto(base + '/start?all')
             a.locator('input[type=file]').set_input_files(archive)
             a.get_by_role('button', name='Възстанови и отвори').click()
             a.wait_for_url('**/app')
@@ -131,11 +131,7 @@ try:
         # Server: съседът от имот 3, на телефон
         c = tab(390, 844, 2)
         c.goto(f"{server}/login#k-{code.replace('-', '')}")
-        c.get_by_label('Как се казвате').fill('Петя Измислена')
-        c.get_by_label('Телефон').fill('0888 000 111')
-        c.get_by_label('Измислете ПИН').fill('4826')
-        c.get_by_role('button', name='Влез').click()
-        c.get_by_role('button', name='Разбрах').click()
+        c.get_by_role('button', name='Да, това съм аз').click()
         c.locator('.sum').wait_for()
         save(c, 'phone-1')
         c.goto(server + '/home')

@@ -2,10 +2,12 @@
 	import logo from '#lib/assets/logo.svg';
 	import { resolve } from '$app/paths';
 
+	import { ALL } from './launch.ts';
+
 	let { sub = '' }: { sub?: string } = $props();
 </script>
 
-<a class="brand" href={resolve('/start')}>
+<a class="brand" href="{resolve('/start')}{ALL}">
 	<img src={logo} alt="" width="40" height="40" />
 	<span>
 		<span class="name">Domovapp</span>

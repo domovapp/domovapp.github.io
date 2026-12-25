@@ -73,7 +73,7 @@ try:
 
         def bring(first):
             """От празния първи екран до готовата сграда. Връща сборовете и крайната сметка на всеки имот, както ги показва проверката."""
-            a.goto(URL + '/start')
+            a.goto(URL + '/start?all')
             a.get_by_role('link', name='Внеси данни').wait_for()
             ok('първият екран е чист', a.locator('.books').count() == 0 and a.locator('.notice.err').count() == 0)
             a.get_by_role('link', name='Внеси данни').click()
@@ -94,6 +94,11 @@ try:
             shot(a, f'{first}-proverka')
             a.get_by_role('button', name='Продължи', exact=True).click()
             a.get_by_role('heading', name='Постройте сградата').wait_for()
+            ok('пита какво виждат съседите', a.get_by_label('Не, всеки вижда само своята сметка').is_checked())
+            if first == '1':
+                a.get_by_label('Да, само номерата').check()
+                a.get_by_label('Телефон, на който съседите').fill('0888 000 777')
+                a.get_by_label('Телефон, на който съседите').press('Tab')
             bad = a.evaluate(CHECK)
             ok('екранът за сградата стои добре', not bad, bad)
             ok('преди „Създай“ на сървъра няма нищо', not books())
@@ -123,6 +128,7 @@ try:
 
         def enter(c, note, pin):
             c.goto(f"{URL}/login#k-{note['code'].replace('-', '')}")
+            c.get_by_role('button', name='Искам да влизам с телефон и ПИН').click()
             c.get_by_label('Измислете ПИН').wait_for()
             c.get_by_label('Как се казвате').fill('Съсед Измислен')
             c.get_by_label('Телефон').fill('0888 000 222')
@@ -152,13 +158,14 @@ try:
         ok('съседът вижда на телефона сметката от проверката', good, info)
         bad = c.evaluate(CHECK)
         ok('екранът на съседа стои добре', not bad, bad)
+        ok('телефонът от създаването е бутон при съседа', c.get_by_role('link', name='Обади се на домоуправителя').get_attribute('href') == 'tel:0888000777')
         shot(c, '1-sased')
 
         # ── Всичко се изтрива ──
         a.goto(URL + '/app/settings')
         a.on('dialog', lambda d: d.accept('ИЗТРИЙ'))
         a.get_by_role('button', name='Изтрий от сървъра').click()
-        a.wait_for_url('**/start')
+        a.wait_for_url('**/start?all')
         ok('сградата е изтрита', books() == [])
         c.goto(URL + '/home')
         c.wait_for_timeout(600)
@@ -168,7 +175,7 @@ try:
         # ── Същият файл пак ──
         s2, e2 = bring('2')
         ok('сградата е нова, а сметките са същите до цент', books() != [first] and s1 == s2 and e1 == e2, (s1, s2))
-        a.goto(URL + '/start')
+        a.goto(URL + '/start?all')
         a.locator('.books li').first.wait_for()
         ok('в списъка е само една сграда', a.locator('.books li').count() == 1)
         two = next(n for n in notes() if n['units'] and len(n['units']) == 1)
@@ -186,7 +193,7 @@ try:
         ok('трето внасяне в нея не повтаря нищо', a.get_by_text('Всичко от файла вече е в сградата').is_visible())
 
         # Недовършен преглед не остава за следващия на този компютър
-        a.goto(URL + '/start')
+        a.goto(URL + '/start?all')
         a.get_by_role('button', name='Изход').click()
         a.wait_for_url('**/login')
         ok('след изход от прегледа не остава нищо', a.evaluate("Object.keys(sessionStorage).filter(k => k.startsWith('domovapp-vnasyane')).length") == 0)

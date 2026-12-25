@@ -32,10 +32,26 @@ export function wayFor(a: string, touch: number, standalone: boolean, canPrompt:
 	return ios ? 'iphone' : android ? (safe ? 'android' : 'insecure') : 'none';
 }
 
+/** Иконата на съседа на iPhone отваря неговия профил: манифестът е от сървъра и идва с входа. Връща обичайния. */
+export function ownIcon(): () => void {
+	const l = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+	if (!l) return () => undefined;
+	const usual = l.href;
+	l.crossOrigin = 'use-credentials';
+	l.href = '/api/manifest';
+	return () => {
+		l.crossOrigin = null;
+		l.href = usual;
+	};
+}
 export const install = {
 	get way(): Way {
 		const alone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 		return wayFor(navigator.userAgent, navigator.maxTouchPoints, alone, !!event, isSecureContext);
+	},
+	/** Отворено от иконата на iPhone: чужд адрес излиза там в отделен прозорец, а входът в Safari не важи. */
+	get iosApp(): boolean {
+		return this.way === 'installed' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 	},
 	/** Току-що инсталирано от бутона. */
 	get done(): boolean {

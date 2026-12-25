@@ -3,17 +3,19 @@
 	import { legalMinimum } from '../../core/ledger.ts';
 	import { formatEur } from '../../core/money.ts';
 	import type { Theme, Unit, UnitKind } from '../../core/types.ts';
-	import { addRow, along, drop, edit, editMany, field, kindsCell, setField, type Row } from '../../import/draft.ts';
+	import { addRow, along, drop, edit, editMany, field, kindsCell, setField, toFloors, type Row } from '../../import/draft.ts';
 	import { idKey, KIND_WORD, KINDS, key, METHOD_WORD, MONTHS, type Field as Name } from '../../import/importer.ts';
 	import { t } from '../../texts/index.ts';
 	import Facade from '../Facade.svelte';
 	import FloorPlan from '../FloorPlan.svelte';
+	import FolkSees from '../FolkSees.svelte';
 	import KindPicker from '../KindPicker.svelte';
 	import { COLLECT, FUND, METHOD, SHARE_TO } from '../labels.ts';
 	import ThemePicker from '../ThemePicker.svelte';
 	import { showTheme } from '../theme.ts';
+	import { SERVER } from '../../store/remote.ts';
 	import Cell from './Cell.svelte';
-	import { context, say, type Field } from './fields.ts';
+	import { context, refOf, say, unitTitle, type Field } from './fields.ts';
 	import type { Review } from './state.svelte.ts';
 
 	interface Props {
@@ -47,13 +49,23 @@
 	const entrances = $derived(v.rows.Входове.filter((x) => !x.gone).map((row) => ({ row, id: row.id, units: book?.units.filter((u) => u.entranceId === row.id) ?? [] })));
 	let moving = $state<string | null>(null);
 	function floors(moved: Unit[]) {
-		r.change(editMany(v, moved.map((u): [Row, string, string] => [v.byId.get(u.id)!, 'Етаж', String(u.floor)])));
+		r.change(toFloors(v, moved));
 		moving = null;
 	}
 
 	// ── Категории ──
 	const cats = $derived(v.rows.Категории.filter((x) => !x.gone));
 	const method = (row: Row) => (Object.keys(METHOD_WORD) as Array<keyof typeof METHOD_WORD>).find((m) => m === book?.categories.find((x) => x.id === row.id)?.method);
+	/** Коя категория си избира имотите в момента. */
+	let choosing = $state<string | null>(null);
+	const only = $derived(new Map(book?.categories.map((x) => [x.id, new Set(x.onlyUnits)])));
+	const setOnly = (row: Row, ids: Set<string>) => r.change(edit(v, row, 'Само за имоти', c.units.filter((u) => u.id && ids.has(u.id)).map((u) => refOf(c, u)).join(', ')));
+	function pickUnit(row: Row, id: string, on: boolean) {
+		const ids = new Set(only.get(row.id ?? ''));
+		if (on) ids.add(id);
+		else ids.delete(id);
+		setOnly(row, ids);
+	}
 	function dropCategory(row: Row) {
 		const n = along(v, row).length;
 		if (!n || confirm(t.review.dropAlso(row.get('Категория'), n))) r.change(drop(v, [row]));
@@ -138,8 +150,16 @@
 				<div class="spread">
 					{#if kinds.length > 1}<div class="row"><span class="muted small">Плащат:</span><KindPicker {kinds} bind:value={() => kindsOf(x.get('Само за вид')), (k) => r.change(edit(v, x, 'Само за вид', kindsCell(k)))} label="Кой плаща {x.get('Категория')}" /></div>{/if}
 					{#if x.get('Само за имоти')}<span class="row"><span class="small">{t.review.only(x.get('Само за имоти'))}</span><button type="button" class="btn small" onclick={() => r.change(edit(v, x, 'Само за имоти', ''))}>{t.review.notOnly}</button></span>{/if}
+					{#if choosing !== x.key && c.units.length <= 300}<button type="button" class="btn small" onclick={() => (choosing = x.key)}>{t.review.some}</button>{/if}
 					<button type="button" class="btn small" onclick={() => dropCategory(x)}>{t.review.drop}</button>
 				</div>
+				{#if choosing === x.key}
+					<fieldset>
+						<legend class="small">{t.review.some}: {x.get('Категория')}</legend>
+						<div class="row">{#each c.units as u (u.key)}{#if u.id}<label class="check small"><input type="checkbox" checked={only.get(x.id ?? '')?.has(u.id)} onchange={(e) => pickUnit(x, u.id!, e.currentTarget.checked)} /> {unitTitle(c, u)}</label>{/if}{/each}</div>
+						<div><button type="button" class="btn small primary" onclick={() => (choosing = null)}>{t.review.someDone}</button></div>
+					</fieldset>
+				{/if}
 			</li>
 		{/each}
 	</ul>
@@ -189,6 +209,7 @@
 	<label class="check"><input type="radio" name="{id}-sale" checked={st?.onSale !== 'reset'} onchange={() => put('При продажба на имот сметката', 'Остава към имота')} /> Сметката остава към имота: новият собственик поема дълга или надплатеното</label>
 	<label class="check"><input type="radio" name="{id}-sale" checked={st?.onSale === 'reset'} onchange={() => put('При продажба на имот сметката', 'Нулира се')} /> Сметката се нулира: дългът или надплатеното остават на бившия собственик</label>
 </section>
+{#if SERVER && !settingsOnly}<FolkSees value={r.draft.sees ?? {}} onset={(x) => r.change({ ...r.draft, sees: { ...r.draft.sees, ...x } })} creating />{/if}
 {#if several && !settingsOnly}<p class="muted small">{t.review.noDrop}</p>{/if}
 
 <style>
@@ -212,6 +233,18 @@
 	}
 	.short {
 		width: 90px;
+	}
+	fieldset {
+		display: grid;
+		gap: 10px;
+		margin: 0;
+		padding: 12px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-sm);
+	}
+	legend {
+		padding: 0 6px;
+		font-weight: 600;
 	}
 	.cats {
 		display: grid;

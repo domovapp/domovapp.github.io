@@ -67,6 +67,7 @@ function publicSettings(s: Settings): Settings {
 		shares: s.shares,
 		showDebts: s.showDebts,
 		group: s.group,
+		callPhone: s.callPhone,
 		...(banks.length ? { holders: banks, pay: { on: true, prefix: s.pay!.prefix, auto: false } } : {})
 	};
 }

@@ -43,6 +43,14 @@ class Fail extends Error {
 
 const SESSION_DAYS = 30;
 const RESIDENT_DAYS = 180;
+/** Колко време иконата на iPhone чака първото си отваряне. */
+const ICON_DAYS = 7;
+class Manifest {
+	body: object;
+	constructor(body: object) {
+		this.body = body;
+	}
+}
 const INVITE_DAYS = 14;
 const COOKIE = 'dv';
 const COLLS = new Set(['buildings', 'entrances', 'units', 'categories', 'expenses', 'payments', 'transfers', 'incomes', 'ownerChanges', 'movements', 'posts', 'polls', 'votes', 'rulings', 'docs', 'issues', 'assemblies', 'handovers']);
@@ -50,6 +58,8 @@ const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js
 const HEADERS = {
 	'X-Content-Type-Options': 'nosniff',
 	'Referrer-Policy': 'no-referrer',
+	// Камерата е само за „Сканирай кода“ в самото приложение (RG-123). Другото не се ползва.
+	'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()',
 	'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 };
 
@@ -160,11 +170,15 @@ export function createApp(o: Options) {
 	const cookie = (c: Ctx, value: string, days: number) => c.res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days * 86400}${secure(c.req) ? '; Secure' : ''}`);
 	/** Съседите влизат рядко и виждат само своето, затова при тях входът се помни по-дълго. */
 	const days = (u: User) => (u.admin || store.managesAny(u.id) ? SESSION_DAYS : RESIDENT_DAYS);
-	function enter(c: Ctx, user: User) {
-		cookie(c, store.addSession(user.id, days(user), String(c.req.headers['user-agent'] ?? '')), days(user));
+	function enter(c: Ctx, user: User, dev?: string) {
+		cookie(c, store.addSession(user.id, days(user), String(c.req.headers['user-agent'] ?? ''), dev), days(user));
 		return me(user);
 	}
-	const me = (u: User) => ({ user: { id: u.id, name: u.name, email: u.email, admin: !!u.admin, manages: !!u.admin || store.managesAny(u.id), second: !!u.otp, resident: store.residentOf(u.id).length > 0 } });
+	const me = (u: User) => {
+		const manages = !!u.admin || store.managesAny(u.id);
+		// Адресът отвън е за бележките и кода на екрана: знае го само който управлява.
+		return { user: { id: u.id, name: u.name, email: u.email, admin: !!u.admin, manages, second: !!u.otp, resident: store.residentOf(u.id).length > 0 }, ...(manages ? { url: o.url ?? null } : {}) };
+	};
 
 	/**
 	 * Втората защита (RG-66). false — човекът трябва първо да напише кода; грешен код се брои като грешна парола.
@@ -244,7 +258,7 @@ export function createApp(o: Options) {
 		});
 		cache.set(id, { rev: row.rev + 1, book, n: n + items.length });
 	}
-	const social = residents({ store, vault, url: o.url, fail: (s, m) => new Fail(s, m), need: (c) => need(c as Ctx), needAdmin: (c) => needAdmin(c as Ctx), access: (c, b, w) => access(c as Ctx, b, w), bookNow, append, enter: (c, u) => enter(c as Ctx, u), second: (c, u) => second(c as Ctx, u), note: (c, ...a) => note(c as Ctx, ...a), members: (id) => members(id) });
+	const social = residents({ store, vault, url: o.url, fail: (s, m) => new Fail(s, m), need: (c) => need(c as Ctx), needAdmin: (c) => needAdmin(c as Ctx), access: (c, b, w) => access(c as Ctx, b, w), bookNow, append, enter: (c, u, d) => enter(c as Ctx, u, d), me, second: (c, u) => second(c as Ctx, u), note: (c, ...a) => note(c as Ctx, ...a), members: (id) => members(id) });
 
 	type Handler = (c: Ctx, id: string, sub: string) => unknown | Promise<unknown>;
 	const routes: Record<string, Handler> = {
@@ -258,7 +272,21 @@ export function createApp(o: Options) {
 		'GET session': (c) => {
 			if (!store.hasUsers()) return { setup: true };
 			const v = c.user ? me(c.user) : null;
-			return { ...v, mail: social.mailWorks(), ...(v?.user.manages ? { url: o.url ?? null } : {}) };
+			return { ...v, mail: social.mailWorks() };
+		},
+		/**
+		 * Манифестът за иконата на iPhone (RG-127). Safari и иконата не делят входа, затова адресът на иконата носи еднократен запис.
+		 * Стои след #: не стига до сървър, лог или друг сайт. Дава се само на влязъл съсед; на другите — обикновеният манифест.
+		 */
+		'GET manifest': (c) => {
+			const file = files.get('/manifest.webmanifest');
+			if (!file) throw new Fail(404, say.notFound);
+			const m = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown> & { icons: Array<{ src: string }> };
+			const at = (l: Array<{ src: string }>) => l.map((x) => ({ ...x, src: `/${x.src}` }));
+			const u = c.user;
+			const mine = u && !u.admin && !store.managesAny(u.id) && store.residentOf(u.id).length > 0;
+			const { screenshots: _, ...rest } = m;
+			return new Manifest({ ...rest, icons: at(m.icons), scope: '/', start_url: mine ? `/login#i-${store.addIcon(u.id, c.key, ICON_DAYS)}` : '/start' });
 		},
 		'POST setup': async (c) => {
 			if (store.hasUsers()) throw new Fail(409, say.alreadySetUp);
@@ -755,6 +783,7 @@ export function createApp(o: Options) {
 			} else if (req.method === 'POST') c.body = await readBody(req, a === 'books' && !id ? 60_000_000 : 3_000_000);
 			const out = await run(c, id, sub);
 			if (out instanceof FileOut) sendFile(res, out);
+			else if (out instanceof Manifest) res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-store' }).end(JSON.stringify(out.body));
 			else send(200, out);
 		} catch (e) {
 			if (e instanceof Fail) return send(e.status, { error: e.message });

@@ -565,7 +565,7 @@ with sync_playwright() as p:
     a.get_by_text('Върнати файлове: 2').wait_for()
     a.locator('article .files img').wait_for()
     ok('RG-85: липсващите файлове се връщат от архива', a.locator('article .files img').count() == 1 and a.get_by_text('Липсват').count() == 0)
-    a.goto(URL + '/start')
+    a.goto(URL + '/start?all')
     a.locator('input[type=file]').first.set_input_files(arch)
     a.get_by_text('2 файла', exact=False).wait_for()
     a.get_by_role('button', name='Замени и отвори').click()

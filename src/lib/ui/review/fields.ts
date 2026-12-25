@@ -68,6 +68,8 @@ export function unitTitle(c: Pick<Context, 'many' | 'blocks'>, r: Row, full = tr
 	const place = [c.blocks && r.get('Сграда'), c.many && r.get('Вход') && entranceName({ name: r.get('Вход') })].filter(Boolean).join(', ');
 	return full && place ? `${name}, ${place}` : name;
 }
+/** Имотът, както се пише в списък в една клетка: „7“, „А/7“ или „Блок 2/А/7“. */
+export const refOf = (c: Pick<Context, 'many' | 'blocks'>, u: Row) => [c.blocks && u.get('Сграда'), c.many && u.get('Вход'), u.get('Имот №')].filter(Boolean).join('/');
 const YES: Array<[string, string]> = [['', 'Да'], ['Не', 'Не']];
 const HOLDER: Array<[string, string]> = [['', 'Домоуправител'], ['Касиер', 'Касиер']];
 /** Списък за избор; стойност, която не е в него, остава видима, за да се види грешката. */

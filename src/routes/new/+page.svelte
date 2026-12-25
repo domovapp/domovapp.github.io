@@ -15,8 +15,10 @@
 	import KindPicker from '#lib/ui/KindPicker.svelte';
 	import SharesPicker from '#lib/ui/SharesPicker.svelte';
 	import Facade from '#lib/ui/Facade.svelte';
+	import FolkSees, { type Sees } from '#lib/ui/FolkSees.svelte';
 	import FloorsInput from '#lib/ui/FloorsInput.svelte';
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
+	import { ALL } from '#lib/ui/launch.ts';
 	import { showTheme } from '#lib/ui/theme.ts';
 	import { resizeFloors } from '#lib/core/floors.ts';
 	import { apply } from '#lib/core/ops.ts';
@@ -42,6 +44,7 @@
 	let annualEmpty = $state('35,00');
 	let dueMonth = $state(6);
 	let onSale = $state<'keep' | 'reset'>('keep');
+	let sees = $state.raw<Sees>({});
 	// Правила за делене: по закона или както са решили собствениците (RG-34).
 	interface Rule {
 		name: string;
@@ -139,6 +142,7 @@
 				openingHolder: cashier && openingAtCashier ? 'k' : undefined,
 				annual,
 				onSale,
+				...sees,
 				shares: { exempt: shares.exempt, excluded: anyFloors ? shares.excluded : 'others' }
 			},
 			buildings: $state.snapshot(buildings),
@@ -157,7 +161,7 @@
 <svelte:head><title>Нова етажна собственост — Domovapp</title></svelte:head>
 
 <div class="wrap narrow">
-	<header class="spread top"><Brand /><a class="btn" href={resolve('/start')}>Отказ</a></header>
+	<header class="spread top"><Brand /><a class="btn" href="{resolve('/start')}{ALL}">Отказ</a></header>
 	<h1 class="title">Нова етажна собственост</h1>
 	<p class="muted">Попълнете основното. Всичко може да се промени и по-късно. {t.place.stay} Имате данни в Excel или друго приложение? <a href={resolve('/import')}>Внесете ги</a></p>
 
@@ -305,6 +309,8 @@
 			<label class="check"><input type="radio" name="sale" value="keep" bind:group={onSale} /> Сметката остава към имота: новият собственик поема дълга или надплатеното</label>
 			<label class="check"><input type="radio" name="sale" value="reset" bind:group={onSale} /> Сметката се нулира: дългът или надплатеното остават на бившия собственик</label>
 		</section>
+
+		{#if SERVER}<FolkSees value={sees} onset={(x) => (sees = { ...sees, ...x })} creating title="7. {t.folk.sees}" />{/if}
 
 		{#if error}<p class="notice err">{error}</p>{/if}
 		<div class="row"><button class="btn primary" disabled={saving}>Създай ({total} имота)</button></div>

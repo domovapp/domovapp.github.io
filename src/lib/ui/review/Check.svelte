@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { formatEur, parseEur } from '../../core/money.ts';
-	import { along, addRow, clearColumns, drop, filled, restore, rowKey, take, type Row } from '../../import/draft.ts';
+	import { along, addRow, clearColumns, drop, filled, restore, rowKey, take, toFloors, type Row } from '../../import/draft.ts';
 	import type { Flag } from '../../import/doubts.ts';
 	import { nameKey, type SheetName } from '../../import/importer.ts';
 	import { t } from '../../texts/index.ts';
+	import { entranceName } from '../../core/names.ts';
 	import Facade from '../Facade.svelte';
+	import FloorPlan from '../FloorPlan.svelte';
 	import { context, fieldsFor, newRow, rowName, say, TAB_SHEET, tabOf, type Line, type Tab } from './fields.ts';
 	import RowCard from './RowCard.svelte';
 	import type { Review } from './state.svelte.ts';
@@ -33,6 +35,9 @@
 	let comparing = $state(false);
 	let everything = $state<Record<string, boolean>>({});
 	let entrance = $state<string | null>(null);
+	/** Входът, на който се подреждат етажите (RG-132). Имотите са от файла, дори когато влизат в създадена сграда. */
+	let moving = $state<string | null>(null);
+	const houses = $derived((v.result.book?.entrances ?? []).map((e) => ({ id: e.id, name: [c.blocks && v.result.book!.buildings.find((b) => b.id === e.buildingId)?.name, entranceName(e)].filter(Boolean).join(', '), units: v.result.book!.units.filter((u) => u.entranceId === e.id) })).filter((e) => e.units.length));
 
 	const byRow = $derived.by(() => {
 		const m = new Map<string, Flag[]>();
@@ -217,6 +222,13 @@
 			const row = v.byId.get(id) ?? v.byId.get([...inBook].find(([, y]) => y === id)?.[0] ?? '');
 			if (row) void reveal({ row, sheet: row.sheet });
 		}} />
+	{/if}
+	{#if tab === 'units' && houses.length}
+		<div class="row">
+			{#each houses as e (e.id)}<button type="button" class="btn small" aria-expanded={moving === e.id} onclick={() => (moving = moving === e.id ? null : e.id)}>{t.review.floorsOf(e.name, houses.length > 1)}</button>{/each}
+			<span class="muted small">{t.review.floorsHint}</span>
+		</div>
+		{#each houses as e (e.id)}{#if moving === e.id}<FloorPlan units={e.units} onsave={(moved) => { r.change(toFloors(v, moved)); moving = null; }} oncancel={() => (moving = null)} />{/if}{/each}
 	{/if}
 
 	<div class="row">

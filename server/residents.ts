@@ -40,7 +40,9 @@ export interface Kit {
 	bookNow: (id: string) => { row: BookRow; book: Book; n: number };
 	/** Записва операции от името на човек, без да пита за версия. */
 	append: (id: string, user: User, items: Array<{ op: Op; text: string }>) => void;
-	enter: (c: Ctx, u: User) => unknown;
+	enter: (c: Ctx, u: User, dev?: string) => unknown;
+	/** Кой е влязъл, без нова сесия. */
+	me: (u: User) => unknown;
 	second: (c: Ctx, u: User) => boolean;
 	note: (c: Ctx, kind: string, text: string, book?: string, admin?: boolean, user?: User | null) => void;
 	members: (id: string) => unknown;
@@ -48,6 +50,8 @@ export interface Kit {
 type Handler = (c: Ctx, id: string, sub: string) => unknown | Promise<unknown>;
 
 const CODE_DAYS = 120;
+/** Кодът от екрана на домоуправителя, докато съседът е пред него (RG-129). */
+const SHOW_MINUTES = 15;
 /** Семейството ползва една бележка, но не и целият вход. */
 const CODE_USES = 5;
 const PIN_FAILS = 10;
@@ -281,8 +285,26 @@ export function residents(k: Kit) {
 	};
 	/** Всичко, което съседът вижда. Текстът на сигналите е при личните данни, затова се връща само за тях. */
 	const view = (m: ReturnType<typeof mine>, id: string) => {
+		return residentView(full(id), m.units, todayIso(), m.owned, m.user.id);
+	};
+	/** Книгата с това от личните данни, което съседите виждат: текстът на сигналите и телефонът за тях. */
+	const full = (id: string): Book => {
 		const { row, book } = k.bookNow(id);
-		return residentView({ ...book, issues: attach(book, JSON.parse(row.people) as People)!.issues }, m.units, todayIso(), m.owned, m.user.id);
+		const { issues, settings } = attach(book, JSON.parse(row.people) as People)!;
+		return { ...book, issues, settings };
+	};
+	/** „Както го вижда съседът“ (RG-130): само гледане, за който и без това вижда цялата книга. */
+	const asked = (c: Ctx, id: string) => {
+		k.access(c, id);
+		const { book } = k.bookNow(id);
+		const units = str(c.query.get('u'), 2000).split(',').filter((u) => book.units.some((x) => x.id === u));
+		if (!units.length) throw fail(404, say.notFound);
+		return { book, units };
+	};
+	const reportOf = (c: Ctx, book: Book) => {
+		const last = addMonths(monthOf(todayIso()), -1);
+		const m = c.query.get('m') ?? '';
+		return monthReport(book, isMonth(m) && m >= book.settings.startMonth && m <= monthOf(todayIso()) ? m : last < book.settings.startMonth ? book.settings.startMonth : last);
 	};
 	/** Кодът от бележката: имотите му, ако още е валиден. */
 	const byNote = (c: Ctx) => {
@@ -307,7 +329,9 @@ export function residents(k: Kit) {
 	const strong = (u: User) => {
 		if (u.admin || store.managesAny(u.id)) throw fail(403, say.managerLogin);
 	};
-	const join = (c: Ctx, u: User, n: { id: string; units: string[]; numbers: string }) => {
+	/** Бележката се брои точно тук, заедно със записа: две устройства наведнъж не минават с последното място. */
+	const join = (c: Ctx, u: User, n: { code: string; id: string; units: string[]; numbers: string }) => {
+		if (!store.useUnitCode(n.code, CODE_USES)) throw fail(403, say.badNote);
 		for (const unit of n.units) store.addResident(n.id, unit, u.id, kindOf(c.body.kind));
 		k.note(c, 'role', say.log.resident(n.numbers), n.id, false, u);
 	};
@@ -347,7 +371,9 @@ export function residents(k: Kit) {
 			const key = str(c.body.token);
 			const u = store.entry(key);
 			if (!u) throw fail(410, say.badLink);
-			const data = JSON.parse(u.data) as { email?: string; book?: string; units?: string[]; kind?: ResidentKind };
+			const data = JSON.parse(u.data) as { email?: string; book?: string; units?: string[]; kind?: ResidentKind; icon?: string };
+			// Записът за иконата се отваря само през „POST icon“, със своята проверка.
+			if (data.icon) throw fail(410, say.badLink);
 			// Нов имейл се потвърждава само от самия човек: сгрешен адрес не дава профила му на друг.
 			if (data.email && c.user?.id !== u.id) throw fail(403, say.sameDevice);
 			if (!data.email && !k.second(c, u)) return { second: true };
@@ -381,18 +407,56 @@ export function residents(k: Kit) {
 		/** Какво отваря кодът — преди човекът да си избере начин за вход. */
 		'POST note': (c) => {
 			const n = byNote(c);
-			return { name: n.book.settings.name, units: n.numbers, mail: !!mailSettings() && !!home() };
+			const u = c.user;
+			const has = u ? store.residentOf(u.id).filter((r) => r.book === n.id).map((r) => r.unit) : [];
+			return {
+				name: n.book.settings.name,
+				units: n.numbers,
+				mail: !!mailSettings() && !!home(),
+				// Ако другите виждат дали имотът дължи, човекът го научава, преди да влезе (RG-131).
+				...(n.book.settings.showDebts ? { debts: true } : {}),
+				// Имотите вече са в този профил: няма какво да се потвърждава.
+				...(u && n.units.every((x) => has.includes(x)) ? { mine: true } : {}),
+				// Който води или проверява книгата, може да види екрана на съседа (RG-130).
+				...(u && (store.role(n.id, u.id) || u.admin) ? { as: { book: n.id, units: n.units } } : {})
+			};
+		},
+		/** Иконата на iPhone (RG-127): еднократният запис от Safari отваря същия профил, докато онзи вход важи. */
+		'POST icon': (c) => {
+			slow(byCode, c.ip);
+			const key = str(c.body.token);
+			const u = store.entry(key);
+			const icon = u && (JSON.parse(u.data) as { icon?: string }).icon;
+			const from = icon ? store.sessionDev(icon, u.id) : undefined;
+			if (!u || !from) {
+				byCode.fail(c.ip);
+				throw fail(410, say.badLink);
+			}
+			strong(u);
+			store.useToken(key);
+			k.note(c, 'role', say.log.login, undefined, false, u);
+			return k.enter(c, store.user(u.id)!, from.dev ?? undefined);
 		},
 		'POST claim': async (c) => {
 			const n = byNote(c);
 			const name = str(c.body.name, 100) || cap(n.numbers);
 			// Вече влязъл човек само добавя имота.
 			if (c.user) {
-				store.tx(() => {
-					join(c, c.user!, n);
-					store.usedUnitCode(n.code);
+				const u = c.user;
+				const has = new Set(store.residentOf(u.id).filter((r) => r.book === n.id).map((r) => r.unit));
+				if (!n.units.every((x) => has.has(x))) store.tx(() => join(c, u, n));
+				return k.me(store.user(u.id)!);
+			}
+			// „Да, това съм аз“ (RG-125): без телефон и ПИН. Второ устройство със същата бележка влиза в същия профил.
+			if (c.body.device === true) {
+				const u = store.tx(() => {
+					const u = store.noteUser(n.id, n.units, kindOf(c.body.kind)) ?? store.addUser(null, cap(n.numbers), null);
+					join(c, u, n);
+					// Краткото за личните данни е на същия екран.
+					if (!u.noticed) store.noticed(u.id);
+					return store.user(u.id)!;
 				});
-				return k.enter(c, c.user);
+				return k.enter(c, u);
 			}
 			if (str(c.body.email)) {
 				const email = str(c.body.email).toLowerCase();
@@ -401,8 +465,8 @@ export function residents(k: Kit) {
 				if (!mailSettings()) throw fail(503, say.noMail);
 				slow(byMail, email);
 				byMail.fail(email);
+				if (!store.useUnitCode(n.code, CODE_USES)) throw fail(403, say.badNote);
 				const u = store.userByEmail(email) ?? store.addUser(email, name, null);
-				store.usedUnitCode(n.code);
 				mailNow(email, n.book.settings.name, { ...say.letter.enter, url: `${url}/login#v-${store.addEntry(u.id, LINK_MINUTES, { book: n.id, units: n.units, kind: kindOf(c.body.kind) })}` });
 				return { sent: true };
 			}
@@ -421,15 +485,18 @@ export function residents(k: Kit) {
 			} else {
 				if (badPin(pin)) throw fail(400, say.badPin);
 				const hash = await hashPassword(pin);
-				u = store.userByPhone(phone) ?? store.addUser(null, name, null);
-				store.setPhone(u.id, phone, hash);
-				store.endSessions(u.id);
+				u = store.tx(() => {
+					const u = store.userByPhone(phone) ?? store.addUser(null, name, null);
+					join(c, u, n);
+					store.setPhone(u.id, phone, hash);
+					store.endSessions(u.id);
+					return u;
+				});
+				return k.enter(c, store.user(u.id)!);
 			}
-			store.tx(() => {
-				join(c, u!, n);
-				store.usedUnitCode(n.code);
-			});
-			return k.enter(c, store.user(u.id)!);
+			const known = u;
+			store.tx(() => join(c, known, n));
+			return k.enter(c, store.user(known.id)!);
 		},
 
 		// ── Екраните на съседа ──
@@ -479,11 +546,13 @@ export function residents(k: Kit) {
 		},
 		'GET home/:id/report': (c, id) => {
 			mine(c, id);
-			const { book } = k.bookNow(id);
-			const last = addMonths(monthOf(todayIso()), -1);
-			const m = c.query.get('m') ?? '';
-			return monthReport(book, isMonth(m) && m >= book.settings.startMonth && m <= monthOf(todayIso()) ? m : last < book.settings.startMonth ? book.settings.startMonth : last);
+			return reportOf(c, k.bookNow(id).book);
 		},
+		'GET books/:id/as': (c, id) => {
+			const { units } = asked(c, id);
+			return residentView(full(id), units, todayIso(), units);
+		},
+		'GET books/:id/asreport': (c, id) => reportOf(c, asked(c, id).book),
 		'POST home/:id/vote': (c, id) => {
 			const m = mine(c, id);
 			const { user, units } = m;
@@ -581,17 +650,30 @@ export function residents(k: Kit) {
 			flush();
 			return { sent: by.size };
 		},
-		/** Бележки с код: показват се веднъж, за печат. В базата остава само отпечатък. */
+		/**
+		 * Бележки с код: показват се веднъж, за печат. В базата остава само отпечатък.
+		 * temp: код за екрана, докато съседът е пред домоуправителя (RG-129). stop: телефонът е изгубен, досегашните устройства спират (RG-126).
+		 */
 		'POST books/:id/notes': (c, id) => {
 			k.access(c, id, true);
 			const { book } = k.bookNow(id);
 			const only = Array.isArray(c.body.units) ? new Set(c.body.units as string[]) : null;
+			const temp = c.body.temp === true;
+			const stop = c.body.stop === true;
+			if ((temp || stop) && (!only?.size || temp === stop)) throw fail(400, say.badRequest);
 			const groups = new Map<string, string[]>();
 			for (const u of book.units) if (!only || only.has(u.id)) groups.set(u.owner ?? u.id, [...(groups.get(u.owner ?? u.id) ?? []), u.id]);
 			const notes = [...groups.values()].map((units) => ({ units, code: setupCode(8) }));
-			store.tx(() => notes.forEach((n) => store.addUnitCode(id, n.units, n.code.replace('-', ''), CODE_DAYS)));
-			k.note(c, 'role', say.log.notes(notes.length), id);
-			return { notes, days: CODE_DAYS };
+			if ((temp || stop) && !notes.length) throw fail(404, say.notFound);
+			let stopped = 0;
+			store.tx(() => {
+				// Чужд домоуправител не може да изкара от профила им Администратора и другите управители.
+				if (stop) stopped = store.stopDevices(id, notes.flatMap((n) => n.units), (u) => !!u.admin || store.managesAny(u.id));
+				for (const n of notes) store.addUnitCode(id, n.units, n.code.replace('-', ''), temp ? SHOW_MINUTES : CODE_DAYS * 24 * 60, temp);
+			});
+			const units = unitLabels(book, notes.flatMap((n) => n.units));
+			k.note(c, 'role', temp ? say.log.shown(units) : stop ? say.log.stopped(units, stopped) : say.log.notes(notes.length), id);
+			return temp ? { notes, minutes: SHOW_MINUTES } : { notes, days: CODE_DAYS, ...(stop ? { stopped } : {}) };
 		},
 		'POST books/:id/unresident': (c, id) => {
 			k.access(c, id, true);

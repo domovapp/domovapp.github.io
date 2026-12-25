@@ -15,6 +15,8 @@ export interface Person {
 	note?: string;
 }
 export type People = Record<string, Person>;
+/** Ключът на телефона за съседите (RG-128). */
+const CALL = 'call';
 
 type Item = { op: Op; text: string };
 
@@ -36,6 +38,11 @@ function detachOp(op: Op, people: People): Op {
 	if (op.t !== 'reverse' && 'c' in op && (op.c === 'assemblies' || op.c === 'handovers')) {
 		const id = op.t === 'put' ? op.r.id : op.id;
 		for (const k of Object.keys(people)) if (k === id || k.startsWith(`${id}|`)) delete people[k];
+	}
+	if ((op.t === 'settings' || op.t === 'init') && 'callPhone' in op.settings) {
+		const { callPhone, ...settings } = op.settings;
+		set(CALL, { phone: callPhone });
+		return { ...op, settings } as Op;
 	}
 	if (op.t !== 'put') return op;
 	if (op.c === 'handovers') {
@@ -93,6 +100,7 @@ export function attach(book: Book | null, people: People = {}): Book | null {
 	if (!book) return null;
 	return {
 		...book,
+		...(people[CALL]?.phone ? { settings: { ...book.settings, callPhone: people[CALL].phone } } : {}),
 		units: book.units.map((u) => (people[u.id] ? { ...u, contact: people[u.id] } : u)),
 		ownerChanges: book.ownerChanges.map((o) => (people[o.id]?.name ? { ...o, formerName: people[o.id].name } : o)),
 		movements: book.movements.map((m) => (people[m.id] ? { ...m, name: people[m.id].name, text: people[m.id].note } : m)),

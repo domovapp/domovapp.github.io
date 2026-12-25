@@ -38,7 +38,10 @@ const MIGRATIONS = [
 	CREATE TABLE sent (k TEXT PRIMARY KEY, at TEXT NOT NULL) STRICT;`,
 	// Собственик или наемател; заместник със срок (v0.7).
 	`ALTER TABLE residents ADD COLUMN kind TEXT NOT NULL DEFAULT 'owner';
-	ALTER TABLE members ADD COLUMN expires TEXT;`
+	ALTER TABLE members ADD COLUMN expires TEXT;`,
+	// Вход само с бележката (v0.16): кое устройство е сесията и кодове за малко, които не спират бележката.
+	`ALTER TABLE sessions ADD COLUMN dev TEXT;
+	ALTER TABLE unit_codes ADD COLUMN temp INTEGER NOT NULL DEFAULT 0;`
 ];
 
 /** Достъпът важи: не е спрян и срокът на заместника не е минал. */
@@ -79,6 +82,8 @@ export interface ResidentRow extends Resident {
 	/** Влизал ли е вече. */
 	active: number;
 	push: number;
+	/** На колко устройства е влязъл сега (RG-126). */
+	devices: number;
 }
 export interface Outgoing {
 	id: number;
@@ -196,11 +201,14 @@ export class Store {
 	rename = (id: string, name: string) => this.run('UPDATE users SET name = ? WHERE id = ?', name, id);
 
 	// ── Сесии и връзки. В базата е само отпечатъкът, а не самият ключ. ──
-	addSession(user: string, days: number, agent: string): string {
+	/** dev: устройството. На iPhone Safari и иконата са две сесии на един телефон. */
+	addSession(user: string, days: number, agent: string, dev = newId('d')): string {
 		const key = secret();
-		this.run('INSERT INTO sessions VALUES (?, ?, ?, ?, ?)', hash(key), user, now(), Date.now() + days * 864e5, agent.slice(0, 200));
+		this.run('INSERT INTO sessions (hash, user, created, expires, agent, dev) VALUES (?, ?, ?, ?, ?, ?)', hash(key), user, now(), Date.now() + days * 864e5, agent.slice(0, 200), dev);
 		return key;
 	}
+	/** Сесията, от която е тръгнала иконата: ако е спряна, и иконата не отваря нищо. */
+	sessionDev = (hashed: string, user: string) => this.one<{ dev: string | null }>('SELECT dev FROM sessions WHERE hash = ? AND user = ? AND expires > ?', hashed, user, Date.now());
 	session = (key: string) => this.one<User & { expires: number }>('SELECT u.*, s.expires FROM sessions s JOIN users u ON u.id = s.user WHERE s.hash = ? AND s.expires > ?', hash(key), Date.now());
 	extend = (key: string, days: number) => this.run('UPDATE sessions SET expires = ? WHERE hash = ?', Date.now() + days * 864e5, hash(key));
 	endSession = (key: string) => this.run('DELETE FROM sessions WHERE hash = ?', hash(key));
@@ -217,6 +225,12 @@ export class Store {
 		const key = secret();
 		this.run('INSERT INTO tokens VALUES (?, ?, ?, ?, ?)', hash(key), user, now(), Date.now() + minutes * 60_000, JSON.stringify(data));
 		return key;
+	}
+	/** Еднократен запис за иконата на iPhone (RG-127). Телефонът може да го поиска няколко пъти, затова се пазят последните. */
+	addIcon(user: string, session: string, days: number): string {
+		const data = JSON.stringify({ icon: hash(session) });
+		this.run('DELETE FROM tokens WHERE user = ?1 AND data = ?2 AND hash NOT IN (SELECT hash FROM tokens WHERE user = ?1 AND data = ?2 ORDER BY expires DESC LIMIT 19)', user, data);
+		return this.addEntry(user, days * 24 * 60, { icon: hash(session) });
 	}
 	entry = (key: string) => this.one<User & { data: string }>('SELECT u.*, t.data FROM tokens t JOIN users u ON u.id = t.user WHERE t.hash = ? AND t.expires > ? AND t.data IS NOT NULL', hash(key), Date.now());
 	token = (key: string) => this.one<User>('SELECT u.* FROM tokens t JOIN users u ON u.id = t.user WHERE t.hash = ? AND t.expires > ? AND t.data IS NULL', hash(key), Date.now());
@@ -285,20 +299,42 @@ export class Store {
 	residentOf = (user: string) => this.all<Resident & { name: string }>('SELECT r.*, b.name FROM residents r JOIN books b ON b.id = r.book WHERE r.user = ? AND r.until IS NULL AND b.deleted IS NULL ORDER BY r.id', user);
 	residents = (book: string) =>
 		this.all<ResidentRow>(
-			`SELECT r.id, r.book, r.unit, r.user, r.since, r.kind, u.name, u.email, u.phone, (u.noticed IS NOT NULL) active, (SELECT count(*) FROM push p WHERE p.user = u.id) push
-			 FROM residents r JOIN users u ON u.id = r.user WHERE r.book = ? AND r.until IS NULL ORDER BY r.id`,
-			book
+			`SELECT r.id, r.book, r.unit, r.user, r.since, r.kind, u.name, u.email, u.phone, (u.noticed IS NOT NULL) active, (SELECT count(*) FROM push p WHERE p.user = u.id) push,
+			 (SELECT count(DISTINCT coalesce(s.dev, s.hash)) FROM sessions s WHERE s.user = u.id AND s.expires > ?2) devices
+			 FROM residents r JOIN users u ON u.id = r.user WHERE r.book = ?1 AND r.until IS NULL ORDER BY r.id`,
+			book,
+			Date.now()
 		);
+	/**
+	 * Профилът, направен от бележка за същите имоти (RG-125): без телефон, имейл и парола и без нищо извън тях.
+	 * Така второто устройство влиза в него, а чужд или личен профил не се отваря с бележка.
+	 */
+	noteUser(book: string, units: string[], kind: ResidentKind): User | undefined {
+		return this.all<User>('SELECT DISTINCT u.* FROM residents r JOIN users u ON u.id = r.user WHERE r.book = ? AND r.kind = ? AND r.until IS NULL AND u.email IS NULL AND u.phone IS NULL AND u.pass IS NULL ORDER BY u.created, u.id', book, kind).find((u) =>
+			this.all<Resident>('SELECT * FROM residents WHERE user = ? AND until IS NULL', u.id).every((r) => r.book === book && r.kind === kind && units.includes(r.unit))
+		);
+	}
 	setKind = (book: string, id: number, kind: ResidentKind) => this.run('UPDATE residents SET kind = ? WHERE id = ? AND book = ? AND until IS NULL', kind, id, book).changes === 1;
 	addResident(book: string, unit: string, user: string, kind: ResidentKind = 'owner'): void {
 		if (!this.one('SELECT 1 FROM residents WHERE book = ? AND unit = ? AND user = ? AND until IS NULL', book, unit, user)) this.run('INSERT INTO residents (book, unit, user, since, kind) VALUES (?, ?, ?, ?, ?)', book, unit, user, now(), kind);
 	}
 	endResident = (book: string, id: number) => this.run('UPDATE residents SET until = ? WHERE id = ? AND book = ? AND until IS NULL', now(), id, book).changes === 1;
-	/** Нов код за имотите на една бележка. Старите им кодове спират. */
-	addUnitCode(book: string, units: string[], code: string, days: number): void {
+	/** Нов код за имотите на една бележка. Старите им кодове спират; кодът за малко (temp) спира само предишния такъв. */
+	addUnitCode(book: string, units: string[], code: string, minutes: number, temp = false): void {
 		const list = JSON.stringify(units);
-		this.run('DELETE FROM unit_codes WHERE book = ? AND units = ?', book, list);
-		this.run('INSERT INTO unit_codes (hash, book, units, created, expires) VALUES (?, ?, ?, ?, ?)', hash(code), book, list, now(), Date.now() + days * 864e5);
+		this.run(`DELETE FROM unit_codes WHERE book = ? AND units = ?${temp ? ' AND temp = 1' : ''}`, book, list);
+		this.run('INSERT INTO unit_codes (hash, book, units, created, expires, temp) VALUES (?, ?, ?, ?, ?, ?)', hash(code), book, list, now(), Date.now() + minutes * 60_000, temp ? 1 : 0);
+	}
+	/** Изгубен телефон (RG-126): всички кодове за тези имоти, влезлите устройства и известията им спират. Връща колко устройства са били. */
+	stopDevices(book: string, units: string[], keep: (u: User) => boolean): number {
+		for (const u of units) this.run('DELETE FROM unit_codes WHERE book = ? AND units LIKE ?', book, `%${JSON.stringify(u)}%`);
+		let n = 0;
+		for (const r of new Map(this.residents(book).filter((r) => units.includes(r.unit)).map((r) => [r.user, r])).values()) {
+			if (keep(this.user(r.user)!)) continue;
+			n += r.devices;
+			for (const t of ['sessions', 'tokens', 'push']) this.run(`DELETE FROM ${t} WHERE user = ?`, r.user);
+		}
+		return n;
 	}
 	unitCode = (code: string, uses: number) => this.one<{ book: string; units: string }>('SELECT c.book, c.units FROM unit_codes c JOIN books b ON b.id = c.book WHERE c.hash = ? AND c.expires > ? AND c.uses < ? AND b.deleted IS NULL', hash(code), Date.now(), uses);
 	/** Имотът е на друг: достъпът на досегашните съседи, кодовете и чакащите връзки за него спират. Връща колко души са били. */
@@ -308,7 +344,8 @@ export class Store {
 		this.run('DELETE FROM tokens WHERE data LIKE ?', like);
 		return Number(this.run('UPDATE residents SET until = ? WHERE book = ? AND unit = ? AND until IS NULL', now(), book, unit).changes);
 	}
-	usedUnitCode = (code: string) => this.run('UPDATE unit_codes SET uses = uses + 1 WHERE hash = ?', hash(code));
+	/** false — междувременно кодът е изчерпан, спрян или е изтекъл. */
+	useUnitCode = (code: string, uses: number) => this.run('UPDATE unit_codes SET uses = uses + 1 WHERE hash = ? AND uses < ? AND expires > ?', hash(code), uses, Date.now()).changes === 1;
 
 	// ── Настройки, поща и известия ──
 	setting = <T>(k: string): T | undefined => {

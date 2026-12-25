@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { asset, resolve } from '$app/paths';
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { readBackup, type ParsedBackup } from '#lib/store/backup.ts';
-	import { getBook, listBooks, saveBook, setCurrentId, type StoredBook } from '#lib/store/db.ts';
+	import { clearCurrentId, currentId, getBook, listBooks, saveBook, setCurrentId, type StoredBook } from '#lib/store/db.ts';
 	import { restoreFiles } from '#lib/store/files.ts';
 	import { log } from '#lib/store/log.ts';
 	import { SERVER } from '#lib/store/remote.ts';
@@ -15,9 +15,13 @@
 	import InstallApp from '#lib/ui/InstallApp.svelte';
 	import { savedHouse } from '#lib/ui/door.ts';
 	import { dateBg } from '#lib/ui/labels.ts';
+	import { ALL, takeRefused, toOpen } from '#lib/ui/launch.ts';
 
 	let books = $state<StoredBook[]>([]);
+	/** Докато се решава накъде, не се показва нищо: иначе началният екран примигва преди сградата. */
 	let ready = $state(false);
+	let alive = true;
+	onDestroy(() => (alive = false));
 	let error = $state('');
 	let pending = $state.raw<ParsedBackup | null>(null);
 	let replaces = $state(false);
@@ -25,16 +29,28 @@
 	let house = $state<string | null>(null);
 	let choice = $state<'create' | 'join' | null>(null);
 	const asks = $derived(!SERVER && ready && !books.length && !house && !choice);
-	const creates = $derived(SERVER ? !!session.me?.manages : ready && (choice === 'create' || (books.length > 0 && !choice)));
+	const creates = $derived(SERVER ? ready && !!session.me?.manages : ready && (choice === 'create' || (books.length > 0 && !choice)));
 	const joins = $derived(!SERVER && ready && (choice === 'join' || (!!house && !choice)));
 
 	onMount(async () => {
 		if (!SERVER) house = savedHouse();
 		try {
-			books = (await listBooks()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+			const list = (await listBooks()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+			// Съседът без управление отива при своята сметка (+layout.svelte).
+			const neighbour = !!session.me?.resident && !session.me.manages;
+			const id = location.search === ALL || house || neighbour ? null : toOpen(list, currentId());
+			if (!alive) return;
+			if (id) {
+				setCurrentId(id);
+				return void goto(resolve('/app'), { replaceState: true });
+			}
+			// Последната вече я няма: следващия път не се търси.
+			if (currentId() && !list.some((b) => b.id === currentId())) clearCurrentId();
+			books = list;
 		} catch (e) {
 			error = SERVER ? (e as Error).message : 'Браузърът не позволява запис на данни (напр. частен режим). Отворете страницата в нормален прозорец.';
 		}
+		error ||= takeRefused();
 		ready = true;
 	});
 
@@ -68,9 +84,30 @@
 	}
 </script>
 
+{#snippet ways(size = '')}
+	<a class={['btn', size, !size && 'primary']} href={resolve('/new')}>Нова етажна собственост</a>
+	<a class={['btn', size]} href={resolve('/import')}>Внеси данни</a>
+	<label class={['btn', size]}>Отвори архив<input type="file" accept=".json,.zip,application/json,application/zip" onchange={pick} hidden /></label>
+{/snippet}
+
 <div class="wrap">
 	<header class="spread top"><Brand sub="Домова книга за всеки вход" />{#if !SERVER}<a class="btn" href={resolve('/demo')}>Виж демо</a>{/if}</header>
 
+	{#if !ready}<p class="muted">{t.login.loading}</p>{/if}
+	{#if ready && books.length}
+		<section class="stack mine">
+			<h1 class="title">{t.place.mine}</h1>
+			{#if error}<p class="notice err" role="alert">{error}</p>{/if}
+			<ul class="books">
+				{#each books as b (b.id)}
+					<li class="card spread">
+						<span><strong>{b.name}</strong><br /><span class="muted small">Последна промяна: {dateBg(b.updatedAt)}</span></span>
+						<button class="btn primary" onclick={() => open(b.id)}>Отвори</button>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 	{#if asks}
 		<section class="stack">
 			<h1 class="title">{t.first.title}</h1>
@@ -81,18 +118,19 @@
 		</section>
 	{/if}
 	{#if joins}<Door bind:mine={house} />{/if}
-	{#if creates}
+	{#if creates && books.length}
+		<section class="card stack more">
+			<h2>{t.place.more}</h2>
+			<div class="row">{@render ways('small')}</div>
+		</section>
+	{:else if creates}
 	<section class="hero card">
 		<div class="txt">
 			<h1>Касата и сметките на входа, ясни за всички</h1>
 			<p class="muted">
 				{t.place.pitch}
 			</p>
-			<div class="row">
-				<a class="btn primary" href={resolve('/new')}>Нова етажна собственост</a>
-				<a class="btn" href={resolve('/import')}>Внеси данни</a>
-				<label class="btn">Отвори архив<input type="file" accept=".json,.zip,application/json,application/zip" onchange={pick} hidden /></label>
-			</div>
+			<div class="row">{@render ways()}</div>
 			{#if !SERVER}<p class="alone small">{t.first.alone} {t.first.aloneMore} <a href={resolve('/download')}>{t.first.get}</a></p>{/if}
 		</div>
 		<img src={asset('brand/photo-entrance.webp')} alt="" width="520" height="347" />
@@ -108,7 +146,7 @@
 		</div>
 	{/if}
 
-	{#if error}<p class="notice err">{error}</p>{/if}
+	{#if error && !books.length}<p class="notice err" role="alert">{error}</p>{/if}
 	<div class="install"><InstallApp /></div>
 
 	{#if pending}
@@ -122,24 +160,17 @@
 		</section>
 	{/if}
 
-	{#if ready && books.length}
-		<section class="stack">
-			<h2>{t.place.mine}</h2>
-			<ul class="books">
-				{#each books as b (b.id)}
-					<li class="card spread">
-						<span><strong>{b.name}</strong><br /><span class="muted small">Последна промяна: {dateBg(b.updatedAt)}</span></span>
-						<button class="btn primary" onclick={() => open(b.id)}>Отвори</button>
-					</li>
-				{/each}
-			</ul>
-		</section>
-	{/if}
-
 	<footer class="muted small">{#if !SERVER}<a href={resolve('/')}>{t.place.site}</a><br />{/if}Отворен код под лиценз AGPL-3.0. <a href="https://github.com/domovapp/domovapp.github.io">Кодът в GitHub</a></footer>
 </div>
 
 <style>
+	.mine {
+		margin-bottom: 20px;
+	}
+	.more h2 {
+		margin: 0;
+		font-size: 1rem;
+	}
 	.install:not(:empty) {
 		margin-top: 16px;
 	}

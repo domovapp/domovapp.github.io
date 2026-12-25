@@ -83,7 +83,7 @@
 			} else {
 				const { items, book } = r.view.result;
 				const theme = r.draft.theme === 'aqua' ? undefined : r.draft.theme;
-				await createBook(newId('es'), book!.settings.name, toEntries(items.map((x) => (x.op.t === 'init' ? { ...x, op: { ...x.op, settings: { ...x.op.settings, theme } } } : x))));
+				await createBook(newId('es'), book!.settings.name, toEntries(items.map((x) => (x.op.t === 'init' ? { ...x, op: { ...x.op, settings: { ...x.op.settings, theme, ...r.draft.sees } } } : x))));
 			}
 			Review.forget(r.kind);
 			goto(resolve('/app'));

@@ -177,18 +177,16 @@ with sync_playwright() as p:
 
     # Човек, който вече води книга тук
     a.goto(URL + '/start')
-    a.get_by_role('button', name='Създавам сграда').wait_for()
+    a.get_by_role('button', name='Създай сграда').wait_for()
     a.goto(URL + '/import/excel')
     a.locator('input[type=file]').set_input_files(ROOT / 'static/shablon/domovapp-primer-popalnen.xlsx')
     bring(a)
     a.wait_for_url('**/app')
     a.goto(URL + '/')
     a.get_by_text('На това устройство: „').click()
-    a.wait_for_url('**/start')
-    a.get_by_role('button', name='Отвори', exact=True).click()
     a.wait_for_url('**/app')
     a.locator('.facade').first.wait_for()
-    ok('от сайта се стига до книгата с две натискания', True)
+    ok('от сайта се стига до книгата с едно натискане', True)
     ctx.close()
 
     # Старата икона на началния екран отваря „/“: човекът отива в приложението, а не на сайта
@@ -261,7 +259,7 @@ with sync_playwright() as p:
     ok('iPhone: нищо не излиза встрани', a.evaluate('document.documentElement.scrollWidth') <= 390)
     card.get_by_role('button', name='По-късно').click()
     a.reload()
-    a.get_by_role('button', name='Създавам сграда').wait_for()
+    a.get_by_role('button', name='Създай сграда').wait_for()
     ok('„По-късно“ се помни', card.count() == 0)
     a.goto(URL + '/install')
     a.get_by_role('heading', name='На телефона', exact=True).wait_for()

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { Account } from '#lib/core/ledger.ts';
@@ -9,11 +10,13 @@
 	import type { MonthReport as Report } from '#lib/core/report.ts';
 	import type { ResidentView } from '#lib/core/resident.ts';
 	import type { Book, Choice } from '#lib/core/types.ts';
+	import { setCurrentId } from '#lib/store/db.ts';
 	import { api, SERVER } from '#lib/store/remote.ts';
 	import { session } from '#lib/store/session.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
 	import Brand from '#lib/ui/Brand.svelte';
+	import { callHref } from '#lib/ui/call.ts';
 	import FileLinks from '#lib/ui/FileLinks.svelte';
 	import IssueSteps from '#lib/ui/IssueSteps.svelte';
 	import ReportIssue from '#lib/ui/ReportIssue.svelte';
@@ -23,6 +26,7 @@
 	import MeetCard from '#lib/ui/MeetCard.svelte';
 	import Me, { type Info } from '#lib/ui/Me.svelte';
 	import MonthReport from '#lib/ui/MonthReport.svelte';
+	import { install, ownIcon } from '#lib/ui/install.svelte.ts';
 	import InstallApp from '#lib/ui/InstallApp.svelte';
 	import PayInfo from '#lib/ui/PayInfo.svelte';
 	import PollResult from '#lib/ui/PollResult.svelte';
@@ -34,6 +38,9 @@
 	const n = t.news;
 	type Tab = 'account' | 'house' | 'news';
 	const asked = page.url.searchParams.get('t');
+	/** Управителят гледа екрана на съседа (RG-130): същите данни, но без бутони, които пишат. */
+	const as = page.url.searchParams.get('as') ?? '';
+	const path = (rest = '', q = '') => (as ? `books/${encodeURIComponent(as)}/as${rest}?u=${encodeURIComponent(page.url.searchParams.get('u') ?? '')}${q && `&${q}`}` : `home/${encodeURIComponent(id)}${rest && `/${rest}`}${q && `?${q}`}`);
 	let tab = $state<Tab>(asked === 'news' || asked === 'house' ? asked : 'account');
 	let books = $state.raw<Array<{ id: string; name: string }>>([]);
 	let id = $state('');
@@ -51,8 +58,9 @@
 	async function show(next: string) {
 		id = next;
 		report = null;
-		v = await api<ResidentView>('GET', `home/${encodeURIComponent(id)}`);
+		v = await api<ResidentView>('GET', path());
 		showTheme(v.book.settings.theme);
+		if (as) return;
 		try {
 			localStorage.setItem(KEY, id);
 		} catch {
@@ -62,6 +70,10 @@
 	onMount(() => {
 		if (!SERVER) return;
 		guard(async () => {
+			if (as) {
+				info = { email: null, phone: null, mail: false, push: '', mailWorks: false, noticed: true };
+				return show(as);
+			}
 			const r = await api<Info & { noticed: boolean; books: typeof books }>('GET', 'home');
 			books = r.books;
 			info = r;
@@ -70,9 +82,12 @@
 			await show(books.find((b) => b.id === last)?.id ?? books[0].id);
 		});
 		// Връщане в приложението (или от известие) показва новото.
-		const again = () => !document.hidden && id && api<ResidentView>('GET', `home/${encodeURIComponent(id)}`).then((x) => (v = x), () => undefined);
+		const again = () => !document.hidden && id && api<ResidentView>('GET', path()).then((x) => (v = x), () => undefined);
 		document.addEventListener('visibilitychange', again);
+		// Safari и иконата на iPhone не делят входа: адресът на иконата идва от сървъра (RG-127).
+		const usual = !as && install.way === 'iphone' && session.me?.resident && !session.me.manages ? ownIcon() : undefined;
 		return () => {
+			usual?.();
 			document.removeEventListener('visibilitychange', again);
 			showTheme();
 		};
@@ -93,7 +108,7 @@
 	const today = todayIso();
 	const meeting = $derived((v?.assemblies ?? []).filter((x) => !x.held && !x.a.cancelled && x.a.on >= today).at(-1));
 	const now = monthOf(new Date());
-	const loadReport = (m = '') => guard(async () => void (report = await api<Report>('GET', `home/${encodeURIComponent(id)}/report${m ? `?m=${m}` : ''}`)));
+	const loadReport = (m = '') => guard(async () => void (report = await api<Report>('GET', path('report', m && `m=${m}`))));
 	$effect(() => {
 		if (tab === 'house' && v && !report && !err) loadReport();
 	});
@@ -103,6 +118,14 @@
 		scrollTo({ top: 0 });
 	}
 	const vote = (poll: string, unit: string, choice: Choice) => guard(async () => void (v = await api<ResidentView>('POST', `home/${encodeURIComponent(id)}/vote`, { poll, unit, choice })));
+	const call = $derived(callHref(v?.book.settings.callPhone));
+	const calm = $derived((v?.posts ?? []).filter((p) => !p.urgent));
+	/** Без телефон, ПИН и имейл обратно се влиза само с бележката. */
+	const out = () => (info && !info.phone && !info.email && !session.me?.manages && !confirm(h.outAsk) ? undefined : session.out());
+	const toBook = () => {
+		setCurrentId(as);
+		return goto(`${resolve('/app/unit')}?id=${encodeURIComponent(mine ?? '')}`);
+	};
 	const seen = () => guard(async () => {
 		await api('POST', 'me/notice');
 		if (info) info.noticed = true;
@@ -114,15 +137,16 @@
 <div class="wrap narrow stack">
 	<header class="spread">
 		<Brand sub={v?.book.settings.name ?? ''} />
-		{#if SERVER && session.me}
+		{#if SERVER && session.me && !as}
 			<div class="row">
 				{#if session.me.manages}<a class="btn small" href={resolve('/start')}>{h.manage}</a>{/if}
 				<button class={['btn', 'small', profile && 'primary']} aria-expanded={profile} onclick={() => (profile = !profile)}>{h.profile}</button>
-				<button class="btn small" onclick={() => session.out()}>{h.out}</button>
+				<button class="btn small" onclick={out}>{h.out}</button>
 			</div>
 		{/if}
 	</header>
 	{#if !SERVER}<p class="notice">{h.only}</p>{/if}
+	{#if as}<div class="notice spread watch" role="status"><span>{h.asSeen(units.map((u) => unitLabel(v!.book, u)).join(', '))}</span><button class="btn small" onclick={toBook}>{h.asBack}</button></div>{/if}
 	{#if err}<p class="notice err" role="alert">{err}</p>{/if}
 
 	{#if info && !info.noticed}
@@ -147,9 +171,17 @@
 				<p class="muted">{units.map((u) => unitLabel(v!.book, u)).join(', ')}</p>
 				<p class="big num">{balance < 0 ? h.owe(sum(-balance)) : exempt ? h.exempt : balance > 0 ? h.ahead(sum(balance)) : h.even}</p>
 			</section>
-			<InstallApp />
+			{#if call}<a class="btn call" href={call}>{h.call}</a>{/if}
 			{#if meeting}<button class="notice ask" onclick={() => go('news')}>{t.meet.title}: {when(meeting.a)}</button>{/if}
 			{#if waiting}<button class="notice ask" onclick={() => go('news')}>{n.dash(waiting)}. {h.voteNow}</button>{/if}
+			{#if !as}<InstallApp />{/if}
+			{#if calm.length}
+				<section class="card stack">
+					<h2>{h.news}</h2>
+					{#each calm.slice(0, 2) as x (x.id)}<div class="ruling"><strong>{x.title}</strong> <span class="muted small">{dateBg(x.date)}</span></div>{/each}
+					<div><button class="btn" onclick={() => go('news')}>{h.allNews}</button></div>
+				</section>
+			{/if}
 			{#if v.book.settings.pay?.on && !exempt}
 				<section class="card stack"><h2>{h.pay}</h2><PayInfo book={v.book} {units} amount={Math.max(0, -balance)} /><p class="muted small">{t.pay.qrHint}</p></section>
 			{/if}
@@ -163,7 +195,7 @@
 			{#if v.docs.length}
 				<section class="card stack">
 					<h2>{h.docs}</h2>
-					{#each v.docs as d (d.id)}<div class="ruling stack"><div><strong>{d.title}</strong> <span class="muted small">{t.docs.kinds[d.kind]}, {dateBg(d.date)}</span></div><FileLinks book={id} files={d.files} title={d.title} root="home" /></div>{/each}
+					{#each v.docs as d (d.id)}<div class="ruling stack"><div><strong>{d.title}</strong> <span class="muted small">{t.docs.kinds[d.kind]}, {dateBg(d.date)}</span></div><FileLinks book={id} files={d.files} title={d.title} root={as ? 'books' : 'home'} /></div>{/each}
 				</section>
 			{/if}
 			{#if report}
@@ -187,7 +219,7 @@
 						{#each x.mine as m (m.unitId)}
 							<div class="vote" role="group" aria-label={h.voteFor(low(m.number))}>
 								{#if x.mine.length > 1}<span class="small">{h.voteFor(low(m.number))}</span>{/if}
-								<div class="choices">{#each CHOICES as c (c)}<button class={['btn', c, m.choice === c && 'on']} aria-pressed={m.choice === c} onclick={() => vote(x.poll.id, m.unitId, c)}>{n.sign[c]} {n.choice[c]}</button>{/each}</div>
+								<div class="choices">{#each CHOICES as c (c)}<button class={['btn', c, m.choice === c && 'on']} aria-pressed={m.choice === c} disabled={!!as} onclick={() => vote(x.poll.id, m.unitId, c)}>{n.sign[c]} {n.choice[c]}</button>{/each}</div>
 							</div>
 						{/each}
 						{#if !v.votes}<p class="small">{h.ownerVotes}</p>{/if}
@@ -199,8 +231,8 @@
 					<p class="muted small">{n.notAssembly}</p>
 				</article>
 			{/each}
-			<ReportIssue book={id} {units} label={(u) => unitLabel(v!.book, u)} ondone={(x) => (v = x)} />
-			{#each v.posts.filter((p) => !p.urgent) as x (x.id)}
+			{#if !as}<ReportIssue book={id} {units} label={(u) => unitLabel(v!.book, u)} ondone={(x) => (v = x)} />{/if}
+			{#each calm as x (x.id)}
 				<article class="card stack"><div class="spread"><h2>{x.title}</h2><span class="muted small">{dateBg(x.date)}</span></div>{#if x.text}<p class="txt">{x.text}</p>{/if}</article>
 			{/each}
 			{#if v.rulings.length}
@@ -215,7 +247,7 @@
 					<div class="spread"><h2>{x.title}</h2><span class={['badge', x.state === 'done' && 'grey']}>{t.issues.state[x.state]}</span></div>
 					<p class="muted small">{dateBg(x.date)}{x.mine ? `, ${t.issues.mine}` : ''}</p>
 					{#if x.text}<p class="txt">{x.text}</p>{/if}
-					<FileLinks book={id} files={x.files} title={x.title} root="home" />
+					<FileLinks book={id} files={x.files} title={x.title} root={as ? 'books' : 'home'} />
 					<IssueSteps steps={x.steps} />
 				</article>
 			{/each}
@@ -242,6 +274,23 @@
 		font-size: 1.625rem;
 		font-weight: 700;
 		letter-spacing: -0.5px;
+	}
+	/* Най-важното се чете и без очила. */
+	.sum .big {
+		font-size: clamp(2rem, 10vw, 3rem);
+		line-height: 1.15;
+		overflow-wrap: anywhere;
+	}
+	.call {
+		justify-content: center;
+		min-height: 60px;
+		font-size: 1.1875rem;
+		text-align: center;
+	}
+	.watch {
+		position: sticky;
+		z-index: 9;
+		top: 8px;
 	}
 	.sum {
 		display: grid;

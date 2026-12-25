@@ -25,6 +25,7 @@
 	import SharesPicker from '#lib/ui/SharesPicker.svelte';
 	import Structure from '#lib/ui/Structure.svelte';
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
+	import { ALL } from '#lib/ui/launch.ts';
 	import { themeName } from '#lib/ui/theme.ts';
 	import { low, COLLECT, dateBg, eurInput, FUND, fundHistory, kindsIn, MONTH_NAMES, sharesHistory, sharesText } from '#lib/ui/labels.ts';
 
@@ -182,7 +183,7 @@
 		}
 		clearCurrentId();
 		log('book', `Изтрита книга „${book.settings.name}“ от този браузър`);
-		goto(resolve('/start'));
+		goto(resolve('/start') + ALL);
 	}
 </script>
 

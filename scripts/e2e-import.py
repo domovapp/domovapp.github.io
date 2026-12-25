@@ -6,6 +6,7 @@
 
 Данните са измислени: попълненият пример на Domovapp.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -87,6 +88,17 @@ with sync_playwright() as p:
     n.get_by_label('Име, Ап. 1, вх. А').press('Tab')
     ok('поправеното помни какво е пишело', n.get_by_text('беше Иван Примеров').is_visible() and n.get_by_text('беше 1', exact=True).is_visible())
     ok('фасадата се преподрежда веднага', n.locator('.block').first.locator('.floor').nth(0).locator('.win').count() == 3)
+    # Етажите на цял вход наведнъж, още в първата стъпка (RG-132)
+    n.get_by_role('button', name='Етажи: Вход А').or_(n.get_by_role('button', name=re.compile('^Етажи: '))).first.click()
+    per = n.locator('.plan input')
+    was = [int(x.input_value()) for x in per.all()]
+    n.locator('.plan').get_by_role('button', name='+ Етаж').click()
+    n.locator('.plan input').nth(0).fill('1')
+    n.locator('.plan input').nth(1).fill(str(was[0] - 1))
+    n.locator('.plan').get_by_role('button', name='Подреди').click()
+    ok('етажите се подреждат наведнъж', n.locator('.block').first.locator('.floor').nth(0).locator('.win').count() == 1 and n.locator('.plan').count() == 0)
+    n.get_by_role('button', name='Върни последното').click()
+    ok('подреждането се връща', n.locator('.block').first.locator('.floor').nth(0).locator('.win').count() == 3)
     n.get_by_role('tab', name='Сметки').click()
     money = n.get_by_label('Сума (€), Ток асансьор').first
     money.fill('9.61')
@@ -133,8 +145,17 @@ with sync_playwright() as p:
     n.get_by_label('Сграда', exact=True).first.fill('Моят блок')
     n.get_by_label('Сграда', exact=True).first.press('Tab')
     ok('новото име на блока стига до всички входове', [x.input_value() for x in n.get_by_label('Сграда', exact=True).all()] == ['Моят блок', 'Моят блок'])
+    lift = n.locator('.cats li').filter(has=n.locator('input[value="Ток асансьор"]')).first if n.locator('.cats input[value="Ток асансьор"]').count() else n.locator('.cats li').first
+    lift.get_by_role('button', name='Само избрани имоти').click()
+    lift.get_by_label('Ап. 1, вх. А', exact=True).check()
+    lift.get_by_label('Ап. 4, вх. Б', exact=True).check()
+    ok('кой плаща сметката, се избира преди създаването (RG-132)', lift.get_by_text('Плащат само:').count() == 1 and n.locator('.review .notice.err').count() == 0, lift.inner_text()[:300])
     ok('екранът за сградата стои добре', not wrong(n), wrong(n))
     shot(n, 'postroyte')
+    lift.get_by_role('button', name='Готово').click()
+    lift.get_by_role('button', name='Нека плащат всички').click()
+    ok('и се връща с едно натискане', lift.get_by_text('Плащат само:').count() == 0)
+    ok('в Personal няма съседи с профил и не се пита за тях', n.get_by_text('Да виждат ли съседите').count() == 0)
     n.get_by_role('button', name='Към данните').click()
     ok('назад и напред не губят нищо', n.get_by_label('Етаж, Ап. 1, вх. А').input_value() == '3')
     n.get_by_role('button', name='Продължи', exact=True).click()
@@ -268,7 +289,7 @@ with sync_playwright() as p:
     bring(g, into='Моята сграда')
     g.wait_for_url('**/app')
     g.wait_for_load_state('networkidle')
-    g.goto(f'{URL}/start')
+    g.goto(f'{URL}/start?all')
     g.wait_for_load_state('networkidle')
     ok('сградата е една', g.locator('.books li').count() == 1, g.locator('.books').inner_text())
 
@@ -333,8 +354,8 @@ with sync_playwright() as p:
     catch(m, errors)
     m.goto(f'{URL}/start')
     m.wait_for_load_state('networkidle')
-    join = m.get_by_role('button', name='Влизам в моята сграда')
-    create = m.get_by_role('button', name='Създавам сграда')
+    join = m.get_by_role('button', name='Включи се към сграда')
+    create = m.get_by_role('button', name='Създай сграда')
     join.wait_for()
     ok('при първо отваряне има два избора', create.is_visible() and m.get_by_role('link', name='Нова етажна собственост').count() == 0)
     shot(m, 'izbor')

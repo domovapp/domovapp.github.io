@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
+	import { ALL } from '#lib/ui/launch.ts';
 
 	/** Дошъл е от отворена сграда: данните се предлагат за нея. */
 	const into = $derived(page.url.searchParams.has('into'));
@@ -12,7 +13,7 @@
 <svelte:head><title>Внасяне на данни — Domovapp</title></svelte:head>
 
 <div class="wrap narrow">
-	<header class="spread top"><Brand /><a class="btn" href={resolve(into ? '/app' : '/start')}>Отказ</a></header>
+	<header class="spread top"><Brand /><a class="btn" href={into ? resolve('/app') : resolve('/start') + ALL}>Отказ</a></header>
 	<h1 class="title">Откъде идват данните ви?</h1>
 	<p class="muted">Навсякъде първо виждате проверка и преглед. Нищо не се записва, преди да потвърдите. {t.place.nothingLeaves}</p>
 
@@ -38,7 +39,7 @@
 			<p>За малък вход е най-бързо: казвате броя на имотите и правилата, после допълвате салдата.</p>
 		</li>
 		<li class="card">
-			<h2><a href={resolve('/start')}>Архив от Domovapp</a></h2>
+			<h2><a href="{resolve('/start')}{ALL}">Архив от Domovapp</a></h2>
 			<p>От друго устройство или от предишния домоуправител. На началната страница изберете „Отвори архив“.</p>
 		</li>
 		{/if}

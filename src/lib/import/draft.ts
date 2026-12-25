@@ -25,10 +25,12 @@ export interface Draft {
 	/** Сборовете от старата таблица на човека, за сравнение. */
 	own: Record<string, string>;
 	theme?: Theme;
+	/** Какво виждат съседите (RG-131): няма го във файла, избира се при „Постройте сградата“. */
+	sees?: { showDebts?: boolean; callPhone?: string };
 }
 export const emptyDraft = (): Draft => ({ cells: {}, gone: {}, added: [], right: {}, take: {}, checked: {}, own: {} });
 /** Има ли нещо, което човекът би загубил. */
-export const hasEdits = (d: Draft) => !!(Object.keys(d.cells).length || Object.keys(d.gone).length || d.added.length || Object.keys(d.right).length || Object.keys(d.take).length || Object.keys(d.checked).length || Object.values(d.own).some(Boolean) || d.theme);
+export const hasEdits = (d: Draft) => !!(Object.keys(d.cells).length || Object.keys(d.gone).length || d.added.length || Object.keys(d.right).length || Object.keys(d.take).length || Object.keys(d.checked).length || Object.values(d.own).some(Boolean) || d.theme || d.sees);
 
 const TYPE: Record<string, 'money' | 'date' | 'month' | 'number'> = {
 	'Дължи (€)': 'money', 'Платено напред (€)': 'money', 'Сума (€)': 'money',
@@ -300,6 +302,8 @@ export function editMany(v: View, changes: Array<[Row, string, string]>): Draft 
 	for (const [r, col, value] of changes) set(v, d, r, col, value);
 	return d;
 }
+/** Подредените по етажи имоти: само тези, които си сменят етажа. */
+export const toFloors = (v: View, moved: Array<{ id: string; floor: number }>): Draft => editMany(v, moved.flatMap((u): Array<[Row, string, string]> => (v.byId.has(u.id) ? [[v.byId.get(u.id)!, 'Етаж', String(u.floor)]] : [])));
 /** Поле от лист „Сграда“. */
 export const setField = (v: View, f: Field, value: string): Draft => editMany(v, [[v.fields.get(f)!, 'Стойност', value]]);
 export const field = (v: View, f: Field) => v.fields.get(f)?.get('Стойност') ?? '';

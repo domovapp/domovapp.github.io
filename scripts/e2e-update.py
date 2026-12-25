@@ -181,7 +181,7 @@ try:
             return g.locator('.update')
 
         def open_book(g):
-            g.goto(URL + '/start')
+            g.goto(URL + '/start?all')
             g.locator('.books li').get_by_role('button', name='Отвори').click()
             g.wait_for_url('**/app')
             g.wait_for_load_state('networkidle')
@@ -375,7 +375,7 @@ try:
         app = f'http://localhost:{pages.server_port}'
         own = phone()
         own.goto(app + '/start')
-        own.get_by_role('button', name=re.compile('Създавам сграда')).click()
+        own.get_by_role('button', name=re.compile('Създай сграда')).click()
         own.get_by_role('link', name='Нова етажна собственост').click()
         own.get_by_label('Име (как я наричате)').fill('Моят вход')
         own.get_by_label('До номер').fill('4')

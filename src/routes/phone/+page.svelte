@@ -38,7 +38,7 @@
 			</section>
 		{:else if url}
 			<section class="card code">
-				<Qr text="{url}/start" label={p.scan} size={220} />
+				<Qr text="{url}/login#upravitel" label={p.scan} size={220} />
 				<div class="stack">
 					<h2>{p.scan}</h2>
 					<ol>{#each p.steps as s (s)}<li>{s}</li>{/each}</ol>

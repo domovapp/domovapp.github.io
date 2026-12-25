@@ -147,9 +147,11 @@ try:
         # Съсед с бележка: телефон и ПИН
         c = person()
         c.goto(f"{URL}/login#k-{by['3'].replace('-', '')}")
-        c.get_by_label('Измислете ПИН').wait_for()
-        ok('кодът не остава в адреса и се вижда чий е имотът', '#' not in c.url and 'ап. 3 (вх. Б)' in c.locator('h1').inner_text(), c.locator('h1').inner_text())
+        c.get_by_role('button', name='Да, това съм аз').wait_for()
+        ok('кодът не остава в адреса и се вижда чий е имотът', '#' not in c.url and 'Апартамент 3, вх. Б. Вие ли сте?' in c.locator('h1').inner_text(), c.locator('h1').inner_text())
         shot(c, '1-belezhka')
+        c.get_by_role('button', name='Искам да влизам с телефон и ПИН').click()
+        c.get_by_label('Измислете ПИН').wait_for()
         ok('пита собственик или наемател е', c.get_by_label('Собственик').is_checked())
         c.get_by_label('Как се казвате').fill('Петя Измислена')
         c.get_by_label('Телефон').fill('0888 000 111')

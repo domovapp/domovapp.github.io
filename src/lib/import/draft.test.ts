@@ -4,8 +4,9 @@ import { accounts, chargesNow, cashOnHand } from '../core/ledger.ts';
 import { apply } from '../core/ops.ts';
 import type { Book } from '../core/types.ts';
 import { doubts, flags } from './doubts.ts';
-import { addRow, along, clearColumns, drop, edit, editMany, emptyDraft, field, hasEdits, openFile, rebase, restore, setField, shown, take, view, type Draft, type View } from './draft.ts';
+import { addRow, along, clearColumns, drop, edit, editMany, emptyDraft, field, hasEdits, openFile, rebase, restore, setField, shown, take, toFloors, view, type Draft, type View } from './draft.ts';
 import { COLUMNS, importBook, type SheetName } from './importer.ts';
+import { context, refOf } from '../ui/review/fields.ts';
 import { mergeBook } from './merge.ts';
 import { readXlsx, type Cell, type Sheet } from './xlsx.ts';
 
@@ -71,6 +72,33 @@ describe('преглед преди внасяне (RG-117)', () => {
 		expect(b.expenses.reduce((s, e) => s + e.amount, 0)).toBe(6201);
 		expect(row(v, 'Разходи', 0).was.get('Сума (€)')).toBe('10,00');
 		expect(errors(v)).toEqual([]);
+	});
+	it('етажите се подреждат наведнъж: сменя се само каквото е преместено (RG-132)', () => {
+		let { v } = open();
+		const [one, two] = v.result.book!.units;
+		v = again(v, toFloors(v, [{ id: one.id, floor: 4 }, { id: 'няма', floor: 9 }]));
+		expect(v.result.book!.units.map((u) => u.floor)).toEqual([4, two.floor, 1, 0]);
+		expect([...v.touched]).toContain(one.id);
+		expect(row(v, 'Обекти', 1).was.size).toBe(0);
+		expect(errors(v)).toEqual([]);
+	});
+	it('кои имоти плащат категория, се избира от всички входове и сгради', () => {
+		const two = raw({
+			Входове: [['Блок 1', 'А'], ['Блок 2', 'А']],
+			Обекти: [['Блок 1', 'А', 1, 'Апартамент', 1], ['Блок 1', 'А', 2, 'Апартамент', 2], ['Блок 2', 'А', 1, 'Апартамент', 1]],
+			Хора: [], 'Начални салда': [], Освобождавания: [], Плащания: [], Разходи: [['2026-10', 'Ток', 10]],
+			Категории: [['Ток', 'По равно на имот']]
+		});
+		for (const [sheets, pick] of [[raw(), [0, 2, 3]], [two, [1, 2]]] as const) {
+			let { v } = open(sheets);
+			const units = v.rows.Обекти;
+			const ids = pick.map((i) => units[i].id);
+			v = again(v, edit(v, row(v, 'Категории', 0), 'Само за имоти', pick.map((i) => refOf(context(v), units[i])).join(', ')));
+			expect(errors(v)).toEqual([]);
+			expect(v.result.book!.categories[0].onlyUnits).toEqual(ids);
+			v = again(v, edit(v, row(v, 'Категории', 0), 'Само за имоти', ''));
+			expect(v.result.book!.categories[0].onlyUnits).toBeUndefined();
+		}
 	});
 	it('връщането на старата стойност не е поправка', () => {
 		let { v } = open();

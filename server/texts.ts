@@ -130,6 +130,8 @@ export const say = {
 		sold: (unit: string) => `Сменен собственик, достъпът на досегашните съседи е спрян: ${unit}`,
 		invited: (n: number) => `Пратени покани до съседи: ${n}`,
 		notes: (n: number) => `Направени бележки с код: ${n}`,
+		shown: (units: string) => `Показан код на екрана за ${units}`,
+		stopped: (units: string, n: number) => `Нова бележка за ${units}, спрени досегашни устройства: ${n}`,
 		forgot: 'Съсед изтри профила си',
 		mailSet: (from: string) => `Настроена поща: ${from}`,
 		start: (v: string) => `Сървърът е пуснат, версия ${v}`,

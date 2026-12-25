@@ -221,7 +221,8 @@ describe('вход на съседа (RG-77)', () => {
 		expect((await b.post('books', { id: 'es-2', entries: history() })).status).toBe(403);
 		const h = (await b.get('home/es-1')).body;
 		expect(h.book.units.map((u: { number: string }) => u.number)).toEqual(['2']);
-		for (const bad of ['Първи', 'Трети', '0888', 'parvi@']) expect(JSON.stringify(h)).not.toContain(bad);
+		// С интервал: „0888“ може да се падне и в случаен номер на запис.
+		for (const bad of ['Първи', 'Трети', '0888 ', 'parvi@']) expect(JSON.stringify(h)).not.toContain(bad);
 		expect((await b.get('home/es-2')).status).toBe(404);
 		// Втора покана не праща на който вече влиза.
 		await b.post('me/notice');

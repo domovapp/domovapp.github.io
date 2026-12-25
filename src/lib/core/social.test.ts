@@ -84,7 +84,8 @@ describe('какво вижда съседът (RG-79)', () => {
 		expect(v.charges.every((c) => c.unitId === me.id)).toBe(true);
 		expect(v.book.payments.every((p) => p.unitId === me.id)).toBe(true);
 		const text = JSON.stringify(v);
-		for (const bad of ['Човек', '0888', 'бележка', 'Касиер', 'contact']) expect(text).not.toContain(bad);
+		// С интервал: „0888“ може да се падне и в случаен номер на запис.
+		for (const bad of ['Човек', '0888 ', 'бележка', 'Касиер', 'contact']) expect(text).not.toContain(bad);
 		// Чуждите имоти са само номер и етаж.
 		expect(v.facade).toHaveLength(22);
 		expect(v.facade.filter((u) => u.status)).toHaveLength(1);

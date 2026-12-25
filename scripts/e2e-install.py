@@ -173,7 +173,11 @@ def call(path, body=None, base=None):
     try:
         return json.load(urllib.request.urlopen(r, timeout=15))
     except urllib.error.HTTPError as e:
-        return {'status': e.code, **json.loads(e.read() or b'{}')}
+        try:
+            return {'status': e.code, **json.loads(e.read() or b'{}')}
+        except ValueError:
+            # Временният адрес още не е готов: Cloudflare отговаря със своя страница.
+            return {'status': e.code}
     except (OSError, ValueError) as e:
         return {'down': str(e)}
 
@@ -317,7 +321,11 @@ def ask(path, body=None):
     try:
         return json.load(jar.open(r, timeout=30))
     except urllib.error.HTTPError as e:
-        return {'status': e.code, **json.loads(e.read() or b'{}')}
+        try:
+            return {'status': e.code, **json.loads(e.read() or b'{}')}
+        except ValueError:
+            # Временният адрес още не е готов: Cloudflare отговаря със своя страница.
+            return {'status': e.code}
     except (OSError, ValueError) as e:
         return {'down': str(e)}
 

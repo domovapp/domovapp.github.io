@@ -5,26 +5,14 @@
 import { extOf, fileKey, IMAGES, matches, MAX_FILE, TYPES, usedFiles } from '../core/files.ts';
 import type { Book, FileRef } from '../core/types.ts';
 import { t } from '../texts/index.ts';
+import { inStore, openDb } from './idb.ts';
 import { api, ApiError, SERVER, upload } from './remote.ts';
 
 const DB = 'domovapp-files';
 const STORE = 'files';
 type Row = { key: string; blob: Blob };
 
-function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-	return new Promise((resolve, reject) => {
-		const open = indexedDB.open(DB, 1);
-		open.onupgradeneeded = () => open.result.createObjectStore(STORE, { keyPath: 'key' });
-		open.onerror = () => reject(open.error);
-		open.onsuccess = () => {
-			const db = open.result;
-			const x = db.transaction(STORE, mode);
-			const req = fn(x.objectStore(STORE));
-			x.oncomplete = () => (db.close(), resolve(req.result));
-			x.onabort = x.onerror = () => (db.close(), reject(x.error));
-		};
-	});
-}
+const tx = <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>) => inStore(() => openDb(DB, (db) => void db.createObjectStore(STORE, { keyPath: 'key' })), STORE, mode, fn);
 const at = (book: string, key: string) => `${book}/${key}`;
 const range = (book: string) => IDBKeyRange.bound(`${book}/`, `${book}/\uffff`);
 

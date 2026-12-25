@@ -173,6 +173,7 @@ with sync_playwright() as p:
 
     # Същият файл в същата сграда: поправеното не се връща, махнатото пак се предлага
     fresh(n, '?into=1')
+    n.get_by_text('реда се различават от това, което вече е в сградата').wait_for()
     ok('второто внасяне казва, че поправеното остава', n.get_by_role('radio', name='В „Проверен блок“').is_checked() and n.get_by_text('реда се различават от това, което вече е в сградата').is_visible())
     n.get_by_role('tab', name='Сметки').click()
     ok('само махнатата сметка е нова', n.get_by_role('button', name='Нови 1').is_visible() and n.get_by_role('button', name='Остават 15').is_visible())

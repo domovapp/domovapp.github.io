@@ -4,6 +4,7 @@
  * В Domovapp Server същите функции питат сървъра (remote.ts).
  */
 import type { Entry } from '../core/ops.ts';
+import { inStore, openDb } from './idb.ts';
 import type { People } from './people.ts';
 import { remote, SERVER, type BookRole, type Passing } from './remote.ts';
 
@@ -32,27 +33,8 @@ export class ConflictError extends Error {}
 const DB = 'domovapp';
 const STORE = 'books';
 
-function open(): Promise<IDBDatabase> {
-	return new Promise((resolve, reject) => {
-		const req = indexedDB.open(DB, 1);
-		req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
-		req.onsuccess = () => resolve(req.result);
-		req.onerror = () => reject(req.error);
-	});
-}
-
-async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-	const db = await open();
-	return new Promise((resolve, reject) => {
-		const t = db.transaction(STORE, mode);
-		const req = fn(t.objectStore(STORE));
-		t.oncomplete = () => {
-			db.close();
-			resolve(req.result);
-		};
-		t.onerror = () => reject(t.error);
-	});
-}
+const open = () => openDb(DB, (db) => void db.createObjectStore(STORE, { keyPath: 'id' }));
+const tx = <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>) => inStore(open, STORE, mode, fn);
 
 /**
  * Имената на книгите на това устройство, най-скоро отваряната първа. Сайтът пита при всяко посещение,

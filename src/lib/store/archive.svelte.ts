@@ -3,6 +3,7 @@
  * Работи в Chrome и Edge на компютър (File System Access). Другаде остава напомнянето.
  * Изборът на папка е отделно от книгата: не е част от архива и не пречи на записа.
  */
+import { inStore, openDb } from './idb.ts';
 import { usedFiles } from '../core/files.ts';
 import { replay } from '../core/ops.ts';
 import { backupFileName, backupText, FILES_DIR } from './backup.ts';
@@ -31,20 +32,7 @@ interface FolderRec {
 
 const DB = 'domovapp-folders';
 const STORE = 'folders';
-function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-	return new Promise((resolve, reject) => {
-		const open = indexedDB.open(DB, 1);
-		open.onupgradeneeded = () => open.result.createObjectStore(STORE, { keyPath: 'id' });
-		open.onerror = () => reject(open.error);
-		open.onsuccess = () => {
-			const db = open.result;
-			const t = db.transaction(STORE, mode);
-			const req = fn(t.objectStore(STORE));
-			t.oncomplete = () => (db.close(), resolve(req.result));
-			t.onabort = t.onerror = () => (db.close(), reject(t.error));
-		};
-	});
-}
+const tx = <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>) => inStore(() => openDb(DB, (db) => void db.createObjectStore(STORE, { keyPath: 'id' })), STORE, mode, fn);
 
 /** off — не е избрана папка; on — работи; ask — браузърът иска разрешение пак; error — не успя. */
 export type ArchiveState = 'off' | 'on' | 'ask' | 'error';

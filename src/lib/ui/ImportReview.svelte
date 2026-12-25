@@ -10,6 +10,7 @@
 	import { downloadBackup } from '../store/backup.ts';
 	import { createBook, store } from '../store/book.svelte.ts';
 	import { currentId, listBooks, type StoredBook } from '../store/db.ts';
+	import { log } from '../store/log.ts';
 	import { SERVER } from '../store/remote.ts';
 	import { t } from '../texts/index.ts';
 	import Build from './review/Build.svelte';
@@ -28,7 +29,8 @@
 
 	let error = $state('');
 	let busy = $state(false);
-	let loading = $state(false);
+	/** Докато не се знае кои сгради ги има, не се продължава: иначе данните биха влезли в нова сграда вместо в отворената. */
+	let loading = $state(true);
 	let screen = $state<ReturnType<typeof Check>>();
 
 	// ── Къде влизат данните (RG-104) ──
@@ -46,9 +48,10 @@
 		}
 		loading = false;
 	}
-	onMount(async () => {
+	onMount(() => void begin().finally(() => (loading = false)));
+	async function begin() {
 		if (r.example) return;
-		const all = await listBooks().catch(() => []);
+		const all = await listBooks().catch((e: Error) => (log('error', `Списъкът със сгради не се отвори: ${e.message}`), []));
 		const now = currentId();
 		books = all.filter((b) => b.role !== 'auditor').sort((a, b) => Number(b.id === now) - Number(a.id === now) || b.updatedAt.localeCompare(a.updatedAt));
 		if (r.into !== undefined) return void (r.into && (books.some((b) => b.id === r.into) ? await choose(r.into) : r.aim(null, null)));
@@ -56,7 +59,7 @@
 		// Току-що създадена сграда без сметки: почти сигурно данните са за нея.
 		await choose(now);
 		if (store.book && !page.url.searchParams.has('into') && !isFresh(store.book)) r.aim(null, null);
-	});
+	}
 
 	const errors = $derived(r.flags.filter((f) => f.level === 'error'));
 	/** Грешките в настройките се поправят в следващата стъпка и не спират „Продължи“. */

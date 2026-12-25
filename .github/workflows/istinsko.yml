@@ -1,0 +1,53 @@
+name: Истинско обновяване
+on:
+  push:
+    branches: ['proba/istinsko-017']
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          curl -fsSLO https://github.com/domovapp/domovapp.github.io/releases/download/v0.16.0/Domovapp-Server-Linux-x64.deb
+          sudo apt-get install -y ./Domovapp-Server-Linux-x64.deb
+          U=http://127.0.0.1:$(grep ^PORT= /etc/domovapp/nastroyki.txt | cut -d= -f2)
+          curl -fsS $U/api/health
+          curl -fsS -H 'content-type: application/json' -d "{\"code\":\"$(sudo cat /run/domovapp/kod.txt)\",\"name\":\"Проба\",\"email\":\"proba@example.com\",\"password\":\"дълга парола 1\"}" $U/api/setup
+          time sudo domovapp obnovi
+          curl -fsS $U/api/health | tee h.txt; grep -q '"0.17.0"' h.txt
+          curl -fsS -H 'content-type: application/json' -d '{"email":"proba@example.com","password":"дълга парола 1"}' $U/api/login | grep -q Проба
+          echo "::notice::Linux: 0.16.0 → $(cat h.txt)"
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ['0.16.0']
+    steps:
+      - run: |
+          $ErrorActionPreference = 'Stop'
+          $r = 'https://github.com/domovapp/domovapp.github.io/releases'
+          Invoke-WebRequest "$r/download/v${{ matrix.from }}/Domovapp-Server-Setup.exe" -OutFile a.exe
+          Start-Process .\a.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+          $f = 'C:\ProgramData\Domovapp'
+          $port = (Select-String -Path "$f\nastroyki.txt" -Pattern '^PORT=(\d+)').Matches[0].Groups[1].Value
+          $u = "http://127.0.0.1:$port/api"
+          for ($i = 0; $i -lt 60; $i++) { try { $h = Invoke-RestMethod "$u/health"; break } catch { Start-Sleep 1 } }
+          $code = (Get-Content "$f\vhod\kod.txt").Trim()
+          $me = @{ email = 'proba@example.com'; password = 'dalga parola 1' }
+          Invoke-RestMethod "$u/setup" -Method Post -ContentType 'application/json' -Body (@{ code = $code; name = 'Proba' } + $me | ConvertTo-Json) -SessionVariable s | Out-Null
+          if ('${{ matrix.from }}' -eq '0.16.0') {
+            Invoke-RestMethod "$u/update/check" -Method Post -ContentType 'application/json' -Body '{}' -WebSession $s | ConvertTo-Json -Depth 5
+            Invoke-RestMethod "$u/update" -Method Post -ContentType 'application/json' -Body '{}' -WebSession $s | Out-Null
+          } else {
+            & 'C:\Program Files\Domovapp\domovapp.cmd' mrezha da
+            Invoke-WebRequest "$r/latest/download/Domovapp-Server-Setup.exe" -OutFile b.exe
+            Start-Process .\b.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=mrezha' -Wait
+          }
+          for ($i = 0; $i -lt 300; $i++) { try { $h = Invoke-RestMethod "$u/health"; if ($h.version -eq '0.17.0') { break } } catch {}; Start-Sleep 1 }
+          Start-Sleep 15
+          if ($h.version -ne '0.17.0') { Get-Content "$f\obnovyavane\*" -Include *.log,state.json -ErrorAction SilentlyContinue; Write-Output "::error::остана на $($h.version)"; exit 1 }
+          $l = Invoke-RestMethod "$u/login" -Method Post -ContentType 'application/json' -Body ($me | ConvertTo-Json) -SessionVariable t
+          $v = Invoke-RestMethod "$u/update" -WebSession $t
+          Write-Output "::notice::Windows: ${{ matrix.from }} → $($h.version), влиза $($l.user.name), обновява се оттук: $($v.way), състояние $($v.state.step)"

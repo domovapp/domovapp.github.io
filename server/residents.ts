@@ -377,8 +377,9 @@ export function residents(k: Kit) {
 		if (k.bookNow(id).book.issues.filter((i) => i.from === u.id && i.date === today).length >= ISSUES_A_DAY) throw fail(429, say.tooMany);
 	};
 	/** ПИН не стига за човек, който вижда данните на всички: той влиза с имейл и парола. */
+	const isStrong = (u: User) => !!u.admin || store.managesAny(u.id);
 	const strong = (u: User) => {
-		if (u.admin || store.managesAny(u.id)) throw fail(403, say.managerLogin);
+		if (isStrong(u)) throw fail(403, say.managerLogin);
 	};
 	/** Бележката се брои точно тук, заедно със записа: две устройства наведнъж не минават с последното място. */
 	const join = (c: Ctx, u: User, n: { code: string; id: string; units: string[]; numbers: string }) => {
@@ -414,7 +415,10 @@ export function residents(k: Kit) {
 			const url = base();
 			const u = store.userByEmail(email);
 			if (!mailSettings()) throw fail(503, say.noMail);
-			if (u) mailNow(email, store.residentOf(u.id)[0]?.name ?? '', { ...say.letter.enter, url: `${url}/login#v-${store.addEntry(u.id, LINK_MINUTES, {})}` });
+			const house = u ? (store.residentOf(u.id)[0]?.name ?? '') : '';
+			// Който вижда данните на всички, влиза с парола: прочетено писмо не бива да стига. Отговорът на екрана е същият.
+			if (u && isStrong(u)) mailNow(email, house, { ...say.letter.enterManager, url: `${url}/login` });
+			else if (u) mailNow(email, house, { ...say.letter.enter, url: `${url}/login#v-${store.addEntry(u.id, LINK_MINUTES, {})}` });
 			return {};
 		},
 		/** Отваряне на връзката: с натискане на бутон, за да не я изхаби програма, която преглежда пощата. */
@@ -426,8 +430,13 @@ export function residents(k: Kit) {
 			// Записът за иконата се отваря само през „POST icon“, със своята проверка.
 			if (data.icon) throw fail(410, say.badLink);
 			// Нов имейл се потвърждава само от самия човек: сгрешен адрес не дава профила му на друг.
-			if (data.email && c.user?.id !== u.id) throw fail(403, say.sameDevice);
-			if (!data.email && !k.second(c, u)) return { second: true };
+			const here = c.user?.id === u.id;
+			if (data.email && !here) throw fail(403, say.sameDevice);
+			if (!here) {
+				// Връзката не замества паролата. Не се изхабява: щом човекът влезе с парола, тя добавя имота му.
+				strong(u);
+				if (!k.second(c, u)) return { second: true };
+			}
 			store.tx(() => {
 				store.useToken(key);
 				if (data.email && !store.userByEmail(data.email)) store.setEmail(u.id, data.email);
@@ -527,7 +536,12 @@ export function residents(k: Kit) {
 			slow(byPhone, phone);
 			let u = store.userByPhone(phone);
 			if (u) strong(u);
-			if (u && u.pin_fails < PIN_FAILS && !store.residentOf(u.id).some((r) => r.book === n.id && n.units.includes(r.unit))) {
+			// Нов ПИН без стария дава само бележка за всичко, което е в профила. Заключеният ПИН не променя това:
+			// иначе десет грешни опита биха отворили чужд профил с която и да е бележка.
+			const lives = u ? store.residentOf(u.id) : [];
+			const own = lives.length > 0 && lives.every((r) => r.book === n.id && n.units.includes(r.unit));
+			if (u && !own) {
+				if (u.pin_fails >= PIN_FAILS) throw fail(403, say.phoneLocked);
 				// Телефонът вече е на някого: без неговия ПИН кодът не му дава чужд профил.
 				if (!(await checkPassword(pin, u.pin))) {
 					byPhone.fail(phone);
@@ -569,13 +583,10 @@ export function residents(k: Kit) {
 			return new FileOut(path, key.split('.')[1], str(c.query.get('n'), 120) || key);
 		},
 		'POST home/:id/files': (c, id) => {
-			const m = mine(c, id);
-			tooMany(m.user, id);
-			slow(byUpload, m.user.id);
-			byUpload.fail(m.user.id);
 			const ext = str(c.query.get('ext'), 5);
 			const ref = IMAGES.includes(ext) ? vault.put(id, c.raw, ext) : null;
 			if (!ref) throw fail(415, say.badFile);
+			store.uploaded(id, fileKey(ref), k.need(c).id);
 			return ref;
 		},
 		/** Сигнал за повреда: вижда го само домоуправителят, докато не реши да го покаже на всички. */
@@ -583,7 +594,8 @@ export function residents(k: Kit) {
 			const m = mine(c, id);
 			tooMany(m.user, id);
 			const files = Array.isArray(c.body.files) ? c.body.files.slice(0, PHOTOS) : [];
-			if (!files.every((f) => isRef(f) && vault.path(id, fileKey(f)))) throw fail(400, say.noFile);
+			// Само качено от самия човек: отпечатъкът на документ, който вече не е споделен, не го връща.
+			if (!files.every((f) => isRef(f) && store.hasUploaded(id, fileKey(f), m.user.id) && vault.path(id, fileKey(f)))) throw fail(400, say.noFile);
 			const { book } = k.bookNow(id);
 			const unitId = m.units.includes(str(c.body.unit, 100)) ? str(c.body.unit, 100) : m.units[0];
 			const r: Issue = { id: newId('i'), date: todayIso(), title: str(c.body.title), text: str(c.body.text, 2000) || undefined, unitId, from: m.user.id, files: files.map(({ id, ext, size }) => ({ id, ext, size })), state: 'new', steps: [] };
@@ -830,6 +842,13 @@ export function residents(k: Kit) {
 		/** Дошли са сметки от доставчици: само известие на телефона, защото имейлът вече е в пощата. */
 		billsWait: (id: string, n: number) => send(id, { title: say.letter.bills(n), body: say.letter.billsBody, mail: '', button: say.letter.open, path: '/app/expenses', tag: `bills-${id}` }, managers(id)),
 		MAX_PHOTO,
+		/** Може ли човекът да качи снимка — пита се и се брои, преди да е прочетена. */
+		beforePhoto: (c: Ctx, id: string) => {
+			const { user } = mine(c, id);
+			tooMany(user, id);
+			slow(byUpload, user.id);
+			byUpload.fail(user.id);
+		},
 		mailWorks: () => !!mailSettings() && !!home(),
 		announce,
 		write,

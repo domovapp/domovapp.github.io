@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, s
 import { join } from 'node:path';
 import { fileKey, isRef, matches, TYPES } from '../src/lib/core/files.ts';
 import type { FileRef } from '../src/lib/core/types.ts';
+import { settle } from './backup.ts';
 
 const NAME = /^[0-9a-f]{64}\.[a-z]{3,4}$/;
 const DAY = 864e5;
@@ -53,9 +54,10 @@ export class Files {
 		const dir = this.dir(book);
 		mkdirSync(dir, { recursive: true, mode: 0o700 });
 		const file = join(dir, fileKey(ref));
-		if (!existsSync(file)) {
+		// Името е отпечатъкът, но след спрян ток съдържанието може да липсва: тогава се записва пак.
+		if (!existsSync(file) || statSync(file).size !== bytes.length) {
 			writeFileSync(`${file}.part`, bytes, { mode: 0o600 });
-			renameSync(`${file}.part`, file);
+			settle(`${file}.part`, file);
 		} else utimesSync(file, new Date(), new Date());
 		return ref;
 	}
@@ -90,7 +92,7 @@ export class Files {
 			mkdirSync(to, { recursive: true });
 			const here = new Set(this.list(book));
 			for (const f of here) {
-				if (existsSync(join(to, f))) continue;
+				if (existsSync(join(to, f)) && statSync(join(to, f)).size === statSync(join(this.root, book, f)).size) continue;
 				copyFileSync(join(this.root, book, f), join(to, `${f}.part`));
 				renameSync(join(to, `${f}.part`), join(to, f));
 			}

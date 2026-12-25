@@ -15,6 +15,7 @@ import type { Book, OwnerChange } from '../src/lib/core/types.ts';
 import { attach, detach, extract, type People } from '../src/lib/store/people.ts';
 import { checkPassword, hashPassword, Limiter, MIN_PASSWORD, otpSecret, otpStep, otpUri, setupCode } from './auth.ts';
 import { newId, Store, type Role, type User } from './db.ts';
+import type { Outside } from './backup.ts';
 import { bills } from './bills.ts';
 import { FileOut, Files, TextOut } from './files.ts';
 import { residents } from './residents.ts';
@@ -58,6 +59,8 @@ const HEADERS = {
 	'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 };
 
+/** Колко се чете от непознат: вход, код, имена. */
+const SMALL = 100_000;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const emailOf = (v: unknown) => {
@@ -100,6 +103,8 @@ export function createApp(o: Options) {
 	let lastUse = Date.now();
 	const byLogin = new Limiter(5, 15);
 	const byIp = new Limiter(30, 15);
+	const byTeamLog = new Limiter(3000, 60);
+	const byFolkLog = new Limiter(120, 60);
 	/** Книгите, изчислени от историята. Ключът е и по rev, за да не остарее. */
 	const cache = new Map<string, { rev: number; book: Book; n: number }>();
 	/** Ключове за втора защита, които още не са потвърдени с код. */
@@ -558,6 +563,8 @@ export function createApp(o: Options) {
 			if (u && store.role(id, u.id)) throw new Fail(409, say.already);
 			u ??= store.addUser(email, nameOf(c.body.name), null);
 			store.addMember(id, u.id, role, expires);
+			// Досега е влизал като съсед, само с бележка: правата започват, след като си избере парола.
+			if (!u.pass) store.endSessions(u.id);
 			note(c, 'role', say.log.member(email, say.role[role], expires?.split('-').reverse().join('.')), id);
 			return { members: members(id), link: u.pass ? null : link(store.addToken(u.id, INVITE_DAYS)) };
 		},
@@ -601,6 +608,7 @@ export function createApp(o: Options) {
 			store.tx(() => {
 				if (was?.role === 'auditor') store.endMember(was.id);
 				if (was?.role !== 'manager') store.addMember(id, u.id, 'manager');
+				if (!u.pass) store.endSessions(u.id);
 				store.set(`handover|${id}`, { id: String(isObj(c.body.record) ? c.body.record.id : ''), from: user.id, to: u.id, stay, admin: !!user.admin && c.body.admin === true, added: !was } satisfies Passing);
 			});
 			note(c, 'role', say.log.hand(email), id);
@@ -655,8 +663,18 @@ export function createApp(o: Options) {
 			const u = need(c);
 			const kind = str(c.body.kind, 20);
 			const book = str(c.body.book, 100);
-			if (['page', 'app', 'file', 'archive', 'role', 'error'].includes(kind)) note(c, kind, str(c.body.text, 2000), book && store.role(book, u.id) ? book : undefined, c.body.admin === true && !!u.admin);
+			// Съсед записва само отворени страници и грешки: не може да напълни лога или да пише в него като домоуправител.
+			const team = !!u.admin || store.managesAny(u.id);
+			const slow = team ? byTeamLog : byFolkLog;
+			if (slow.wait(u.id)) return {};
+			slow.fail(u.id);
+			if ((team ? ['page', 'app', 'file', 'archive', 'role', 'error'] : ['page', 'app', 'file', 'error']).includes(kind)) note(c, kind, str(c.body.text, team ? 2000 : 500), book && store.role(book, u.id) ? book : undefined, c.body.admin === true && !!u.admin);
 			return {};
+		},
+		/** Второто място за архива не отговаря: Администраторът го вижда на таблото, а не само в лога. */
+		'GET backup': (c) => {
+			needAdmin(c);
+			return store.setting<Outside>('backup') ?? {};
 		},
 		'DELETE log': (c) => {
 			needAdmin(c);
@@ -777,8 +795,16 @@ export function createApp(o: Options) {
 			if (req.method === 'POST' && sub === 'files') {
 				// Без профил не се приема нищо голямо.
 				need(c);
+				// И правото, и броят за деня се проверяват, преди файлът да е в паметта.
+				if (a === 'books') access(c, id, true);
+				else social.beforePhoto(c, id);
 				c.raw = await readRaw(req, a === 'books' ? MAX_FILE : social.MAX_PHOTO, 'application/octet-stream');
-			} else if (req.method === 'POST') c.body = await readBody(req, a === 'books' && !id ? 60_000_000 : 3_000_000);
+			} else if (req.method === 'POST') {
+				// Цяла книга праща само който управлява. От непознат и от съсед се чете малко.
+				const team = !!c.user && (!!c.user.admin || store.managesAny(c.user.id));
+				if (!team && Number(req.headers['content-length'] ?? 0) > SMALL) need(c);
+				c.body = await readBody(req, !team ? SMALL : a === 'books' && !id ? 60_000_000 : 3_000_000);
+			}
 			const out = await run(c, id, sub);
 			if (out instanceof FileOut) sendFile(res, out);
 			else if (out instanceof TextOut) res.writeHead(200, { ...HEADERS, 'Content-Type': `${out.type}; charset=utf-8`, 'Cache-Control': 'no-store', ...(out.name ? { 'Content-Disposition': `inline; filename="${out.name}"` } : {}) }).end(out.body);
@@ -814,11 +840,15 @@ export function createApp(o: Options) {
 			return true;
 		},
 		archiveOf,
-		/** За нощния архив: ненужните файлове се махат, новите се копират на второто място. */
-		keepFiles(extra?: string, keep = 30) {
-			for (const id of store.bookIds()) vault.sweep(id, new Set([...usedFiles(bookNow(id).book).keys(), ...invoices.files(id).map(fileKey)]));
-			if (extra) vault.copyTo(extra, keep);
+		/** През нощта ненужните файлове се махат. Нужни са и тези на заменената книга: иначе върнатият архив би бил без документите си. */
+		sweepFiles() {
+			for (const id of store.bookIds()) {
+				const old = store.retired(id).flatMap((x) => [...usedFiles(replay(store.entries(x))!).keys()]);
+				vault.sweep(id, new Set([...usedFiles(bookNow(id).book).keys(), ...invoices.files(id).map(fileKey), ...old]));
+			}
 		},
+		/** Новите файлове на второто място за архива. */
+		copyFiles: (extra: string, keep = 30) => vault.copyTo(extra, keep),
 		tick: (now?: Date) => {
 			social.tick(now);
 			invoices.tick();

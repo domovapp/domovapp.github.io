@@ -241,10 +241,10 @@ describe('RG-139: сметка от доставчик по пощата', () =>
 		const path = join(dir, 'files', 'es-1', `${b.files[0].id}.pdf`);
 		const old = new Date(Date.now() - 3 * 864e5);
 		utimesSync(path, old, old);
-		app.keepFiles();
+		app.sweepFiles();
 		expect(existsSync(path)).toBe(true);
 		await a.post('books/es-1/bill', { id: b.id, ok: false });
-		app.keepFiles();
+		app.sweepFiles();
 		expect(existsSync(path)).toBe(false);
 	});
 	it('без поща, грешен адрес и чужд човек', async () => {
@@ -317,6 +317,18 @@ describe('текстът в PDF', () => {
 		const again = '/X Do '.repeat(300);
 		pdfText(Buffer.from(`%PDF-1.4\n1 0 obj << /Type /Page /Contents 2 0 R /Resources << /XObject << /X 2 0 R >> >> >> endobj\n2 0 obj << /Subtype /Form /Length ${again.length} >>\nstream\n${again}\nendstream endobj`, 'latin1'));
 		expect(performance.now() - at).toBeLessThan(4000);
+	});
+	it('нарочно направен файл или писмо не спира сървъра за другите', () => {
+		const time = (f: () => unknown) => {
+			const at = performance.now();
+			f();
+			return performance.now() - at;
+		};
+		expect(time(() => pdfText(Buffer.from(`%PDF-1.4\n${'1 0 obj [[[[[[\n'.repeat(700_000)}`)))).toBeLessThan(2500);
+		expect(time(() => pdfText(Buffer.from(`%PDF-1.4\n${'1 0 obj << /a (\n'.repeat(600_000)}`)))).toBeLessThan(2500);
+		expect(time(() => fromHtml('<style '.repeat(500_000)))).toBeLessThan(1000);
+		expect(time(() => fromHtml('<'.repeat(5_000_000)))).toBeLessThan(1000);
+		expect(time(() => readLetter(Buffer.from(`From: ${'a'.repeat(3_000_000)}\r\n${'X: y\r\n'.repeat(300_000)}\r\nx`)))).toBeLessThan(1500);
 	});
 	it('кръгови връзки не въртят безкрайно', () => {
 		expect(pdfText(Buffer.from('%PDF-1.4\n1 0 obj 1 0 R endobj\n2 0 obj << /Type /Page /Parent 2 0 R /Contents 1 0 R /Resources 1 0 R >> endobj', 'latin1'))).toBe('');

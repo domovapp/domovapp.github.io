@@ -19,6 +19,16 @@ class Name {
 type Dict = Map<string, Value>;
 type Value = number | string | boolean | null | Name | Ref | Dict | Value[];
 const MOST = 12_000_000;
+/**
+ * Обикновена фактура се чете за няколко хилядни. Нарочно направена може да иска часове, а през това време никой
+ * друг не би могъл да отвори книгата: след толкова четенето спира и сумата се пише на ръка.
+ */
+const TIME = 700;
+let until = 0;
+let turns = 0;
+const late = () => {
+	if (performance.now() > until) throw new Error('time');
+};
 const SPACE = /[\s\0]/;
 const STOP = /[\s\0()<>[\]{}/%]/;
 
@@ -46,6 +56,7 @@ class Reader {
 		let out = '';
 		let deep = 1;
 		for (this.i++; this.i < this.s.length; this.i++) {
+			if ((this.i & 4095) === 0) late();
 			const c = this.s[this.i];
 			if (c === '\\') {
 				const n = this.s[++this.i];
@@ -67,6 +78,7 @@ class Reader {
 	/** undefined — оператор (в this.op) или край. */
 	op = '';
 	value(depth = 0): Value | undefined {
+		if ((++turns & 15) === 0) late();
 		this.skip();
 		this.op = '';
 		const c = this.s[this.i];
@@ -172,6 +184,8 @@ const ONE: Matrix = [1, 0, 0, 1, 0, 0];
 const mul = (m: Matrix, n: Matrix): Matrix => [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]];
 
 export function pdfText(bytes: Buffer, limit = 60_000): string {
+	if (bytes.length > MOST) return '';
+	until = performance.now() + TIME;
 	try {
 		return read(bytes, limit);
 	} catch {
@@ -266,7 +280,8 @@ function read(bytes: Buffer, limit: number): string {
 			out.usual = Number(at(down?.get('DW')) ?? 1000);
 			const w = at(down?.get('W'));
 			if (Array.isArray(w))
-				for (let i = 0; i + 1 < w.length; ) {
+				for (let i = 0; i + 1 < w.length && out.width.size < 70_000; ) {
+					late();
 					const next = at(w[i + 1]);
 					if (Array.isArray(next)) {
 						next.forEach((x, k) => out.width.set(Number(w[i]) + k, Number(at(x))));
@@ -282,11 +297,22 @@ function read(bytes: Buffer, limit: number): string {
 		}
 		const uni = d.get('ToUnicode');
 		if (uni instanceof Ref) {
-			const cmap = body(uni.n);
+			const cmap = body(uni.n).slice(0, 400_000);
+			const blocks = function* (a: string, b: string) {
+				for (let i = cmap.indexOf(a); i >= 0; ) {
+					const end = cmap.indexOf(b, i);
+					if (end < 0) return;
+					late();
+					yield cmap.slice(i + a.length, end);
+					i = cmap.indexOf(a, end);
+				}
+			};
 			const u16 = (h: string) => Buffer.from(h.length % 4 ? h.padStart(4, '0') : h, 'hex').swap16().toString('utf16le');
-			for (const [, block] of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) for (const [, a, b] of block.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>/gi)) out.map.set(parseInt(a, 16), u16(b));
-			for (const [, block] of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g))
-				for (const [, a, b, one, many] of block.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*(?:<([0-9a-f]+)>|\[([^\]]*)\])/gi)) {
+			for (const block of blocks('beginbfchar', 'endbfchar')) for (const [, a, b] of block.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>/gi)) out.map.set(parseInt(a, 16), u16(b));
+			for (const block of blocks('beginbfrange', 'endbfrange'))
+				for (const [, a, b, one, many] of block.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*(?:<([0-9a-f]+)>|\[([^\]]{0,8000})\])/gi)) {
+					late();
+					if (out.map.size > 70_000) break;
 					const [from, to] = [parseInt(a, 16), parseInt(b, 16)];
 					const each = many ? [...many.matchAll(/<([0-9a-f]+)>/gi)].map((x) => u16(x[1])) : null;
 					const start = one ? u16(one) : '';

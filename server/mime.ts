@@ -18,6 +18,11 @@ export interface Letter {
 	files: Attached[];
 }
 const DEPTH = 8;
+/** Писмото може да е нарочно направено: четат се само толкова знаци текст, редове заглавия и части. */
+const TEXT = 200_000;
+const HEADER = 4_000;
+const LINES = 1_000;
+const PARTS = 100;
 
 function decode(bytes: Buffer, charset = 'utf-8'): string {
 	try {
@@ -51,11 +56,11 @@ export function words(s: string): string {
 
 function headers(raw: string): Map<string, string[]> {
 	const out = new Map<string, string[]>();
-	for (const line of raw.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/)) {
+	for (const line of raw.slice(0, 1_000_000).replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/, LINES)) {
 		const i = line.indexOf(':');
 		if (i < 1) continue;
 		const k = line.slice(0, i).trim().toLowerCase();
-		out.set(k, [...(out.get(k) ?? []), line.slice(i + 1).trim()]);
+		out.set(k, [...(out.get(k) ?? []), line.slice(i + 1, i + 1 + HEADER).trim()]);
 	}
 	return out;
 }
@@ -76,12 +81,30 @@ function param(h: string, name: string): string {
 }
 
 const ENTITY: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', euro: '€', apos: "'" };
+/** Маха <style>…</style> и подобните с едно минаване: незатворен етикет не бива да се търси до края всеки път. */
+function noCode(html: string): string {
+	let out = '';
+	let from = 0;
+	let open = '';
+	for (const m of html.matchAll(/<(\/?)(style|script|head)\b[^<>]*>/gi)) {
+		const tag = m[2].toLowerCase();
+		if (!open && !m[1]) {
+			out += html.slice(from, m.index);
+			from = m.index;
+			open = tag;
+		} else if (open === tag && m[1]) {
+			from = m.index + m[0].length;
+			open = '';
+			out += ' ';
+		}
+	}
+	return out + html.slice(from);
+}
 export function fromHtml(html: string): string {
-	return html
-		.replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, ' ')
-		.replace(/<(br|\/p|\/div|\/tr|\/li|\/h\d)\b[^>]*>/gi, '\n')
+	return noCode(html.slice(0, TEXT))
+		.replace(/<(br|\/p|\/div|\/tr|\/li|\/h\d)\b[^<>]*>/gi, '\n')
 		.replace(/<\/t[dh]>/gi, ' ')
-		.replace(/<[^>]*>/g, '')
+		.replace(/<[^<>]*>/g, '')
 		.replace(/&(#x?[0-9a-f]+|\w+);/gi, (all, e: string) => {
 			if (e[0] !== '#') return ENTITY[e.toLowerCase()] ?? all;
 			const n = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : Number(e.slice(1));
@@ -108,7 +131,7 @@ export function readLetter(raw: Buffer): Letter {
 			const mark = param(type, 'boundary');
 			if (!mark) return top;
 			const text = body.toString('latin1');
-			const cut = text.split(new RegExp(`(?:^|\\r?\\n)--${mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:--)?[ \\t]*(?=\\r?\\n|$)`));
+			const cut = text.split(new RegExp(`(?:^|\\r?\\n)--${mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:--)?[ \\t]*(?=\\r?\\n|$)`), PARTS);
 			for (const p of cut.slice(1)) if (p.trim()) walk(Buffer.from(p.replace(/^\r?\n/, ''), 'latin1'), depth + 1);
 			return top;
 		}
@@ -130,12 +153,12 @@ export function readLetter(raw: Buffer): Letter {
 	const by = [...(auth ?? '').matchAll(/dkim=pass[^;]*?header\.(?:i|d)=@?([\w.-]+)/gi)].some((m) => m[1].toLowerCase() === domain || domain.endsWith(`.${m[1].toLowerCase()}`));
 	return {
 		from: address,
-		fromName: from.replace(/<[^>]*>\s*$/, '').replace(/^["\s]+|["\s]+$/g, ''),
+		fromName: from.replace(/<[^<>]*>\s*$/, '').replace(/^["\s]+|["\s]+$/g, ''),
 		subject: one('subject'),
 		id: top.get('message-id')?.[0] ?? '',
 		date: one('date'),
 		proven: auth ? /dmarc=pass/i.test(auth) || by : null,
-		text: texts.length ? texts.join('\n') : fromHtml(htmls.join('\n')),
+		text: texts.length ? texts.join('\n').slice(0, TEXT) : fromHtml(htmls.join('\n')),
 		files
 	};
 }

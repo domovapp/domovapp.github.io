@@ -1,5 +1,5 @@
 /** Domovapp Server през истински HTTP: вход, права, правила, сблъсък, архив (RG-59…RG-63). */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +10,8 @@ import { addMonths, monthOf, todayIso } from '../src/lib/core/months.ts';
 import { replay, type Entry, type Op } from '../src/lib/core/ops.ts';
 import { createApp } from './app.ts';
 import { otpAt, otpStep } from './auth.ts';
-import { backup } from './backup.ts';
+import { backup, hasBackupToday, nightly } from './backup.ts';
+import { Files } from './files.ts';
 import { Store } from './db.ts';
 
 const today = todayIso();
@@ -244,10 +245,8 @@ describe('архиви', () => {
 		const a = await admin();
 		await withBook(a);
 		const out = join(dir, 'b');
-		const extra = join(dir, 'nas');
-		for (const d of ['2020-01-01', '2020-01-02', '2020-01-03']) backup(app.store, out, 2, extra, `domovapp-${d}.db`);
+		for (const d of ['2020-01-01', '2020-01-02', '2020-01-03']) backup(app.store, out, 2, `domovapp-${d}.db`);
 		expect(readdirSync(out)).toEqual(['domovapp-2020-01-02.db', 'domovapp-2020-01-03.db']);
-		expect(readdirSync(extra)).toHaveLength(2);
 		expect(existsSync(join(out, 'domovapp-2020-01-03.db.part'))).toBe(false);
 		const copy = mkdtempSync(join(tmpdir(), 'dv-'));
 		const { copyFileSync } = await import('node:fs');
@@ -363,5 +362,58 @@ describe('плащания по банка през сървъра (RG-67…RG-7
 		expect(JSON.stringify(r.added)).not.toContain('Примеров');
 		// Двама домоуправители не могат да запишат едно движение два пъти.
 		expect((await ops(r.rev, { t: 'put', c: 'payments', r: { ...p, id: 'p2', receipt: 2 } })).body.error).toContain('вече е записано');
+	});
+});
+
+/** Намереното от независимия преглед на 25.12.2026 (RG-142…RG-147). */
+describe('архивът при проблем с диска', () => {
+	const PDF = Buffer.from('%PDF-1.4 проба');
+	it('липсващ NAS не спира основния архив; щом се върне, копието отива и там', async () => {
+		const a = await admin();
+		await withBook(a);
+		new Files(dir).put('es-1', PDF, 'pdf');
+		const [backups, extra] = [join(dir, 'backups'), join(dir, 'nas')];
+		const run = () => nightly({ store: app.store, backups, keep: 30, extra, sweepFiles: app.sweepFiles, copyFiles: (to) => app.copyFiles(to, 30) }, true);
+		// Вместо папката има файл: така изглежда място, в което не може да се пише.
+		writeFileSync(extra, '');
+		run();
+		run();
+		expect(hasBackupToday(backups)).toBe(true);
+		expect((await a.get('backup')).body).toMatchObject({ error: expect.any(String), since: expect.any(String) });
+		expect(app.store.readLog('es-1').filter((l) => l.kind === 'error')).toHaveLength(1);
+		rmSync(extra);
+		run();
+		expect(hasBackupToday(extra)).toBe(true);
+		expect(readdirSync(join(extra, 'files/es-1'))).toHaveLength(1);
+		expect((await a.get('backup')).body).toEqual({ ok: expect.any(String) });
+	});
+	it('документите на заменената книга остават, за да може да се върне', async () => {
+		const a = await admin();
+		const { rev, entries } = await withBook(a);
+		const vault = new Files(dir);
+		const ref = vault.put('es-1', PDF, 'pdf')!;
+		const op = { t: 'put', c: 'docs', r: { id: 'd1', date: today, kind: 'protocol', title: 'Протокол', files: [ref] } } as Op;
+		expect((await a.post('books/es-1/ops', { rev, n: entries.length, items: [{ op, text: 'x' }] })).status).toBe(200);
+		const [file] = vault.list('es-1');
+		expect((await a.post('books', { id: 'es-1', entries: history('Нова'), replace: true })).status).toBe(200);
+		const old = new Date(Date.now() - 3 * 864e5);
+		utimesSync(join(dir, 'files/es-1', file), old, old);
+		app.sweepFiles();
+		expect(vault.list('es-1')).toEqual([file]);
+		// Върнатият архив, който програмата сама е направила, е с документа си.
+		const saved = readdirSync(join(dir, 'backups')).find((f) => f.startsWith('es-1-'))!;
+		const back = JSON.parse(readFileSync(join(dir, 'backups', saved), 'utf8'));
+		expect((await a.post('books', { id: 'es-1', entries: back.book.entries, people: back.book.people, replace: true })).status).toBe(200);
+		expect(replay((await a.get('books/es-1')).body.entries)!.docs[0].files).toEqual([ref]);
+		app.sweepFiles();
+		expect(vault.list('es-1')).toEqual([file]);
+	});
+	it('файл, останал празен след спрян ток, се записва пак', () => {
+		const vault = new Files(dir);
+		const ref = vault.put('es-1', PDF, 'pdf')!;
+		const path = join(dir, 'files/es-1', `${ref.id}.pdf`);
+		writeFileSync(path, '');
+		vault.put('es-1', PDF, 'pdf');
+		expect(readFileSync(path).equals(PDF)).toBe(true);
 	});
 });

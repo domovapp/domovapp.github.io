@@ -15,6 +15,7 @@
 	import { formatEur } from '#lib/core/money.ts';
 	import { store } from '#lib/store/book.svelte.ts';
 	import { api, SERVER } from '#lib/store/remote.ts';
+	import { session } from '#lib/store/session.svelte.ts';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
 	import Facade from '#lib/ui/Facade.svelte';
 	import MonthBars from '#lib/ui/MonthBars.svelte';
@@ -47,6 +48,11 @@
 		if (SERVER && store.rec) api<unknown[]>('GET', `books/${encodeURIComponent(store.rec.id)}/asks`).then((l) => (asks = l.length), () => undefined);
 		if (SERVER && store.rec) api<{ list: unknown[] }>('GET', `books/${encodeURIComponent(store.rec.id)}/bills`).then((b) => (bills = b.list.length), () => undefined);
 	});
+	/** Второто място за архива не отговаря (RG-144). */
+	let outside = $state.raw<{ error?: string; since?: string }>({});
+	onMount(() => {
+		if (SERVER && session.me?.admin) api<typeof outside>('GET', 'backup').then((x) => (outside = x), () => undefined);
+	});
 	/** Сметки от доставчици, дошли по пощата (RG-139). */
 	let bills = $state(0);
 	const fresh = $derived(book.issues.filter((i) => i.state === 'new').length);
@@ -77,6 +83,7 @@
 
 {#if fresh}<p class="notice warn"><a href={resolve('/app/issues')}>{t.issues.dash(fresh)}</a></p>{/if}
 {#if asks}<p class="notice warn"><a href="{resolve('/app/neighbors')}#iskania">{t.folk.asksDash(asks)}</a></p>{/if}
+{#if outside.error}<p class="notice err" role="alert">{t.version.outside(dateBg(todayIso(new Date(outside.since ?? Date.now()))), outside.error)}</p>{/if}
 {#if bills}<p class="notice warn"><a href="{resolve('/app/expenses')}#poshta">{t.bills.dash(bills)}</a></p>{/if}
 {#each ending as d (d.id)}<p class="notice warn"><a href={resolve('/app/documents')}>{t.docs.ending(d.title, dateBg(d.until!))}</a></p>{/each}
 {#each meet as x (x.id)}<p class={['notice', x.warn && 'warn']}><a href="{resolve('/app/assembly')}?id={x.id}">{x.text}</a></p>{/each}

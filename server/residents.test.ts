@@ -1,6 +1,7 @@
 /** Съседите през истински HTTP и истинска (местна) поща: RG-77…RG-81. */
 import { createDecipheriv, createECDH, createPublicKey, hkdfSync, verify } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -112,7 +113,18 @@ function browser() {
 		const r = await realFetch(`${base}/api/${path}`, { headers: { cookie } });
 		return { status: r.status, headers: r.headers, bytes: Buffer.from(await r.arrayBuffer()) };
 	};
-	return { get: (p: string) => call('GET', p), post: (p: string, b: unknown = {}) => call('POST', p, b), up, file };
+	/** Обявява голямо тяло и праща само началото му: отговорът трябва да дойде, без сървърът да чака останалото. */
+	const early = (path: string, size: number, type = 'application/octet-stream') =>
+		new Promise<number>((ok, no) => {
+			const r = request(`${base}/api/${path}`, { method: 'POST', headers: { 'content-type': type, 'content-length': size, ...(cookie ? { cookie } : {}) } }, (x) => {
+				ok(x.statusCode!);
+				r.destroy();
+			});
+			r.on('error', () => undefined);
+			r.setTimeout(3000, () => (r.destroy(), no(new Error('чака цялото тяло'))));
+			r.write(Buffer.alloc(1000));
+		});
+	return { get: (p: string) => call('GET', p), post: (p: string, b: unknown = {}) => call('POST', p, b), up, file, early };
 }
 type Browser = ReturnType<typeof browser>;
 
@@ -936,14 +948,16 @@ describe('документи и файлове (RG-82, RG-83)', () => {
 		const a = await manager(false);
 		const ref = (await a.up('books/es-1/files?ext=jpg', JPG)).body;
 		const key = `${ref.id}.jpg`;
-		app.keepFiles();
+		app.sweepFiles();
 		expect(onDisk()).toEqual([key]);
 		const extra = join(dir, 'vtoro');
-		app.keepFiles(extra, 30);
+		app.sweepFiles();
+		app.copyFiles(extra, 30);
 		expect(readdirSync(join(extra, 'files/es-1'))).toEqual([key]);
 		const old = new Date(Date.now() - 2 * 864e5);
 		utimesSync(join(dir, 'files/es-1', key), old, old);
-		app.keepFiles(extra, 30);
+		app.sweepFiles();
+		app.copyFiles(extra, 30);
 		expect(onDisk()).toEqual([]);
 		expect(readdirSync(join(extra, 'files/es-1'))).toEqual([`${key}.gone`]);
 		new Files(dir).copyTo(extra, 30, Date.now() + 31 * 864e5);
@@ -1014,5 +1028,103 @@ describe('собственик и наемател (RG-87), заместник (
 		app.store.db.prepare("UPDATE members SET expires = '2020-01-01' WHERE expires IS NOT NULL").run();
 		expect((await z.get('books/es-1')).status).toBe(404);
 		expect((await z.get('books')).body).toEqual([]);
+	});
+});
+
+/** Намереното от независимия преглед на 25.12.2026 (RG-142…RG-147). Всяка проба минаваше преди поправката. */
+describe('независим преглед', () => {
+	const note = async (a: Browser, ...no: string[]) => (await a.post('books/es-1/notes', { units: no.map(unit) })).body.notes[0].code as string;
+	const lock = (phone: string) => app.store.db.prepare('UPDATE users SET pin_fails = 10 WHERE phone = ?').run(phone);
+
+	it('десет грешни ПИН-а не отварят чужд профил с бележка за друг имот', async () => {
+		const a = await manager(false);
+		const victim = await neighbour(a, '3', '0888333333');
+		const code = await note(a, '4');
+		lock('359888333333');
+		const r = await browser().post('claim', { code, phone: '0888333333', pin: '5937' });
+		expect(r.status).toBe(403);
+		expect(r.body.error).toContain('заключен');
+		expect((await victim.get('home/es-1')).body.book.units.map((u: { number: string }) => u.number)).toEqual(['3']);
+		expect((await browser().post('pin', { phone: '0888333333', pin: '5937' })).status).toBe(401);
+		// Неговата бележка го отключва, както досега.
+		expect((await browser().post('claim', { code: await note(a, '3'), phone: '0888333333', pin: '5937' })).status).toBe(200);
+	});
+	it('бележка за един от имотите не сменя ПИН-а на профил с повече имоти', async () => {
+		const a = await manager(false);
+		const b = await neighbour(a, '3', '0888333333');
+		expect((await b.post('claim', { code: await note(a, '4') })).status).toBe(200);
+		// Наемателят на 4 намира бележката за 4 и знае телефона на собственика, който живее в 3.
+		const code = await note(a, '4');
+		expect((await browser().post('claim', { code, phone: '0888333333', pin: '5937' })).status).toBe(403);
+		lock('359888333333');
+		expect((await browser().post('claim', { code, phone: '0888333333', pin: '5937' })).status).toBe(403);
+		expect((await browser().post('claim', { code, device: true })).status).toBe(200);
+	});
+	it('връзка от писмо не замества паролата на управителя', async () => {
+		const a = await manager();
+		inbox = [];
+		const b = browser();
+		expect((await b.post('maillink', { email: 'dom@example.com' })).body).toEqual({});
+		await vi.waitFor(() => expect(inbox).toHaveLength(1));
+		expect(inbox[0].text).toContain('/login');
+		expect(inbox[0].text).not.toContain('#v-');
+		// Връзка отпреди да поеме управлението или за добавяне на имот: иска вход с парола, но не се губи.
+		const id = (await a.get('session')).body.user.id;
+		const token = app.store.addEntry(id, 30, { book: 'es-1', units: [unit('4')], kind: 'owner' });
+		expect((await b.post('enter', { token })).status).toBe(403);
+		expect((await b.get('books')).status).toBe(401);
+		expect((await a.post('enter', { token })).status).toBe(200);
+		expect((await a.get('home/es-1')).body.book.units).toHaveLength(1);
+	});
+	it('съсед, поканен да управлява, не получава правата на устройствата си, влезли само с бележка', async () => {
+		const a = await manager();
+		await a.post('books/es-1/invites');
+		await app.settle();
+		const b = browser();
+		expect((await b.post('enter', { token: linkIn(inbox.find((l) => l.to === 'vtori@example.com')!) })).status).toBe(200);
+		expect((await b.get('home')).status).toBe(200);
+		await a.post('books/es-1/members', { email: 'vtori@example.com', name: 'Втори', role: 'manager' });
+		expect((await b.get('books/es-1')).status).toBe(401);
+	});
+	it('спрян документ не се връща през сигнал, нито чужда снимка', async () => {
+		const a = await manager(false);
+		const b = await neighbour(a, '3', '0888333333');
+		const c = await neighbour(a, '2', '0888222222');
+		const ref = (await a.up('books/es-1/files?ext=pdf', PDF)).body;
+		const d = { id: 'd1', date: today, kind: 'protocol', title: 'Протокол', files: [ref], shared: true };
+		await ops(a, { t: 'put', c: 'docs', r: d } as Op);
+		const path = `home/es-1/file?f=${ref.id}.pdf`;
+		expect((await b.file(path)).status).toBe(200);
+		await ops(a, { t: 'put', c: 'docs', r: { ...d, shared: undefined } } as Op);
+		expect((await b.file(path)).status).toBe(404);
+		expect((await b.post('home/es-1/issue', { title: 'x', files: [ref] })).status).toBe(400);
+		expect((await b.file(path)).status).toBe(404);
+		const own = (await b.up('home/es-1/files?ext=jpg', JPG)).body;
+		expect((await c.post('home/es-1/issue', { title: 'x', files: [own] })).status).toBe(400);
+		expect((await b.post('home/es-1/issue', { title: 'Лампата', files: [own] })).status).toBe(200);
+	});
+	it('съсед не напълва лога и не пише в него като домоуправител', async () => {
+		const a = await manager(false);
+		const b = await neighbour(a, '3', '0888333333');
+		const count = (kind: string) => app.store.readLog('es-1').filter((l) => l.kind === kind).length;
+		const roles = count('role');
+		await b.post('log', { kind: 'role', text: 'Нов домоуправител: Измислен' });
+		expect(count('role')).toBe(roles);
+		for (let i = 0; i < 200; i++) await b.post('log', { kind: 'page', text: 'x'.repeat(2000) });
+		expect(count('page')).toBeLessThanOrEqual(120);
+		expect(Math.max(...app.store.readLog('es-1').filter((l) => l.kind === 'page').map((l) => l.text.length))).toBe(500);
+		await a.post('log', { kind: 'archive', text: 'Свален архив' });
+		expect(count('archive')).toBe(1);
+	});
+	it('правото и броят се проверяват, преди големият файл да се прочете', async () => {
+		const a = await manager(false);
+		const b = await neighbour(a, '3', '0888333333');
+		expect(await b.early('books/es-1/files?ext=pdf', 20_000_000)).toBe(404);
+		expect(await browser().early('books/es-1/files?ext=pdf', 20_000_000)).toBe(401);
+		expect(await browser().early('books', 50_000_000, 'application/json')).toBe(401);
+		expect(await b.early('books', 50_000_000, 'application/json')).toBe(413);
+		for (let i = 0; i < 30; i++) await b.up('home/es-1/files?ext=jpg', JPG);
+		expect(await b.early('home/es-1/files?ext=jpg', 5_000_000)).toBe(429);
+		expect((await a.up('books/es-1/files?ext=pdf', PDF)).status).toBe(200);
 	});
 });

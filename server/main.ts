@@ -9,7 +9,7 @@ process.env.TZ ||= 'Europe/Sofia';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createApp } from './app.ts';
-import { backup, hasBackupToday } from './backup.ts';
+import { backup, nightly } from './backup.ts';
 import { report } from './report.ts';
 import { say } from './texts.ts';
 import { createUpdates, type Way } from './updates.ts';
@@ -32,7 +32,7 @@ const app = createApp({ data, web: existsSync(web) ? web : undefined, version, u
 const { store, server } = app;
 if (store.outdated()) {
 	// Преди промяна по базата остава копие от старата.
-	if (!store.fresh) backup(store, backups, keep, undefined, `predi-${version}-${Date.now()}.db`);
+	if (!store.fresh) backup(store, backups, keep, `predi-${version}-${Date.now()}.db`);
 	store.migrate();
 }
 
@@ -52,7 +52,7 @@ if (process.argv[2] === 'telefon') {
 }
 
 if (process.argv[2] === 'arhiv') {
-	const file = backup(store, backups, keep, undefined, `predi-${version}-${Date.now()}.db`);
+	const file = backup(store, backups, keep, `predi-${version}-${Date.now()}.db`);
 	store.close();
 	process.stdout.write(`${file}\n`, () => process.exit(0));
 	await new Promise(() => {});
@@ -72,18 +72,7 @@ function codeFile(code: string) {
 	else rmSync(env.CODE_FILE, { force: true });
 }
 
-function nightly(force = false) {
-	try {
-		store.sweep();
-		// След 3 ч. през нощта; ако тогава сървърът е бил спрян — при следващото пускане.
-		if (hasBackupToday(backups) || (!force && new Date().getHours() < 3)) return;
-		app.keepFiles(extra, keep);
-		store.log('archive', say.log.backup(backup(store, backups, keep, extra)));
-	} catch (e) {
-		console.error('Архивът на базата не успя:', e);
-		store.log('error', say.log.backupFailed((e as Error).message));
-	}
-}
+const night = (force = false) => nightly({ store, backups, keep, extra, sweepFiles: app.sweepFiles, copyFiles: (to) => app.copyFiles(to, keep) }, force);
 
 server.on('error', (e: NodeJS.ErrnoException) => {
 	console.error(e.code === 'EADDRINUSE' ? `Порт ${port} е зает от друга програма. Сменете PORT в настройките.` : e);
@@ -96,8 +85,8 @@ server.listen(port, env.HOST || undefined, () => {
 	const code = app.firstCode();
 	codeFile(code);
 	if (code) console.log(`\n  Първо влизане: отворете ${home}/login\n  Код: ${code}\n`);
-	nightly(true);
-	setInterval(nightly, 30 * 60_000).unref();
+	night(true);
+	setInterval(night, 30 * 60_000).unref();
 	app.tick();
 	setInterval(app.tick, 10 * 60_000).unref();
 	setInterval(() => codeFile(app.firstCode()), 60_000).unref();

@@ -47,7 +47,9 @@ const MIGRATIONS = [
 	CREATE INDEX asks_book ON asks (book, state);`,
 	// Сметки от пощата (v0.17): кои доставчици се четат и какво чака домоуправителя.
 	`CREATE TABLE senders (id INTEGER PRIMARY KEY, book TEXT NOT NULL, email TEXT NOT NULL, has TEXT NOT NULL DEFAULT '', category TEXT NOT NULL, scope TEXT NOT NULL, iban TEXT, box INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0, last TEXT, skipped INTEGER NOT NULL DEFAULT 0) STRICT;
-	CREATE TABLE bills (id INTEGER PRIMARY KEY, book TEXT NOT NULL, key TEXT NOT NULL, sender INTEGER NOT NULL, at TEXT NOT NULL, data TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'wait', done TEXT, UNIQUE (book, key)) STRICT;`
+	CREATE TABLE bills (id INTEGER PRIMARY KEY, book TEXT NOT NULL, key TEXT NOT NULL, sender INTEGER NOT NULL, at TEXT NOT NULL, data TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'wait', done TEXT, UNIQUE (book, key)) STRICT;`,
+	// Кой какво е качил (v0.17.1): в сигнал влиза само снимка от самия човек.
+	`CREATE TABLE uploads (book TEXT NOT NULL, key TEXT NOT NULL, user TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (book, key, user)) STRICT, WITHOUT ROWID;`
 ];
 
 /** Достъпът важи: не е спрян и срокът на заместника не е минал. */
@@ -171,6 +173,7 @@ export const secret = () => randomBytes(32).toString('base64url');
 export const newId = (p: string) => p + randomUUID().replace(/-/g, '').slice(0, 16);
 const now = () => new Date().toISOString();
 const LOG_KEEP = 200_000;
+const PAGES_KEEP = 50_000;
 
 export class Store {
 	readonly db: DatabaseSync;
@@ -222,7 +225,7 @@ export class Store {
 	/** Маха всичко лично; номерът остава само за да не се чупят записите в историята. */
 	forget(id: string, name: string): void {
 		this.run('UPDATE users SET email = NULL, phone = NULL, pin = NULL, pass = NULL, otp = NULL, name = ? WHERE id = ?', name, id);
-		for (const t of ['sessions', 'tokens', 'codes', 'push', 'asks']) this.run(`DELETE FROM ${t} WHERE user = ?`, id);
+		for (const t of ['sessions', 'tokens', 'codes', 'push', 'asks', 'uploads']) this.run(`DELETE FROM ${t} WHERE user = ?`, id);
 		this.run('UPDATE residents SET until = ? WHERE user = ? AND until IS NULL', now(), id);
 	}
 	addUser(email: string | null, name: string, pass: string | null, admin = false): User {
@@ -283,7 +286,10 @@ export class Store {
 		this.run('DELETE FROM unit_codes WHERE expires < ?', Date.now());
 		this.run("UPDATE members SET until = expires WHERE until IS NULL AND expires < date('now', 'localtime')");
 		this.run("DELETE FROM outbox WHERE created < ?", new Date(Date.now() - 7 * 864e5).toISOString());
-		this.run('DELETE FROM log WHERE id <= (SELECT max(id) FROM log) - ?', LOG_KEEP);
+		this.run('DELETE FROM uploads WHERE at < ?', new Date(Date.now() - 2 * 864e5).toISOString());
+		// Отворените страници са отделно: колкото и да са, не изместват влизанията и промените.
+		this.run("DELETE FROM log WHERE kind = 'page' AND id <= (SELECT id FROM log WHERE kind = 'page' ORDER BY id DESC LIMIT 1 OFFSET ?)", PAGES_KEEP);
+		this.run("DELETE FROM log WHERE kind <> 'page' AND id <= (SELECT id FROM log WHERE kind <> 'page' ORDER BY id DESC LIMIT 1 OFFSET ?)", LOG_KEEP);
 	}
 
 	// ── Книги ──
@@ -296,6 +302,8 @@ export class Store {
 		);
 	book = (id: string) => this.one<BookRow>('SELECT * FROM books WHERE id = ? AND deleted IS NULL', id);
 	bookIds = () => this.all<{ id: string }>('SELECT id FROM books WHERE deleted IS NULL').map((b) => b.id);
+	/** Предишните книги със същия номер: заменени от архив или изтрити. Файловете им са в същата папка. */
+	retired = (id: string) => this.all<{ id: string }>("SELECT id FROM books WHERE id GLOB ? || '~*'", id).map((b) => b.id);
 	taken = (id: string) => !!this.one('SELECT 1 FROM books WHERE id = ?', id);
 	/** after: само записите след този номер. */
 	entries = (book: string, after = 0): Entry[] =>
@@ -379,6 +387,8 @@ export class Store {
 		return n;
 	}
 	unitCode = (code: string, uses: number) => this.one<{ book: string; units: string }>('SELECT c.book, c.units FROM unit_codes c JOIN books b ON b.id = c.book WHERE c.hash = ? AND c.expires > ? AND c.uses < ? AND b.deleted IS NULL', hash(code), Date.now(), uses);
+	uploaded = (book: string, key: string, user: string) => this.run('INSERT OR REPLACE INTO uploads VALUES (?, ?, ?, ?)', book, key, user, now());
+	hasUploaded = (book: string, key: string, user: string) => !!this.one('SELECT 1 FROM uploads WHERE book = ? AND key = ? AND user = ?', book, key, user);
 	// ── Искания за промяна на данните (RG-135) ──
 	/** Новото искане за имота измества чакащото от същия човек. */
 	addAsk(book: string, unit: string, user: string, data: string): void {

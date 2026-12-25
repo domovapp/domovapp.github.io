@@ -51,7 +51,7 @@ function ibanIn(text: string): string | undefined {
 }
 
 export function readBill(raw: string): BillRead {
-	const clean = raw.replace(/[\u00a0\u2007\u202f\t]/g, ' ').replace(/ +/g, ' ');
+	const clean = raw.slice(0, 100_000).replace(/[\u00a0\u2007\u202f\t]/g, ' ').replace(/ +/g, ' ');
 	const text = clean.toLowerCase();
 	const out: BillRead = {};
 	const strong = near(text, STRONG);

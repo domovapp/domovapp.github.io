@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { addContacts, aiPrompt, checkAnswer, issuesForAi, readAnswer, readTemplate, readTemplateText } from './ai.ts';
+import { addContacts, aiPrompt, issuesForAi, readAnswer, readTemplate, readTemplateText } from './ai.ts';
 import { COLUMNS, FIELDS, importBook } from './importer.ts';
 import { readFile, readText } from './read.ts';
 import template from './template.json';
@@ -76,8 +76,7 @@ describe('отговорът на AI', () => {
 		expect(readTemplate('a.txt', strToU8(ANSWER))).toHaveLength(4);
 	});
 	it('за пропуснатите празни листове не се мърмори, а за липсващото име — да', () => {
-		expect(checkAnswer(readAnswer(ANSWER), TODAY).issues.map((i) => i.text).join()).not.toContain('липсва и се приема');
-		expect(checkAnswer(readAnswer(ANSWER.replace(/Име;бл.*\n/, '')), TODAY).ok).toBe(false);
+		expect(importBook(readAnswer(ANSWER.replace(/Име;бл.*\n/, '')), TODAY).ok).toBe(false);
 	});
 	it('бележките се връщат на AI с лист и ред', () => {
 		const r = importBook(readAnswer(ANSWER.replace('7,50', 'седем')), TODAY);

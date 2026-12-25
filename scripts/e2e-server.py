@@ -21,7 +21,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import catch
+from screens import bring, catch
 
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -81,7 +81,7 @@ try:
 
         a.goto(URL + '/import/excel')
         a.locator('input[type=file]').set_input_files(EXAMPLE)
-        a.get_by_role('button', name='Внеси 14 имота').click()
+        bring(a)
         a.wait_for_url('**/app')
         a.get_by_text('Във фонд „Ремонт“').wait_for()
         ok('книгата е на сървъра, а не в браузъра', a.evaluate("async () => (await indexedDB.databases()).length") == 0 and a.evaluate("async () => (await (await fetch('/api/books')).json()).length") == 1)
@@ -92,6 +92,7 @@ try:
         books = "async () => (await (await fetch('/api/books')).json()).map(b => b.name)"
         a.goto(URL + '/import/excel?into=1')
         a.locator('input[type=file]').set_input_files(EXAMPLE)
+        a.get_by_role('button', name='Продължи', exact=True).click()
         a.get_by_text('Всичко от файла вече е в сградата').wait_for()
         ok('същият файл не повтаря нищо', a.get_by_role('button', name=re.compile('^Внеси в „')).is_disabled())
         a.goto(URL + '/new')
@@ -101,7 +102,7 @@ try:
         a.get_by_role('link', name='Внеси от Excel').click()
         a.get_by_role('link', name='Excel шаблон на Domovapp').click()
         a.locator('input[type=file]').set_input_files(EXAMPLE)
-        a.get_by_role('button', name='Внеси в „На ръка“').click()
+        bring(a, into='На ръка')
         a.wait_for_url('**/app')
         a.get_by_text('Във фонд „Ремонт“').wait_for()
         ok('файлът влиза в създадената на ръка сграда', len(a.evaluate(books)) == 2 and 'На ръка' in a.evaluate(books), a.evaluate(books))

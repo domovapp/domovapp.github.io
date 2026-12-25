@@ -20,7 +20,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import CHECK, SIZES, catch, children, done, github, watch
+from screens import bring, catch, children, done, github, watch, CHECK, SIZES
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -121,7 +121,7 @@ try:
         a.get_by_role('button', name='Изход').wait_for()
         a.goto(URL + '/import/excel')
         a.locator('input[type=file]').set_input_files(ROOT / 'static/shablon/domovapp-primer-popalnen.xlsx')
-        a.get_by_role('button', name='Внеси 14 имота').click()
+        bring(a)
         a.wait_for_url('**/app')
         a.get_by_text('Във фонд „Ремонт“').wait_for()
 

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import catch
+from screens import bring, catch
 
 URL = 'http://localhost:4173'
 ROOT = Path(__file__).resolve().parent.parent
@@ -58,11 +58,12 @@ with sync_playwright() as p:
     a.get_by_role('link', name='Excel шаблон на Domovapp').click()
     a.wait_for_url('**/import/excel')
     a.get_by_role('button', name='Отвори примера тук').click()
-    a.get_by_text('Данните могат да се внесат').wait_for()
+    a.get_by_text('Не виждам грешки и съмнителни редове').wait_for()
     ok('примерът се отваря направо', a.get_by_text('Това е примерът с измислени данни').count() == 1)
     shot(a, '0-primer')
+    a.get_by_role('button', name='Друг файл').click()
     a.locator('input[type=file]').set_input_files(EXAMPLE)
-    a.get_by_role('button', name='Внеси 14 имота').click()
+    bring(a)
     a.wait_for_url('**/app')
     a.wait_for_timeout(400)
     shot(a, '1-tablo')
@@ -384,7 +385,7 @@ with sync_playwright() as p:
     a.wait_for_timeout(200)
     shot(a, '9-drugo-prilozhenie')
     a.get_by_role('radio', name='Нова етажна собственост').check()
-    a.get_by_role('button', name='Внеси 3 имота').click()
+    bring(a, 3)
     a.wait_for_url('**/app')
     a.wait_for_timeout(300)
     s = a.evaluate(DB)
@@ -412,7 +413,7 @@ with sync_playwright() as p:
     a.wait_for_timeout(300)
     shot(a, '10-ostatatsi')
     a.get_by_role('radio', name='Нова етажна собственост').check()
-    a.get_by_role('button', name='Внеси 4 имота').click()
+    bring(a, 4)
     a.wait_for_url('**/app')
     a.wait_for_timeout(300)
     s = a.evaluate(DB)
@@ -422,7 +423,7 @@ with sync_playwright() as p:
     a.goto(URL + '/import/excel')
     a.locator('input[type=file]').set_input_files(EXAMPLE)
     a.get_by_role('radio', name='Нова етажна собственост').check()
-    a.get_by_role('button', name='Внеси 14 имота').click()
+    bring(a)
     a.wait_for_url('**/app')
     a.wait_for_timeout(400)
     look = a.get_by_role('group', name='Изглед')
@@ -508,17 +509,20 @@ with sync_playwright() as p:
     box = a.get_by_label('Отговорът на AI като текст')
     box.fill(reply)
     a.get_by_role('button', name='Провери текста').click()
-    a.get_by_text('Има 1 грешка.').wait_for()
+    a.get_by_text('За поправяне (1)').wait_for()
+    a.get_by_text('Много е за поправяне?').click()
     a.get_by_role('button', name='Виж текста').last.click()
     ok('RG-57: бележките са готови за AI', 'Обекти, ред 3' in a.locator('pre').last.inner_text(), a.locator('pre').last.inner_text())
+    a.get_by_role('button', name='Друг файл').click()
     box.fill(reply.replace('много', '3'))
     a.get_by_role('button', name='Провери текста').click()
+    a.get_by_text('Контакти на съседите').click()
     a.get_by_label('Копирана таблица').fill('Апартамент\tИме\tТелефон\tИмейл\nап. 1\tПример Контактов\t0000 111\tp@example.com\n9\tНепознат\t1\t')
     a.get_by_role('button', name='Добави контактите').click()
     ok('RG-57: контактите се добавят без AI и казва кои са непознати', a.get_by_text('Добавени контакти за 1 имот. Не намерих тези имоти или са в няколко входа: 9.').count() == 1)
     shot(a, '16-ai')
     a.get_by_role('radio', name='Нова етажна собственост').check()
-    a.get_by_role('button', name='Внеси 2 имота').click()
+    bring(a, 2)
     a.wait_for_url('**/app')
     a.wait_for_timeout(300)
     s = a.evaluate(DB)

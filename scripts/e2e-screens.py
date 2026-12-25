@@ -13,7 +13,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import CHECK, SIZES, catch, github, watch
+from screens import bring, catch, github, watch, CHECK, SIZES
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -79,7 +79,7 @@ with sync_playwright() as p:
     a.goto(URL + '/import/excel')
     a.locator('input[type=file]').set_input_files(ROOT / 'static/shablon/domovapp-primer-popalnen.xlsx')
     a.get_by_role('radio', name='Нова етажна собственост').check()
-    a.get_by_role('button', name='Внеси 14 имота').click()
+    bring(a)
     a.wait_for_url('**/app')
     unit = a.evaluate("""async () => {
       const d = await new Promise(r => { const q = indexedDB.open('domovapp'); q.onsuccess = () => r(q.result); });
@@ -99,6 +99,33 @@ with sync_playwright() as p:
             ok(f'{name} {w}: {clean}', not bad, bad)
             if SHOTS and (w in (320, 768) or font != 100):
                 a.screenshot(path=SHOTS / f'{ENGINE}-{w}-{font}{clean.replace("/", "_").replace("?", "-").replace("#", "-").replace("…", "x")}.png', full_page=True)
+    # Проверката преди внасяне: отворен файл, отворен ред, сметки, плащания и изграждането (RG-117, RG-120)
+    for name, (w, h, font) in SIZES.items():
+        a.set_viewport_size({'width': w, 'height': h})
+        a.goto(URL + '/import/excel')
+        a.wait_for_load_state('networkidle')
+        a.locator('input[type=file]').set_input_files(ROOT / 'static/shablon/domovapp-primer-popalnen.xlsx')
+        a.get_by_role('radio', name='Нова етажна собственост').check()
+        if font != 100:
+            a.add_style_tag(content=f':root {{ font-size: {font}% }}')
+
+        def stage(what):
+            bad = a.evaluate(CHECK)
+            ok(f'{name} {w}: преглед на файл, {what}', not bad, bad)
+            if SHOTS:
+                a.screenshot(path=SHOTS / f'{ENGINE}-{w}-{font}-pregled-{what}.png', full_page=True)
+
+        for tab in ('Имоти', 'Сметки', 'Плащания'):
+            a.get_by_role('tab', name=tab).click()
+            row = a.locator('.rows .r').nth(2)
+            row.locator('.sum, .wide-only .btn').locator('visible=true').first.click()
+            if tab == 'Имоти':
+                a.get_by_text('Махни излишното наведнъж').click()
+                a.get_by_role('button', name='Сравни с моята таблица').click()
+            stage(tab.lower())
+        a.get_by_role('button', name='Продължи', exact=True).click()
+        stage('изграждане')
+        a.get_by_role('button', name='Друг файл').click()
     ok('няма грешки в страницата', not errors, errors[:3])
     browser.close()
 

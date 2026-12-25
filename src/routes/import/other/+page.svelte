@@ -1,20 +1,21 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { parseEur, formatEur } from '#lib/core/money.ts';
+	import { parseEur } from '#lib/core/money.ts';
 	import { addMonths, monthLabel, monthOf } from '#lib/core/months.ts';
 	import type { SharesRule } from '#lib/core/timeline.ts';
 	import type { FundMethod, Method } from '#lib/core/types.ts';
-	import { importBook, type Issue } from '#lib/import/importer.ts';
 	import { readTemplateText } from '#lib/import/ai.ts';
 	import letter from '#lib/import/letter.txt?raw';
 	import { readFile, readText } from '#lib/import/read.ts';
-	import { bodyStart, categoriesIn, compareBalances, compareDues, fieldsFor, firstMonth, guess, guessExempt, guessMethod, guessPayer, hasBalances, hasExtras, headMonth, isGrid, lastMonth, mapColumns, PAYER, TABLE_KIND, translate, type Payer, type Table, type TableKind, type Translated } from '#lib/import/tables.ts';
+	import { bodyStart, categoriesIn, fieldsFor, firstMonth, guess, guessExempt, guessMethod, guessPayer, hasBalances, hasExtras, headMonth, isGrid, lastMonth, mapColumns, PAYER, TABLE_KIND, translate, type Payer, type Table, type Origin, type TableKind } from '#lib/import/tables.ts';
 	import type { Cell, Sheet } from '#lib/import/xlsx.ts';
 	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 	import CopyText from '#lib/ui/CopyText.svelte';
 	import DropZone from '#lib/ui/DropZone.svelte';
 	import ImportReview from '#lib/ui/ImportReview.svelte';
+	import { Review } from '#lib/ui/review/state.svelte.ts';
 	import SharesPicker from '#lib/ui/SharesPicker.svelte';
 	import { FUND, METHOD, parseFloors, todayIso } from '#lib/ui/labels.ts';
 
@@ -61,15 +62,16 @@
 	const method = (c: string) => methods[c] ?? guessMethod(c);
 	const noEntrance = $derived(used.some((t) => (t.kind === 'units' || t.kind === 'payments' || t.kind === 'gridPay' || t.kind === 'gridDue') && !t.cols.includes('entrance')));
 
-	let done = $state.raw<{ result: ReturnType<typeof importBook>; t: Translated } | null>(null);
-	/** Всяка промяна по-горе изисква нова проверка. */
-	const reset = () => (done = null);
+	/** Прочетените таблици, готови за проверка. След презареждане продължава оттам, докъдето е стигнало. */
+	let review = $state.raw<Review | null>(null);
+	/** Прегледът, от който човекът се е върнал към таблиците: поправките му остават за новата проверка. */
+	let before: Review | null = null;
+	onMount(() => void (review = Review.restore('other')));
 
 	function addSheets(sheets: Sheet[], file: string) {
 		if (sheets.some((s) => s.name === 'Обекти') && sheets.some((s) => s.name === 'Сграда')) template = true;
 		const year = Number(today.slice(0, 4));
 		tables = [...tables, ...sheets.map((s) => guess(s.rows, [file, s.name].filter(Boolean).join(', '), `t${++serial}`, year))];
-		reset();
 	}
 	async function open(files: File[]) {
 		errors = [];
@@ -98,12 +100,10 @@
 			const n = { ...t, ...patch };
 			return remap ? { ...n, cols: mapColumns(n.rows, n.head, n.kind, n.year) } : n;
 		});
-		reset();
 	}
 	const setCol = (t: Table, i: number, f: string) => set(t.id, { cols: t.cols.map((x, n) => (n === i ? f : x === f && !f.startsWith('m:') ? '' : x)) });
 	const remove = (id: string) => {
 		tables = tables.filter((t) => t.id !== id);
-		reset();
 	};
 	const show = (c: Cell | undefined) => (c === null || c === undefined ? '' : typeof c === 'object' ? ('date' in c ? c.date.split('-').reverse().join('.') : 'percent' in c ? `${c.percent}%` : c.error) : typeof c === 'number' ? c.toLocaleString('bg-BG', { maximumFractionDigits: 4 }) : String(c));
 	/** Месецът над колоната; при слети клетки е в някоя вляво. */
@@ -118,7 +118,6 @@
 	function check(e: SubmitEvent) {
 		e.preventDefault();
 		formErr = '';
-		done = null;
 		const eur = (v: string) => (v.trim() ? parseEur(v.replace('−', '-')) : 0);
 		try {
 			for (const c of categories) if (!parseFloors(floors[c] ?? '')) throw new Error(`„${c}“: етажите се пишат с числа, напр. 1.`);
@@ -139,27 +138,31 @@
 				shares: { exempt: shares.exempt, excluded: anyFloors ? shares.excluded : 'others' },
 				today
 			});
-			done = { t, result: importBook(t.sheets, today) };
+			const origins: Record<string, string> = {};
+			for (const s of t.sheets) s.rows.forEach((_, i) => {
+				const o = t.origin(s.name, i + 1);
+				if (o) origins[`${s.name}|${i + 1}`] = place(o);
+			});
+			const next = new Review('other', [...new Set(used.map((x) => x.source))].join('; '), t.sheets, false, { origins, notes: t.notes.map((n) => (n.origin ? `${place(n.origin)}: ${n.text}` : n.text)), dues: t.dues, balances: t.balances, last });
+			if (before) next.inherit(before);
+			before = null;
+			review = next;
+			window.scrollTo({ top: 0 });
 		} catch (x) {
 			formErr = (x as Error).message;
 		}
 	}
 
-	const OURS: Record<string, string> = { Сграда: 'Основни данни', Обекти: 'Имоти', Хора: 'Хора', 'Начални салда': 'Салда' };
-	function where(i: Issue): string {
-		const o = done?.t.origin(i.sheet, i.row);
-		return o ? `${o.source}, ред ${o.row}` : (OURS[i.sheet] ?? i.sheet);
-	}
-	/** Липсващи листове от шаблона не значат нищо тук. */
-	const result = $derived(done && { ...done.result, issues: done.result.issues.filter((i) => !/^Листът/.test(i.text)).map((i) => ({ ...i, text: i.text.replace(/ в лист „Обекти“/, ' сред имотите').replace(/ в лист „[^“]+“/, '') })) });
-	const compared = $derived(done?.result.book ? [compareDues(done.result.book, done.t.dues), compareBalances(done.result.book, done.t.balances, last)].filter((x) => x !== null) : []);
-	const notes = $derived([...(done?.t.notes ?? []), ...compared.map((c) => ({ ...c, origin: undefined }))].map((n) => ({ level: n.level, text: n.text, where: n.origin ? `${n.origin.source}${n.origin.row ? `, ред ${n.origin.row}` : ''}` : '' })));
+	const place = (o: Origin) => `${o.source}${o.row ? `, ред ${o.row}` : ''}`;
 </script>
 
 <svelte:head><title>Данни от друго приложение — Domovapp</title></svelte:head>
 
-<div class="wrap narrow">
+<div class={['wrap', !review && 'narrow']}>
 	<header class="spread top"><Brand /><a class="btn" href={resolve('/import')}>Назад</a></header>
+	{#if review}
+		{#key review}<ImportReview r={review} close={tables.length ? t.review.tables : undefined} onclose={() => ((before = tables.length ? review : null), (review = null))} />{/key}
+	{:else}
 	<h1 class="title">Друго приложение или моя таблица</h1>
 	<p class="muted">Domovapp разпознава колоните, а вие само проверявате. {t.place.nothingLeaves}</p>
 
@@ -279,7 +282,7 @@
 		{/if}
 
 		{#if used.length}
-			<form class="card stack" onsubmit={check} oninput={reset}>
+			<form class="card stack" onsubmit={check}>
 				<h2>4. Допълнете останалото</h2>
 				{#if balances}
 					<fieldset class="pick">
@@ -306,7 +309,7 @@
 					{#if extras}<label class="check small"><input type="checkbox" bind:checked={extrasFund} /> Плащат го и гаражите, паркоместата и мазетата</label>{/if}
 				{/if}
 				{#if categories.length}
-					<div class="spread"><h3>Как се делят сметките</h3><button type="button" class="btn small" onclick={() => ((methods = Object.fromEntries(categories.map((c) => [c, 'equal']))), reset())}>Всичко по равно на имот</button></div>
+					<div class="spread"><h3>Как се делят сметките</h3><button type="button" class="btn small" onclick={() => (methods = Object.fromEntries(categories.map((c) => [c, 'equal'])))}>Всичко по равно на имот</button></div>
 					<div class="tbl-wrap">
 						<table class="tbl rules">
 							<thead><tr><th>Категория</th><th>Как се дели</th>{#if extras}<th>Кой плаща</th>{/if}<th>Етажи, които не плащат</th></tr></thead>
@@ -335,14 +338,8 @@
 				<div><button class="btn primary">Провери данните</button></div>
 			</form>
 		{/if}
-
-		{#if result}
-			{#key result}<ImportReview {result} step={5} {notes} {where} fix="Поправете го горе или във файла и проверете пак." />{/key}
-			{#if result.ok && !notes.some((n) => n.level === 'error') && result.book}
-				<p class="muted small">В началото: дължат общо {formatEur(result.book.units.reduce((s, u) => s + Math.max(0, -u.opening), 0))}, платили са напред {formatEur(result.book.units.reduce((s, u) => s + Math.max(0, u.opening), 0))}, в касата {formatEur(result.book.settings.openingCash)}. Сравнете ги със старите си записки.</p>
-			{/if}
-		{/if}
 	</div>
+	{/if}
 </div>
 
 <style>

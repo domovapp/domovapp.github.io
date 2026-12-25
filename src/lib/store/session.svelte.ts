@@ -37,6 +37,8 @@ class Session {
 	}
 	async out(): Promise<void> {
 		await api('POST', 'logout').catch(() => undefined);
+		// Започнат преглед на файл има имена и телефони: следващият на този компютър не бива да ги види.
+		for (const k of Object.keys(sessionStorage)) if (k.startsWith('domovapp-vnasyane-')) sessionStorage.removeItem(k);
 		this.gone();
 	}
 	gone() {

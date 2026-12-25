@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { evenFloors, floorCounts, moveFloors, type FloorCount } from '../core/floors.ts';
+	import { evenFloors } from '../core/floors.ts';
 	import { newId, type Op } from '../core/ops.ts';
 	import { newUnit } from '../core/setup.ts';
-	import type { Book, Building, Entrance } from '../core/types.ts';
+	import type { Book, Building, Entrance, Unit } from '../core/types.ts';
 	import { t } from '../texts/index.ts';
+	import FloorPlan from './FloorPlan.svelte';
 	import FloorsInput from './FloorsInput.svelte';
 	import { cap, entranceName, unitName } from './labels.ts';
 
@@ -21,20 +22,11 @@
 	let floors = $state(5);
 	let perFloor = $state<number[] | undefined>();
 
-	/** Отвореният за подреждане вход и колко имота има на всеки етаж, отгоре надолу. */
+	/** Отвореният за подреждане вход. */
 	let moving = $state<string | null>(null);
-	let plan = $state<FloorCount[]>([]);
 	const inEntrance = (id: string) => book.units.filter((u) => u.entranceId === id);
-	const left = $derived(moving ? inEntrance(moving).length - plan.reduce((s, p) => s + (p.count || 0), 0) : 0);
-	function openFloors(e: Entrance) {
-		plan = floorCounts(inEntrance(e.id)).reverse();
-		moving = e.id;
-	}
-	async function saveFloors() {
-		const units = inEntrance(moving!);
-		const next = moveFloors(units, $state.snapshot(plan));
-		if (!next) return;
-		const was = new Map(units.map((u) => [u.id, u.floor]));
+	async function saveFloors(next: Unit[]) {
+		const was = new Map(book.units.map((u) => [u.id, u.floor]));
 		if (!next.length || (await put(next.map((u) => ({ op: { t: 'put', c: 'units', r: $state.snapshot(u) } as Op, text: t.look.moved(unitName(u), was.get(u.id)!, u.floor) }))))) moving = null;
 	}
 
@@ -85,25 +77,10 @@
 				<div class="row">
 					<input class="inp" value={e.name} onchange={(ev) => rename('entrances', e, ev.currentTarget)} aria-label="Вход" />
 					<span class="muted small">{count(e) === 1 ? '1 имот' : `${count(e)} имота`}</span>
-					{#if count(e) && moving !== e.id}<button type="button" class="btn small" onclick={() => openFloors(e)}>{t.look.edit}</button>{/if}
+					{#if count(e) && moving !== e.id}<button type="button" class="btn small" onclick={() => (moving = e.id)}>{t.look.edit}</button>{/if}
 					{#if !count(e)}<button type="button" class="btn small" onclick={() => remove('entrances', e)}>Махни</button>{/if}
 				</div>
-				{#if moving === e.id}
-					<div class="plan stack">
-						<div class="floors">
-							{#each plan as p (p.floor)}
-								<label class="small"><span class="muted">{t.look.floor(p.floor)}</span><input class="inp" type="number" min="0" max="100" inputmode="numeric" bind:value={p.count} /></label>
-							{/each}
-						</div>
-						<p class="muted small">{t.look.editHint}</p>
-						{#if left}<p class="due small" role="status">{t.look.left(left)}</p>{/if}
-						<div class="row">
-							<button type="button" class="btn small primary" disabled={left !== 0} onclick={saveFloors}>{t.look.save}</button>
-							<button type="button" class="btn small" onclick={() => plan.unshift({ floor: (plan[0]?.floor ?? 0) + 1, count: 0 })}>{t.look.add}</button>
-							<button type="button" class="btn small" onclick={() => (moving = null)}>{t.look.cancel}</button>
-						</div>
-					</div>
-				{/if}
+				{#if moving === e.id}<FloorPlan units={inEntrance(e.id)} onsave={saveFloors} oncancel={() => (moving = null)} />{/if}
 			{/each}
 			{#if adding === b.id}
 				<form class="stack" onsubmit={addEntrance}>
@@ -130,24 +107,5 @@
 		padding: 14px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
-	}
-	.plan {
-		padding: 12px;
-		border-radius: var(--radius-md);
-		background: var(--bg);
-	}
-	.floors {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px 14px;
-	}
-	.floors label {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-	}
-	.floors .inp {
-		width: 62px;
-		padding: 6px 8px;
 	}
 </style>

@@ -43,7 +43,7 @@ describe('внасяне в създадена сграда (RG-104)', () => {
 		expect(m.book.entrances).toEqual(old.entrances);
 		expect(m.book.units.map((u) => u.number)).toEqual(['1', '2', 'Г1']);
 		expect(unit(m.book, '1').id).toBe(unit(old, '1').id);
-		expect(m.count).toEqual({ added: 1, changed: 2, expenses: 3, payments: 2, known: 0 });
+		expect(m.count).toEqual({ added: 1, changed: 2, expenses: 3, payments: 2, known: 0, fixed: 0 });
 	});
 	it('името и цветът са от сградата, а началото и парите от файла', () => {
 		expect(m.book.settings).toMatchObject({ name: 'На ръка', theme: 'blue', startMonth: '2026-10', openingCash: 10000, shares: { exempt: 'cash', excluded: 'others' } });

@@ -20,7 +20,7 @@ from threading import Thread
 
 from playwright.sync_api import sync_playwright
 
-from screens import catch
+from screens import bring, catch
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = Path(sys.argv[1]).resolve()
@@ -168,7 +168,7 @@ try:
         tech.locator('input[type=file]').set_input_files(str(EXAMPLE))
         tech.get_by_text('Къде да влязат данните?').wait_for()
         ok('при сграда със сметки файлът предлага нова', tech.get_by_role('radio', name='Нова етажна собственост').is_checked())
-        tech.get_by_role('button', name='Внеси 14 имота').click()
+        bring(tech)
         tech.wait_for_url('**/app')
         tech.get_by_text('Във фонд „Ремонт“').wait_for()
         other = next(b['id'] for b in api(tech, 'GET', 'books')[1] if b['id'] != lipa)

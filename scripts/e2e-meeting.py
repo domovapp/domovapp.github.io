@@ -11,7 +11,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import CHECK, catch, github, watch
+from screens import bring, catch, github, watch, CHECK
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -70,7 +70,7 @@ with sync_playwright() as p:
     # Файл, избран преди страницата да е оживяла, се губи (хваща се на бавна машина).
     a.wait_for_load_state('networkidle')
     a.locator('input[type=file]').set_input_files(ROOT / 'static/shablon/domovapp-primer-popalnen.xlsx')
-    a.get_by_role('button', name='Внеси 14 имота').click()
+    bring(a)
     a.wait_for_url('**/app')
 
     # ── Поканата ──

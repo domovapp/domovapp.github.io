@@ -2,7 +2,7 @@
  * Внасяне с помощта на AI (RG-57): готовият текст с черновата, отговорът на AI като текст или файл,
  * и списък с контакти, който се добавя тук, без да отива при AI.
  */
-import { COLUMNS, fold, importBook, isBlank, key, text, type ImportResult, type Issue } from './importer.ts';
+import { COLUMNS, fold, isBlank, key, text, type Issue } from './importer.ts';
 import prompt from './prompt.txt?raw';
 import { decode, parseCsv, readFile } from './read.ts';
 import { bodyStart, guess, parseUnit } from './tables.ts';
@@ -89,12 +89,6 @@ export function readAnswer(raw: string): Sheet[] {
 	const sheets = readTemplateText(raw);
 	if (!has(sheets, 'Обекти') || !has(sheets, 'Сграда')) throw new Error(NOT_TEMPLATE);
 	return sheets;
-}
-
-/** Проверка на отговора. Празните листове и колони AI ги пропуска по наша молба, затова за тях не се казва. */
-export function checkAnswer(sheets: Sheet[], today: string): ImportResult {
-	const r = importBook(sheets, today);
-	return { ...r, issues: r.issues.filter((i) => i.level !== 'info' || !/липсва и се приема за праз/.test(i.text)) };
 }
 
 /** Бележките от проверката, готови да се върнат на AI. */

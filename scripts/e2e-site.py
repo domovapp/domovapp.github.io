@@ -18,7 +18,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import catch, github, watch
+from screens import bring, catch, github, watch
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 ROOT = Path(__file__).resolve().parent.parent
@@ -180,7 +180,7 @@ with sync_playwright() as p:
     a.get_by_role('button', name='Създавам сграда').wait_for()
     a.goto(URL + '/import/excel')
     a.locator('input[type=file]').set_input_files(ROOT / 'static/shablon/domovapp-primer-popalnen.xlsx')
-    a.get_by_role('button', name='Внеси 14 имота').click()
+    bring(a)
     a.wait_for_url('**/app')
     a.goto(URL + '/')
     a.get_by_text('На това устройство: „').click()

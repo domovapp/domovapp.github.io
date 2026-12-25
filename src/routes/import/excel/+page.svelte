@@ -1,29 +1,26 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { asset, resolve } from '$app/paths';
-	import { importBook, type ImportResult } from '#lib/import/importer.ts';
 	import { readTemplate } from '#lib/import/ai.ts';
 	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 	import DropZone from '#lib/ui/DropZone.svelte';
 	import ImportReview from '#lib/ui/ImportReview.svelte';
-	import { todayIso } from '#lib/ui/labels.ts';
+	import { Review } from '#lib/ui/review/state.svelte.ts';
 
 	const TEMPLATE = 'shablon/domovapp-shablon.xlsx';
 	const EXAMPLE = 'shablon/domovapp-primer-popalnen.xlsx';
 
-	let fileName = $state('');
-	let example = $state(false);
-	let result = $state.raw<ImportResult | null>(null);
+	/** Отвореният файл. След презареждане продължава оттам, докъдето е стигнал. */
+	let review = $state.raw<Review | null>(null);
 	let error = $state('');
+	onMount(() => void (review = Review.restore('excel')));
 
 	async function open(file: Blob, name: string, isExample = false) {
 		error = '';
-		result = null;
-		fileName = name;
-		example = isExample;
 		try {
 			if (file.size > 20_000_000) throw new Error('Файлът е твърде голям (над 20 MB).');
-			result = importBook(readTemplate(name, new Uint8Array(await file.arrayBuffer())), todayIso());
+			review = new Review('excel', name, readTemplate(name, new Uint8Array(await file.arrayBuffer())), isExample);
 		} catch (e) {
 			error = (e as Error).message;
 		}
@@ -39,8 +36,12 @@
 
 <svelte:head><title>Excel шаблон — Domovapp</title></svelte:head>
 
-<div class="wrap narrow">
+<div class={['wrap', !review && 'narrow']}>
 	<header class="spread top"><Brand /><a class="btn" href={resolve('/import')}>Назад</a></header>
+	{#if review}
+		{#if review.example}<p class="notice example">Това е примерът с измислени данни. Може да го внесете, за да разгледате приложението, и после да го изтриете от „Настройки“.</p>{/if}
+		{#key review}<ImportReview r={review} onclose={() => (review = null)} />{/key}
+	{:else}
 	<h1 class="title">Excel шаблон</h1>
 	<p class="muted">Прехвърлете домовата си книга наведнъж. {t.place.nothingLeaves}</p>
 
@@ -66,19 +67,15 @@
 			<h2>2. Отворете попълнения файл</h2>
 			<DropZone
 				accept=".xlsx,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-				title={fileName || 'Изберете файл .xlsx или .ods'}
-				hint={fileName ? 'Натиснете, за да изберете друг или поправения файл' : 'или го пуснете тук'}
+				title="Изберете файл .xlsx или .ods"
+				hint="или го пуснете тук"
 				onfiles={([f]) => open(f, f.name)}
 			/>
 			{#if error}<p class="notice err" role="alert">{error}</p>{/if}
 			<p class="muted small">Таблицата ви е друга, не е по шаблона? <a href={resolve('/import/other')}>Внесете я като своя таблица</a> или <a href={resolve('/import/ai')}>дайте на AI да я пренареди</a>.</p>
 		</section>
-
-		{#if result}
-			{#if example}<p class="notice">Това е примерът с измислени данни. Може да го внесете, за да разгледате приложението, и после да го изтриете от „Настройки“.</p>{/if}
-			{#key result}<ImportReview {result} step={3} {example} />{/key}
-		{/if}
 	</div>
+	{/if}
 </div>
 
 <style>
@@ -101,6 +98,9 @@
 	.primer {
 		background: var(--tone-tint);
 		border-color: var(--tone-line);
+	}
+	.example {
+		margin-bottom: 14px;
 	}
 	.gap {
 		margin-top: 6px;

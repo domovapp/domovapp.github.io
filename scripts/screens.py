@@ -31,6 +31,13 @@ def catch(page, errors):
     page.on('pageerror', lambda e: 'due to access control checks' in str(e) or errors.append(str(e)))
 
 
+def bring(page, count=14, into=None):
+    """Прочетеният файл е на екрана: „Проверете данните“ → „Продължи“ → създава сградата или внася в отворената."""
+    page.get_by_role('heading', name='Проверете данните').wait_for()
+    page.get_by_role('button', name='Продължи', exact=True).click()
+    page.get_by_role('button', name=f'Внеси в „{into}“' if into else f'Създай сградата ({count} имота)').click()
+
+
 children = []
 #: Последното, което е минало — за съобщението, ако проверката увисне.
 done = ['начало']

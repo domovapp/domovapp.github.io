@@ -15,7 +15,8 @@
 	import PollResult from '#lib/ui/PollResult.svelte';
 	import PollSheet from '#lib/ui/PollSheet.svelte';
 	import { printNode } from '#lib/ui/print.ts';
-	import { shareText } from '#lib/ui/share.ts';
+	import CalendarAdd from '#lib/ui/CalendarAdd.svelte';
+	import ShareButtons from '#lib/ui/ShareButtons.svelte';
 
 	const n = t.news;
 	const book = $derived(store.book!);
@@ -43,13 +44,16 @@
 	let amount = $state('');
 	let everyone = $state(false);
 	let urgent = $state(false);
+	/** Денят и часът на самото събитие (RG-137). */
+	let when_ = $state('');
+	let at = $state('');
 	let kind = $state<DecisionKind>('assembly');
 	let date = $state(today);
 	let no = $state(1);
 	let pollId = $state<string | undefined>();
 	const inDays = (d: number) => todayIso(new Date(Date.now() + d * 864e5));
 	function open(f: typeof form, p?: Poll) {
-		err = msg = title = text = amount = '';
+		err = msg = title = text = amount = when_ = at = '';
 		everyone = urgent = false;
 		until = f === 'poll' ? inDays(7) : '';
 		kind = p ? 'poll' : 'assembly';
@@ -66,7 +70,7 @@
 		err = '';
 		let done = false;
 		if (form === 'post') {
-			const r: Post = { id: newId('o'), date: today, title: title.trim(), text: text.trim() || undefined, until: until || undefined, urgent: urgent || undefined };
+			const r: Post = { id: newId('o'), date: today, title: title.trim(), text: text.trim() || undefined, until: until || undefined, urgent: urgent || undefined, ...(when_ ? { when: when_, ...(at ? { at } : {}) } : {}) };
 			done = await run({ t: 'put', c: 'posts', r }, n.log.post(r.title, urgent));
 		} else if (form === 'poll') {
 			let sum: number | undefined;
@@ -109,13 +113,14 @@
 		if (await run({ t: 'put', c: 'votes', r: { id: voteId(p.id, u.id), pollId: p.id, unitId: u.id, choice: paperChoice, date: today, paper: true } }, n.log.paper(p.title, low(unitLabel(book, u))))) paperUnit = '';
 	}
 
-	async function share(s: string) {
-		const how = await shareText(s, book.settings.group);
-		msg = how === 'group' ? n.copied : how === 'copied' ? n.copiedOnly : '';
-	}
-	const sharePoll = (p: Poll) => {
+	const pollText = (p: Poll) => {
 		const r = tally(book, p);
-		share(pollState(p, today) === 'open' ? n.sharePoll(p.title, dateBg(p.until), p.text, p.amount ? formatEur(p.amount) : undefined) : n.shareResult(p.title, r.count.yes, r.count.no, r.count.abstain, r.voted, r.total));
+		return pollState(p, today) === 'open' ? n.sharePoll(p.title, dateBg(p.until), p.text, p.amount ? formatEur(p.amount) : undefined) : n.shareResult(p.title, r.count.yes, r.count.no, r.count.abstain, r.voted, r.total);
+	};
+	const postText = (p: Post) => n.sharePost(p.when ? `${p.title}, ${n.on(dateBg(p.when), p.at)}` : p.title, p.text, p.urgent);
+	const said = (s: string) => {
+		msg = s;
+		if (s) scrollTo({ top: 0, behavior: 'smooth' });
 	};
 
 	let printing = $state<Poll | null>(null);
@@ -163,6 +168,8 @@
 				<label class="check"><input type="checkbox" bind:checked={urgent} onchange={() => urgent && !until && (until = today)} /> {n.urgent}</label>
 				<label class="field narrow">{urgent ? n.urgentUntil : n.showUntil}<input type="date" bind:value={until} min={today} required={urgent} /></label>
 				{#if urgent}<p class="muted small">{n.urgentHint}</p>{/if}
+				<div class="row ends"><label class="field narrow">{n.when}<input type="date" bind:value={when_} min={today} onchange={() => when_ && until < when_ && (until = when_)} /></label>{#if when_}<label class="field narrow">{n.at}<input type="time" bind:value={at} /></label>{/if}</div>
+				<p class="muted small">{n.whenHint}</p>
 			{/if}
 			{#if form === 'poll'}
 				<div class="fields">
@@ -222,7 +229,7 @@
 					<form class="row" onsubmit={(e) => extend(e, p)}><input class="inp" type="date" bind:value={longer} min={today} aria-label={n.until} required /><button class="btn small primary">{n.extend}</button><button type="button" class="btn small" onclick={() => (moving = '')}>{n.cancel}</button></form>
 				{/if}
 				<div class="row">
-					<button class="btn small" onclick={() => sharePoll(p)}>{n.share}</button>
+					<ShareButtons text={pollText(p)} group={book.settings.group} onmsg={said} />
 					<button class="btn small" onclick={() => print(p)}>{n.sheet}</button>
 					{#if st === 'open'}<button class="btn small" onclick={() => print(p, true)}>{n.sheetBoard}</button>{/if}
 					{#if canEdit && st !== 'stopped' && !ruling}
@@ -241,7 +248,8 @@
 			<article class="card stack">
 				<div class="spread"><h3>{#if p.urgent}<span class="badge urgent">{n.urgentBadge}</span>{' '}{/if}{p.title}</h3><span class="muted small">{dateBg(p.date)}{p.until ? `, ${n.openUntil(dateBg(p.until))}` : ''}</span></div>
 				{#if p.text}<p class="txt">{p.text}</p>{/if}
-				<div class="row"><button class="btn small" onclick={() => share(n.sharePost(p.title, p.text, p.urgent))}>{n.share}</button>{#if canEdit}<button class="btn small" onclick={() => delPost(p)}>{n.remove}</button>{/if}</div>
+				{#if p.when}<p class="small"><strong>{n.on(dateBg(p.when), p.at)}</strong></p>{#if p.when >= today}<CalendarAdd event={{ uid: p.id, title: `${p.title} (${book.settings.name})`, day: p.when, at: p.at, text: p.text }} />{/if}{/if}
+				<div class="row"><ShareButtons text={postText(p)} group={book.settings.group} onmsg={said} />{#if canEdit}<button class="btn small" onclick={() => delPost(p)}>{n.remove}</button>{/if}</div>
 			</article>
 		{:else}<p class="muted">{n.empty.posts}</p>{/each}
 	</section>
@@ -253,7 +261,7 @@
 				<div class="spread"><h3>№ {r.no}. {r.title}</h3><span class="muted small">{dateBg(r.date)}, {#if r.assemblyId}<a href="{resolve('/app/assembly')}?id={r.assemblyId}">{n.kind[r.kind].toLowerCase()}</a>{:else}{n.kind[r.kind].toLowerCase()}{/if}</span></div>
 				{#if r.text}<p class="txt">{r.text}</p>{/if}
 				{#if spent(r)}<p class="small">{n.spent(formatEur(spent(r)))}</p>{/if}
-				<div class="row"><button class="btn small" onclick={() => share(n.shareRuling(r.no, r.title, r.text))}>{n.share}</button>{#if canEdit}<button class="btn small" onclick={() => delRuling(r)}>{n.remove}</button>{/if}</div>
+				<div class="row"><ShareButtons text={n.shareRuling(r.no, r.title, r.text)} group={book.settings.group} path="/home?t=docs" onmsg={said} />{#if canEdit}<button class="btn small" onclick={() => delRuling(r)}>{n.remove}</button>{/if}</div>
 			</article>
 		{:else}<p class="muted">{n.empty.rulings}</p>{/each}
 	</section>
@@ -290,6 +298,9 @@
 	.meet {
 		color: inherit;
 		text-decoration: none;
+	}
+	.ends {
+		align-items: end;
 	}
 	.narrow {
 		max-width: 260px;

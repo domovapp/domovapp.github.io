@@ -8,19 +8,23 @@
 	import Qr from './Qr.svelte';
 
 	/** „Как да платите“ (RG-72): сметка, код и QR за имотите на един собственик. */
-	let { book, units, amount = 0, small = false }: { book: Book; units: Unit[]; amount?: Cents; small?: boolean } = $props();
+	let { book, units, amount = 0, small = false, copy = false }: { book: Book; units: Unit[]; amount?: Cents; small?: boolean; /** На телефона QR кодът е на същия екран: данните се копират. */ copy?: boolean } = $props();
 	const account = $derived(bankHolders(book)[0]?.bank);
+	let copied = $state('');
+	const take = (what: string, text: string) => navigator.clipboard.writeText(text).then(() => (copied = what), () => undefined);
 	const code = $derived(units.map((u) => book.payCodes[u.id]).filter(Boolean).join(' '));
 </script>
+
+{#snippet button(what: string, text: string)}{#if copy}{' '}<button type="button" class="btn small" aria-label="{t.home.payCopy}: {what}" onclick={() => take(what, text)}>{copied === what ? `✓ ${t.home.payCopied}` : t.home.payCopy}</button>{/if}{/snippet}
 
 {#if account && code}
 	<div class={['pay', small && 'small']}>
 		<Qr text={transferQr({ title: account.title, iban: account.iban, amount, text: code })} label={t.pay.qr} size={small ? 118 : 150} />
 		<dl>
-			<dt>{t.pay.to}</dt><dd>{account.title}</dd>
-			<dt>{t.pay.iban}</dt><dd class="num">{showIban(account.iban)}</dd>
-			<dt>{units.length > 1 ? t.pay.codes : t.pay.code}</dt><dd class="code num">{code}</dd>
-			{#if amount > 0}<dt>{t.pay.cols.amount}</dt><dd class="num">{formatEur(amount)}</dd>{/if}
+			<dt>{t.pay.to}</dt><dd>{account.title}{@render button(t.pay.to, account.title)}</dd>
+			<dt>{t.pay.iban}</dt><dd class="num">{showIban(account.iban)}{@render button(t.pay.iban, account.iban)}</dd>
+			<dt>{units.length > 1 ? t.pay.codes : t.pay.code}</dt><dd class="code num">{code}{@render button(t.pay.code, code)}</dd>
+			{#if amount > 0}<dt>{t.pay.cols.amount}</dt><dd class="num">{formatEur(amount)}{@render button(t.pay.cols.amount, (amount / 100).toFixed(2))}</dd>{/if}
 		</dl>
 	</div>
 {/if}
@@ -42,9 +46,13 @@
 		color: var(--muted);
 		font-size: 0.8125rem;
 	}
-	dd {
+	dl dd {
 		margin: 0 0 6px;
 		overflow-wrap: anywhere;
+		white-space: normal;
+	}
+	.btn {
+		margin: 4px 0;
 	}
 	.code {
 		font-size: 1.125rem;

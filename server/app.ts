@@ -15,7 +15,7 @@ import type { Book, OwnerChange } from '../src/lib/core/types.ts';
 import { attach, detach, extract, type People } from '../src/lib/store/people.ts';
 import { checkPassword, hashPassword, Limiter, MIN_PASSWORD, otpSecret, otpStep, otpUri, setupCode } from './auth.ts';
 import { newId, Store, type Role, type User } from './db.ts';
-import { FileOut, Files } from './files.ts';
+import { FileOut, Files, TextOut } from './files.ts';
 import { residents } from './residents.ts';
 import { say } from './texts.ts';
 import type { Updates } from './updates.ts';
@@ -45,12 +45,6 @@ const SESSION_DAYS = 30;
 const RESIDENT_DAYS = 180;
 /** Колко време иконата на iPhone чака първото си отваряне. */
 const ICON_DAYS = 7;
-class Manifest {
-	body: object;
-	constructor(body: object) {
-		this.body = body;
-	}
-}
 const INVITE_DAYS = 14;
 const COOKIE = 'dv';
 const COLLS = new Set(['buildings', 'entrances', 'units', 'categories', 'expenses', 'payments', 'transfers', 'incomes', 'ownerChanges', 'movements', 'posts', 'polls', 'votes', 'rulings', 'docs', 'issues', 'assemblies', 'handovers']);
@@ -286,7 +280,7 @@ export function createApp(o: Options) {
 			const u = c.user;
 			const mine = u && !u.admin && !store.managesAny(u.id) && store.residentOf(u.id).length > 0;
 			const { screenshots: _, ...rest } = m;
-			return new Manifest({ ...rest, icons: at(m.icons), scope: '/', start_url: mine ? `/login#i-${store.addIcon(u.id, c.key, ICON_DAYS)}` : '/start' });
+			return new TextOut('application/manifest+json', JSON.stringify({ ...rest, icons: at(m.icons), scope: '/', start_url: mine ? `/login#i-${store.addIcon(u.id, c.key, ICON_DAYS)}` : '/start' }));
 		},
 		'POST setup': async (c) => {
 			if (store.hasUsers()) throw new Fail(409, say.alreadySetUp);
@@ -783,7 +777,7 @@ export function createApp(o: Options) {
 			} else if (req.method === 'POST') c.body = await readBody(req, a === 'books' && !id ? 60_000_000 : 3_000_000);
 			const out = await run(c, id, sub);
 			if (out instanceof FileOut) sendFile(res, out);
-			else if (out instanceof Manifest) res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-store' }).end(JSON.stringify(out.body));
+			else if (out instanceof TextOut) res.writeHead(200, { ...HEADERS, 'Content-Type': `${out.type}; charset=utf-8`, 'Cache-Control': 'no-store', ...(out.name ? { 'Content-Disposition': `inline; filename="${out.name}"` } : {}) }).end(out.body);
 			else send(200, out);
 		} catch (e) {
 			if (e instanceof Fail) return send(e.status, { error: e.message });

@@ -23,6 +23,19 @@ export class FileOut {
 	}
 }
 
+/** Отговор, който не е JSON за приложението: манифест, събитие за календара. */
+export class TextOut {
+	type: string;
+	body: string;
+	/** Име на файла, ако е за сваляне. */
+	name?: string;
+	constructor(type: string, body: string, name?: string) {
+		this.type = type;
+		this.body = body;
+		this.name = name;
+	}
+}
+
 export class Files {
 	private root: string;
 	constructor(data: string) {

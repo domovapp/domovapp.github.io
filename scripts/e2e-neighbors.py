@@ -317,7 +317,8 @@ try:
         a.get_by_role('button', name='Запази', exact=True).click()
         a.locator('article .files a').wait_for()
         shot(a, '11-dokumenti')
-        c.goto(URL + '/home?t=house')
+        c.goto(URL + '/home?t=docs')
+        c.get_by_role('button', name='Протокол от общо събрание').click()
         file = c.locator('.files a')
         file.wait_for()
         got = c.evaluate("async (u) => { const r = await fetch(u); return [r.status, r.headers.get('content-type'), (await r.text()).slice(0, 5)]; }", file.get_attribute('href'))
@@ -394,7 +395,7 @@ try:
 
         # Всички екрани във всички размери
         for name, (w, h, font) in SIZES.items():
-            for who_, page, paths in (('съсед', c, ('/home', '/home?t=house', '/home?t=news')), ('домоуправител', a, ('/app/neighbors', '/app/news', '/app/documents', '/app/issues', '/app/settings'))):
+            for who_, page, paths in (('съсед', c, ('/home', '/home?t=house', '/home?t=news', '/home?t=docs')), ('домоуправител', a, ('/app/neighbors', '/app/news', '/app/documents', '/app/issues', '/app/settings'))):
                 page.set_viewport_size({'width': w, 'height': h})
                 for path in paths:
                     page.goto(URL + path)

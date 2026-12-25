@@ -19,7 +19,8 @@
 	import MeetVotes from '#lib/ui/MeetVotes.svelte';
 	import MeetWarnings from '#lib/ui/MeetWarnings.svelte';
 	import { printNode } from '#lib/ui/print.ts';
-	import { shareText } from '#lib/ui/share.ts';
+	import CalendarAdd from '#lib/ui/CalendarAdd.svelte';
+	import ShareButtons from '#lib/ui/ShareButtons.svelte';
 
 	const m = t.meet;
 	const book = $derived(store.book!);
@@ -118,11 +119,7 @@
 		if (sheet) printNode(sheet);
 		printing = null;
 	}
-	async function share(x: Assembly) {
-		const text = phase(x) === 'closed' ? m.shareResult(day(heldOn(x)), itemsText(passed.map((p) => p.i))) : m.shareText(book.settings.name, when(x), x.place, itemsText(x.items));
-		const how = await shareText(text, book.settings.group);
-		msg = how === 'group' ? t.news.copied : how === 'copied' ? t.news.copiedOnly : '';
-	}
+	const textOf = (x: Assembly) => (phase(x) === 'closed' ? m.shareResult(day(heldOn(x)), itemsText(passed.map((p) => p.i))) : m.shareText(book.settings.name, when(x), x.place, itemsText(x.items)));
 </script>
 
 <svelte:head><title>{m.title} — Domovapp</title></svelte:head>
@@ -153,9 +150,10 @@
 					<p class="muted small">{m.markHint} {SERVER ? m.notified : ''}</p>
 				{/if}
 			{/if}
+			{#if (st === 'posted' || st === 'draft') && a.on >= today}<CalendarAdd event={{ uid: a.id, title: `${m.title} (${book.settings.name})`, day: a.on, at: a.at, minutes: 90, place: a.place }} />{/if}
 			{#if docs.length}<div class="row"><span class="small muted">{m.docs}:</span>{#each docs as d (d)}<button class="btn small" onclick={() => print(d)}>{m.doc[d]}</button>{/each}</div>{/if}
 			<div class="row">
-				{#if st !== 'cancelled' && st !== 'draft'}<button class="btn small" onclick={() => share(a)}>{m.share}</button>{/if}
+				{#if st !== 'cancelled' && st !== 'draft'}<ShareButtons text={textOf(a)} group={book.settings.group} onmsg={(s) => (msg = s)} />{/if}
 				{#if canEdit}
 					{#if st === 'draft'}<button class="btn small" onclick={() => (editing = true)}>{m.edit}</button><button class="btn small" onclick={() => remove(a)}>{m.remove}</button>
 					{:else if st === 'posted'}<button class="btn small" onclick={() => unpost(a)}>{m.unpost}</button><button class="btn small" onclick={() => cancel(a)}>{m.call}</button>{/if}

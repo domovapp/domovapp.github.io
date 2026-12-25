@@ -442,6 +442,93 @@ describe('вход на съседа (RG-77)', () => {
 		await new Promise((ok) => web.server.close(ok));
 		web.store.close();
 	});
+	it('важните телефони и кой вдига стоят извън историята; смененият списък измества стария (RG-134)', async () => {
+		const a = await manager(false);
+		const b = await neighbour(a, '3', '0888333333');
+		await ops(a, { t: 'settings', settings: { phones: [{ name: 'Асансьор', phone: '0888 111 111', note: 'денонощно' }, { name: 'ВиК', phone: '02 111 11' }] } } as Op);
+		await ops(a, { t: 'settings', settings: { callPhone: '0888 000 555' } } as Op);
+		await ops(a, { t: 'settings', settings: { callName: 'Мария' } } as Op);
+		const seen = async () => (await b.get('home/es-1')).body.book.settings;
+		expect(await seen()).toMatchObject({ callPhone: '0888 000 555', callName: 'Мария', phones: [{ name: 'Асансьор', phone: '0888 111 111', note: 'денонощно' }, { name: 'ВиК', phone: '02 111 11' }] });
+		const { entries: all } = (await a.get('books/es-1')).body;
+		for (const x of ['111 111', '111 11', 'Мария', 'Асансьор']) expect(JSON.stringify(all)).not.toContain(x);
+		await ops(a, { t: 'settings', settings: { phones: [{ name: 'Почистване', phone: '0888 222 222' }] } } as Op);
+		expect((await seen()).phones).toEqual([{ name: 'Почистване', phone: '0888 222 222' }]);
+		await ops(a, { t: 'settings', settings: { phones: null } } as unknown as Op);
+		expect((await seen()).phones).toBeUndefined();
+	});
+	it('съседът иска промяна на данните си: влиза чак с „Одобри“, а телефонът не е в историята (RG-135)', async () => {
+		const a = await manager(false);
+		const b = await neighbour(a, '3', '0888333333');
+		const ask = (body: object, who = b) => who.post('home/es-1/details', { unit: unit('3'), ...body });
+		const now = (await b.get('home/es-1')).body.book.units[0];
+		expect((await ask({ residents: now.residents })).status).toBe(400);
+		expect((await ask({ residents: 31 })).status).toBe(400);
+		expect((await ask({ residents: 1, kidsUnder6: 2 })).status).toBe(400);
+		expect((await ask({ phone: 'телефон' })).status).toBe(400);
+		expect((await b.post('home/es-1/details', { unit: unit('2'), residents: 5 })).status).toBe(404);
+		expect((await ask({ residents: 5 })).status).toBe(200);
+		const r = await ask({ residents: 4, pets: 1, phone: '0888 777 777', email: 'nov@example.com', note: 'Родих' });
+		expect(r.body.asks).toMatchObject([{ unit: unit('3'), state: 'wait', data: { residents: 4, pets: 1 } }]);
+		expect(r.body.book.units[0].residents).toBe(now.residents);
+		// Второто искане е изместило първото.
+		const list = (await a.get('books/es-1/asks')).body;
+		expect(list).toHaveLength(1);
+		expect(list[0].data).toEqual({ residents: 4, pets: 1, phone: '0888 777 777', email: 'nov@example.com', note: 'Родих' });
+		expect((await b.get('books/es-1/asks')).status).toBe(404);
+		expect((await b.post('books/es-1/ask', { id: list[0].id, ok: true })).status).toBe(404);
+		expect((await a.post('books/es-1/ask', { id: list[0].id, ok: true })).body).toEqual([]);
+		expect((await a.post('books/es-1/ask', { id: list[0].id, ok: true })).status).toBe(404);
+		const v = (await b.get('home/es-1')).body;
+		expect(v.asks[0]).toMatchObject({ state: 'yes', data: { residents: 4, pets: 1, phone: '•', email: '•' } });
+		const { entries: all, people } = (await a.get('books/es-1')).body;
+		expect(people[unit('3')]).toMatchObject({ phone: '0888 777 777', email: 'nov@example.com' });
+		expect(JSON.stringify(all)).not.toMatch(/777 777|nov@example/);
+		expect(all.at(-1).text).toContain('живущи → 4, животни → 1, нов контакт, по искане на съседа');
+		expect(JSON.stringify(app.store.db.prepare('SELECT * FROM asks').all())).not.toMatch(/777|nov@|Родих/);
+	});
+	it('наемател не сменя контакта на собственика; отказът стига до съседа с причината (RG-135)', async () => {
+		const a = await manager(false);
+		const code = (await a.post('books/es-1/notes', { units: [unit('3')] })).body.notes[0].code as string;
+		const b = browser();
+		await b.post('claim', { code, device: true, kind: 'tenant' });
+		expect((await b.get('home/es-1')).body.owned).toEqual([]);
+		expect((await b.post('home/es-1/details', { unit: unit('3'), phone: '0888 777 777' })).status).toBe(403);
+		expect((await b.post('home/es-1/details', { unit: unit('3'), residents: 6 })).status).toBe(200);
+		const [{ id }] = (await a.get('books/es-1/asks')).body;
+		await a.post('books/es-1/ask', { id, ok: false, reason: 'Първо ми се обадете.' });
+		const v = (await b.get('home/es-1')).body;
+		expect(v.asks[0]).toMatchObject({ state: 'no', reason: 'Първо ми се обадете.' });
+		expect(v.book.units[0].residents).not.toBe(6);
+		// Спреният съсед вече не чака нищо.
+		await b.post('home/es-1/details', { unit: unit('3'), residents: 7 });
+		const row = (await a.get('books/es-1/residents')).body.list[0];
+		await a.post('books/es-1/unresident', { resident: row.id });
+		expect((await a.get('books/es-1/asks')).body).toEqual([]);
+	});
+	it('документите при съседа: споделените, годината и месеците, без чужди имоти (RG-133)', async () => {
+		const a = await manager(false);
+		const b = await neighbour(a, '3', '0888333333');
+		await ops(a, { t: 'put', c: 'docs', r: { id: 'd-1', date: '2026-12-01', kind: 'invoice', title: 'Ремонт на покрива', files: [], note: 'за мен', shared: true } } as Op, { t: 'put', c: 'docs', r: { id: 'd-2', date: '2026-12-02', kind: 'letter', title: 'Скрито писмо', files: [] } } as Op);
+		const v = (await b.get('home/es-1')).body;
+		expect(v.docs.map((d: { title: string }) => d.title)).toEqual(['Ремонт на покрива']);
+		expect(JSON.stringify(v)).not.toMatch(/Скрито писмо|за мен/);
+		const y = (await b.get('home/es-1/year?y=1999')).body;
+		expect(y.months.length).toBeGreaterThan(0);
+		expect(Object.keys(y).sort()).toEqual(['earlier', 'end', 'expenseTotal', 'expenses', 'fund', 'income', 'incomeTotal', 'months', 'notPaid', 'start', 'year']);
+		expect((await browser().get('home/es-1/year')).status).toBe(401);
+		expect((await a.get(`books/es-1/asyear?u=${unit('3')}`)).body).toEqual(y);
+	});
+	it('събитие за календара: само обява с ден и предстоящо събрание, които съседът вижда (RG-137)', async () => {
+		const a = await manager(false);
+		const b = await neighbour(a, '3', '0888333333');
+		await ops(a, { t: 'put', c: 'posts', r: { id: 'p-1', date: '2026-12-01', title: 'Спират водата', when: '2099-01-14', at: '09:00' } } as Op, { t: 'put', c: 'posts', r: { id: 'p-2', date: '2026-12-01', title: 'Без ден' } } as Op);
+		const f = await b.file('home/es-1/event?p=p-1');
+		expect(f.headers.get('content-type')).toBe('text/calendar; charset=utf-8');
+		expect(f.bytes.toString()).toContain('DTSTART:20990114T070000Z');
+		expect((await b.get('home/es-1/event?p=p-2')).status).toBe(404);
+		expect((await browser().get('home/es-1/event?p=p-1')).status).toBe(401);
+	});
 	it('телефонът за съседите: вижда се от тях, но не влиза в историята (RG-128)', async () => {
 		const a = await manager(false);
 		const b = await neighbour(a, '3', '0888333333');
@@ -464,7 +551,8 @@ describe('вход на съседа (RG-77)', () => {
 		const b = browser();
 		expect((await b.post('note', { code })).body.as).toBeUndefined();
 		await b.post('claim', { code, device: true });
-		const own = (await b.get('home/es-1')).body;
+		// Исканията за промяна са само негови.
+		const { asks: _, owned: __, ...own } = (await b.get('home/es-1')).body;
 		expect((await a.get(`books/es-1/as?u=${unit('3')}`)).body).toEqual(own);
 		expect((await a.get(`books/es-1/asreport?u=${unit('3')}`)).body).toEqual((await b.get('home/es-1/report')).body);
 		expect((await a.get('books/es-1/as?u=nqma')).status).toBe(404);

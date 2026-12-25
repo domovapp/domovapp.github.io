@@ -1,15 +1,17 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { resolve } from '$app/paths';
-	import type { Unit } from '#lib/core/types.ts';
+	import type { Unit, UsefulPhone } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
 	import { api, SERVER } from '#lib/store/remote.ts';
 	import { session } from '#lib/store/session.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import { isLocal, outside } from '#lib/ui/address.ts';
+	import Asks from '#lib/ui/Asks.svelte';
 	import FolkSees, { type Sees } from '#lib/ui/FolkSees.svelte';
 	import { dateBg, unitLabel } from '#lib/ui/labels.ts';
 	import MailSettings from '#lib/ui/MailSettings.svelte';
+	import PhonesEdit from '#lib/ui/PhonesEdit.svelte';
 	import NoteSheet, { type Note } from '#lib/ui/NoteSheet.svelte';
 	import { printNode } from '#lib/ui/print.ts';
 
@@ -93,7 +95,8 @@
 			notes = [];
 		});
 	/** В историята влиза само че телефонът е сменен, а не и самият телефон. */
-	const sees = (x: Sees) => guard(async () => void (err = (await store.run([{ op: { t: 'settings', settings: x }, text: 'callPhone' in x ? f.callLog(!!x.callPhone) : f.debtsLog(!!x.showDebts) }])) ?? ''));
+	const sees = (x: Sees) => guard(async () => void (err = (await store.run([{ op: { t: 'settings', settings: x }, text: 'showDebts' in x ? f.debtsLog(!!x.showDebts) : f.callLog(!!(x.callPhone ?? book.settings.callPhone)) }])) ?? ''));
+	const savePhones = (phones: UsefulPhone[]) => store.run([{ op: { t: 'settings', settings: { phones: phones.length ? phones : undefined } }, text: f.phonesLog(phones.length) }]);
 </script>
 
 <svelte:head><title>{f.tab} — Domovapp</title></svelte:head>
@@ -106,6 +109,7 @@
 		<p class="muted">{f.lead}</p>
 		{#if err}<p class="notice err" role="alert">{err}</p>{:else if msg}<p class="notice" role="status">{msg}</p>{/if}
 		{#if stuck.n}<p class="notice warn">{f.stuck(stuck.n, stuck.error ?? '')}</p>{/if}
+		<Asks {book} id={store.rec!.id} {canEdit} />
 
 		{#if canEdit}
 			<div class="two">
@@ -157,7 +161,7 @@
 			<p class="muted small">{f.kindHint}</p>
 		</section>
 
-		{#if canEdit}<FolkSees value={book.settings} onset={sees} />{/if}
+		{#if canEdit}<FolkSees value={book.settings} onset={sees} /><PhonesEdit phones={book.settings.phones ?? []} onsave={savePhones} />{/if}
 		{#if session.me?.admin}<MailSettings house={book.settings.name} onready={() => guard(load)} />{/if}
 	</div>
 	{#if notes.length}

@@ -10,12 +10,15 @@ import { check, isClosed, newId, type Op } from '../src/lib/core/ops.ts';
 import { heldOn, itemResult, phase } from '../src/lib/core/assembly.ts';
 import { pollState, tally, voteId } from '../src/lib/core/polls.ts';
 import { monthReport, statements } from '../src/lib/core/report.ts';
-import { residentView } from '../src/lib/core/resident.ts';
-import type { Assembly, Book, Choice, Doc, Issue, Poll, Post, Ruling } from '../src/lib/core/types.ts';
+import { residentView, type AskData, type ResidentView } from '../src/lib/core/resident.ts';
+import type { Assembly, Book, Choice, Doc, Issue, Poll, Post, Ruling, Unit } from '../src/lib/core/types.ts';
+import { ics, type CalEvent } from '../src/lib/core/calendar.ts';
+import { summaryTable } from '../src/lib/core/table.ts';
+import { changeUnit, defaultFrom, diff, UNIT_STATE, unitAt } from '../src/lib/core/timeline.ts';
 import { attach, type People } from '../src/lib/store/people.ts';
 import { checkPassword, hashPassword, Limiter, setupCode } from './auth.ts';
-import type { BookRow, ResidentKind, Role, Store, User } from './db.ts';
-import { FileOut, type Files } from './files.ts';
+import type { AskRow, BookRow, ResidentKind, Role, Store, User } from './db.ts';
+import { FileOut, TextOut, type Files } from './files.ts';
 import { letter, sendMail, type MailSettings } from './mail.ts';
 import { isSubscription, newKeys, sendPush, type Keys } from './push.ts';
 import { say } from './texts.ts';
@@ -228,7 +231,8 @@ export function residents(k: Kit) {
 			}
 			if (op.c === 'docs') {
 				const d = op.r as Doc;
-				if (d.shared && !before.docs.find((x) => x.id === d.id)?.shared) tell(bookId, { title: say.letter.doc(d.title), body: say.letter.docBody, mail: say.letter.docBody, button: say.letter.open, path: '/home?t=house', tag: d.id });
+				// Бележките към сметките са по няколко на месец: стоят в „Документи“, но без известие за всяка.
+				if (d.shared && !d.expense && !before.docs.find((x) => x.id === d.id)?.shared) tell(bookId, { title: say.letter.doc(d.title), body: say.letter.docBody, mail: say.letter.docBody, button: say.letter.open, path: '/home?t=docs', tag: d.id });
 			}
 			if (op.c === 'issues') {
 				// Отговорът е само за подалия сигнала.
@@ -284,8 +288,55 @@ export function residents(k: Kit) {
 		return { user, units: list.map((r) => r.unit), owned: list.filter((r) => r.kind === 'owner').map((r) => r.unit) };
 	};
 	/** Всичко, което съседът вижда. Текстът на сигналите е при личните данни, затова се връща само за тях. */
-	const view = (m: ReturnType<typeof mine>, id: string) => {
-		return residentView(full(id), m.units, todayIso(), m.owned, m.user.id);
+	const view = (m: ReturnType<typeof mine>, id: string): ResidentView => ({
+		...residentView(full(id), m.units, todayIso(), m.owned, m.user.id),
+		owned: m.owned,
+		asks: store.asksBy(id, m.user.id).filter((a) => m.units.includes(a.unit)).map(askOf)
+	});
+	const askOf = (a: AskRow & { name?: string }) => ({ id: a.id, unit: a.unit, data: JSON.parse(a.data) as AskData, state: a.state, at: a.at, ...(a.reason ? { reason: a.reason } : {}), ...(a.name ? { name: a.name } : {}) });
+	/** Домоуправителите на книгата, чийто достъп важи. */
+	const managers = (id: string) => store.members(id).filter((x) => x.role === 'manager' && !x.until && (!x.expires || x.expires >= todayIso())).map((x) => x.user);
+	/** Каквото съседът иска да се смени: само различното от записаното и само в разумни граници (RG-135). */
+	const askData = (b: Record<string, unknown>, unit: Unit, owner: boolean): AskData => {
+		const now = unitAt(unit, monthOf(todayIso()));
+		const out: AskData = {};
+		for (const f of ['residents', 'kidsUnder6', 'pets'] as const) {
+			if (b[f] === undefined || b[f] === null) continue;
+			const n = Number(b[f]);
+			if (!Number.isInteger(n) || n < 0 || n > 30) throw fail(400, say.badCount);
+			if (n !== now[f]) out[f] = n;
+		}
+		if ((out.kidsUnder6 ?? now.kidsUnder6) > (out.residents ?? now.residents)) throw fail(400, say.badKids);
+		const phone = str(b.phone, 30);
+		const email = str(b.email, 200).toLowerCase();
+		// Контактът на имота е собственикът: наемател не го сменя.
+		if ((phone || email) && !owner) throw fail(403, say.ownersContact);
+		if (phone && !phoneOf(phone)) throw fail(400, say.badPhone);
+		if (email && !isEmail(email)) throw fail(400, say.badEmail);
+		if (phone && phone !== unit.contact?.phone) out.phone = phone;
+		if (email && email !== unit.contact?.email?.toLowerCase()) out.email = email;
+		if (!Object.keys(out).length) throw fail(400, say.sameData);
+		const note = str(b.note, 300);
+		return note ? { ...out, note } : out;
+	};
+	const unitsOf = (id: string): { book: Book; units: Unit[] } => {
+		const { row, book } = k.bookNow(id);
+		return { book, units: attach(book, JSON.parse(row.people) as People)!.units };
+	};
+	/** Годината, както я вижда домоуправителят в „Таблица“: общите приходи и разходи, без имоти и имена (RG-133). */
+	const yearOf = (c: Ctx, book: Book) => {
+		const [from, to] = [Number(book.settings.startMonth.slice(0, 4)), Number(todayIso().slice(0, 4))];
+		const y = Number(c.query.get('y'));
+		return summaryTable(book, Number.isInteger(y) && y >= from && y <= to ? y : to);
+	};
+	/** Обява или събрание, които съседът вижда, като събитие за календара (RG-137). */
+	const eventOf = (c: Ctx, v: ResidentView): TextOut => {
+		const post = v.posts.find((p) => p.id === c.query.get('p') && p.when);
+		const a = v.assemblies.find((x) => x.a.id === c.query.get('a') && !x.a.cancelled)?.a;
+		const house = v.book.settings.name;
+		const e: CalEvent | null = post ? { uid: post.id, title: `${post.title} (${house})`, day: post.when!, at: post.at, text: post.text } : a ? { uid: a.id, title: `${say.assembly} (${house})`, day: a.on, at: a.at, minutes: 90, place: a.place } : null;
+		if (!e) throw fail(404, say.notFound);
+		return new TextOut('text/calendar', ics(e), 'domovapp.ics');
 	};
 	/** Книгата с това от личните данни, което съседите виждат: текстът на сигналите и телефонът за тях. */
 	const full = (id: string): Book => {
@@ -541,9 +592,27 @@ export function residents(k: Kit) {
 			if (err) throw fail(409, err);
 			const unit = unitLabels(book, [unitId]);
 			k.append(id, m.user, [{ op, text: say.issueLog(r.title, unit) }]);
-			send(id, { title: say.letter.issue(r.title, unit), body: say.letter.issueBody, mail: `${r.text ? `${r.text}\n\n` : ''}${say.letter.issueBody}`, button: say.letter.open, path: '/app/issues', tag: r.id }, store.members(id).filter((x) => x.role === 'manager' && !x.until && (!x.expires || x.expires >= todayIso())).map((x) => x.user));
+			send(id, { title: say.letter.issue(r.title, unit), body: say.letter.issueBody, mail: `${r.text ? `${r.text}\n\n` : ''}${say.letter.issueBody}`, button: say.letter.open, path: '/app/issues', tag: r.id }, managers(id));
 			return view(m, id);
 		},
+		/** Съседът иска промяна на данните за имота си; влиза чак след „Одобри“ (RG-135). */
+		'POST home/:id/details': (c, id) => {
+			const m = mine(c, id);
+			const unitId = str(c.body.unit, 100);
+			const unit = m.units.includes(unitId) ? unitsOf(id).units.find((u) => u.id === unitId) : undefined;
+			if (!unit) throw fail(404, say.notFound);
+			if (store.asksToday(m.user.id) >= ISSUES_A_DAY) throw fail(429, say.tooMany);
+			store.addAsk(id, unitId, m.user.id, JSON.stringify(askData(c.body, unit, m.owned.includes(unitId))));
+			const label = unitLabels(k.bookNow(id).book, [unitId]);
+			k.note(c, 'role', say.log.asked(label), id);
+			send(id, { title: say.letter.ask(label), body: say.letter.askBody, mail: say.letter.askBody, button: say.letter.open, path: '/app/neighbors', tag: `ask-${unitId}` }, managers(id));
+			return view(m, id);
+		},
+		'GET home/:id/year': (c, id) => {
+			mine(c, id);
+			return yearOf(c, k.bookNow(id).book);
+		},
+		'GET home/:id/event': (c, id) => eventOf(c, view(mine(c, id), id)),
 		'GET home/:id/report': (c, id) => {
 			mine(c, id);
 			return reportOf(c, k.bookNow(id).book);
@@ -553,6 +622,37 @@ export function residents(k: Kit) {
 			return residentView(full(id), units, todayIso(), units);
 		},
 		'GET books/:id/asreport': (c, id) => reportOf(c, asked(c, id).book),
+		'GET books/:id/asyear': (c, id) => yearOf(c, asked(c, id).book),
+		'GET books/:id/asevent': (c, id) => eventOf(c, residentView(full(id), asked(c, id).units, todayIso())),
+		'GET books/:id/asks': (c, id) => {
+			k.access(c, id);
+			return store.waiting(id).map(askOf);
+		},
+		'POST books/:id/ask': (c, id) => {
+			const { user } = k.access(c, id, true);
+			const a = store.ask(id, Number(c.body.id));
+			const { book, units } = unitsOf(id);
+			const unit = units.find((u) => u.id === a?.unit);
+			if (!a || !unit) throw fail(404, say.askGone);
+			const { phone, email, note: _, ...state } = JSON.parse(a.data) as AskData;
+			const ok = c.body.ok === true;
+			const reason = ok ? null : str(c.body.reason, 300) || null;
+			const label = unitLabels(book, [unit.id]);
+			if (ok) {
+				const from = defaultFrom(book, monthOf(todayIso()));
+				const patch = diff(unitAt(unit, from), { ...unitAt(unit, from), ...state }, UNIT_STATE);
+				const r = { ...changeUnit(unit, patch, from, book.settings.startMonth), ...(phone || email ? { contact: { ...unit.contact, ...(phone ? { phone } : {}), ...(email ? { email } : {}) } } : {}) };
+				const op: Op = { t: 'put', c: 'units', r };
+				const err = check(book, op, todayIso());
+				if (err) throw fail(409, err);
+				k.append(id, user, [{ op, text: say.askLog(cap(label), { ...state, contact: !!(phone || email) }, monthLabel(from)) }]);
+			}
+			// Телефонът и имейлът вече са при контакта на имота; в искането не остават.
+			store.decideAsk(a.id, ok, JSON.stringify({ ...state, ...(phone ? { phone: '•' } : {}), ...(email ? { email: '•' } : {}) }), reason);
+			k.note(c, 'role', say.log.askDone(label, ok), id);
+			send(id, { title: ok ? say.letter.askYes : say.letter.askNo, body: reason ?? label, mail: reason ?? label, button: say.letter.open, path: '/home', tag: `ask-${a.id}` }, [a.user]);
+			return store.waiting(id).map(askOf);
+		},
 		'POST home/:id/vote': (c, id) => {
 			const m = mine(c, id);
 			const { user, units } = m;

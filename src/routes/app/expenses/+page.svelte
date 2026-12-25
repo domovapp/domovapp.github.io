@@ -3,7 +3,7 @@
 	import { cashShare, chargesForMonth, checks, hasFund, unpaidExpenses } from '#lib/core/ledger.ts';
 	import { formatEur, parseEur } from '#lib/core/money.ts';
 	import { addMonths, lastDayOf, monthLabel, monthOf } from '#lib/core/months.ts';
-	import { holderOrFirst, holdersOf, isClosed, newId, type Op } from '#lib/core/ops.ts';
+	import { holderOrFirst, holdersOf, isClosed, newId, sharedKinds, type Op } from '#lib/core/ops.ts';
 	import { CATEGORY_RULE, categoryAt, changeCategory, diff, firstOpenMonth } from '#lib/core/timeline.ts';
 	import type { Category, Doc, Expense, Scope } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
@@ -47,6 +47,8 @@
 	let holder = $state('');
 	let doc = $state('');
 	let receipt = $state.raw<File[]>([]);
+	/** Бележката се вижда от съседите, ако фактурите са за всички (RG-133); тук може да се скрие само тя. */
+	let receiptShared = $state(sharedKinds(store.book!.settings).includes('invoice'));
 	/** Сметката, която се поправя на място. */
 	let fixing = $state<string | null>(null);
 	const papers = (x: Expense) => book.docs.filter((d) => d.expense === x.id);
@@ -100,7 +102,7 @@
 				const files: Doc['files'] = [];
 				for (const f of receipt) files.push(await addFile(store.rec!.id, f));
 				const title = t.docs.receiptName(catName.get(categoryId)!, monthLabel(month));
-				items.push({ op: { t: 'put', c: 'docs', r: { id: newId('d'), date: r.paidOn ?? todayIso(), kind: 'invoice', title, files, expense: r.id } }, text: t.docs.log.add(t.docs.kinds.invoice, title) });
+				items.push({ op: { t: 'put', c: 'docs', r: { id: newId('d'), date: r.paidOn ?? todayIso(), kind: 'invoice', title, files, expense: r.id, ...(SERVER && receiptShared ? { shared: true } : {}) } }, text: t.docs.log.add(t.docs.kinds.invoice, title) });
 			} catch (x) {
 				return (err = (x as Error).message);
 			}
@@ -303,7 +305,7 @@
 					<label class="field">Бележка<input bind:value={note} /></label>
 					{#if book.rulings.length}<label class="field">{t.news.byRuling}<select bind:value={decision}><option value="">{t.news.noRuling}</option>{#each [...book.rulings].sort((p, q) => q.no - p.no) as r (r.id)}<option value={r.id}>№ {r.no}, {r.title}</option>{/each}</select></label>{/if}
 				</div>
-				<div class="field">{t.docs.receipt}<FilePicker bind:files={receipt} max={3} /></div>
+				<div class="field">{t.docs.receipt}<FilePicker bind:files={receipt} max={3} />{#if SERVER && receipt.length}<label class="check small"><input type="checkbox" bind:checked={receiptShared} /> {t.docs.receiptShared}</label>{#if receiptShared}<span class="muted small">{t.docs.sharedHint}</span>{/if}{/if}</div>
 				<label class="check"><input type="checkbox" bind:checked={unpaid} /> {paidFrom === 'neighbor' ? 'Още не са му върнати' : 'Още не е платена'}</label>
 				{#if unpaid}<p class="muted small">Сумата се дели между имотите за {monthLabel(month)}, но касата не намалява, докато не я отбележите като платена.</p>{/if}
 				{#if paidFrom === 'fund'}<p class="muted small">Плаща се от събраното във фонда и не се дели пак между имотите. Ако фондът не стига, изберете „Касата“.</p>{/if}

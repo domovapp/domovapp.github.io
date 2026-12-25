@@ -6,10 +6,12 @@
 	import { addMonths, isMonth, monthLabel, monthOf } from '#lib/core/months.ts';
 	import { monthReport, statements } from '#lib/core/report.ts';
 	import { store } from '#lib/store/book.svelte.ts';
+	import { t } from '#lib/texts/index.ts';
 	import { statementText, unitLabel } from '#lib/ui/labels.ts';
 	import MonthReport from '#lib/ui/MonthReport.svelte';
 	import { printNode } from '#lib/ui/print.ts';
 	import SendMonth from '#lib/ui/SendMonth.svelte';
+	import ShareButtons from '#lib/ui/ShareButtons.svelte';
 	import { SERVER } from '#lib/store/remote.ts';
 	import Statement from '#lib/ui/Statement.svelte';
 
@@ -79,8 +81,10 @@
 		<p class="muted small">Законът иска отчетът да е на видно място във входа всеки месец. В него няма данни за отделни имоти.{#if !book.settings.address}{' '}<a href={resolve('/app/settings')}>Добавете адреса</a>, образецът го иска.{/if}</p>
 		<div class="row">
 			<button class="btn primary" onclick={() => { const el = house?.element(); if (el) printNode(el); }}>Печат или PDF</button>
+			{#if report.closed}<ShareButtons text={t.month.shareText(book.settings.name, monthLabel(month), formatEur(report.incomeTotal), formatEur(report.expenseTotal), formatEur(report.cash.end), report.fund ? formatEur(report.fund.end) : '')} group={book.settings.group} path="/home?t=docs" onmsg={(s) => (msg = s)} />{/if}
 			<label class="check small"><input type="checkbox" bind:checked={full} /> И редовете без суми, както са в образеца</label>
 		</div>
+		{#if msg}<p class="notice" role="status">{msg}</p>{/if}
 		{#if SERVER && report.closed && store.rec?.role !== 'auditor'}<SendMonth {month} />{/if}
 		<MonthReport bind:this={house} {book} {report} {full} />
 		<p class="muted small">Сметка на грешен ред? Редът се избира в „Сметки“, в категорията ѝ.</p>

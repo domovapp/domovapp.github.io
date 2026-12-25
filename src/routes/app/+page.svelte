@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { annualSummary, checks, hasFund, unpaidExpenses, wages, type Status } from '#lib/core/ledger.ts';
 	import { holdersOf } from '#lib/core/ops.ts';
@@ -13,6 +14,7 @@
 	import { day } from '#lib/ui/meet.ts';
 	import { formatEur } from '#lib/core/money.ts';
 	import { store } from '#lib/store/book.svelte.ts';
+	import { api, SERVER } from '#lib/store/remote.ts';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
 	import Facade from '#lib/ui/Facade.svelte';
 	import MonthBars from '#lib/ui/MonthBars.svelte';
@@ -39,6 +41,11 @@
 	const holders = $derived(holdersOf(book.settings));
 	const annual = $derived(annualSummary(book, new Date().getFullYear(), todayIso()));
 	const unpaid = $derived(unpaidExpenses(book));
+	/** Съседи, които чакат одобрение на данните си (RG-135). */
+	let asks = $state(0);
+	onMount(() => {
+		if (SERVER && store.rec) api<unknown[]>('GET', `books/${encodeURIComponent(store.rec.id)}/asks`).then((l) => (asks = l.length), () => undefined);
+	});
 	const fresh = $derived(book.issues.filter((i) => i.state === 'new').length);
 	/** Договор или застраховка, които изтичат до месец. */
 	const ending = $derived(book.docs.filter((d) => d.until && d.until >= todayIso() && d.until <= todayIso(new Date(Date.now() + 30 * 864e5))));
@@ -66,6 +73,7 @@
 {/if}
 
 {#if fresh}<p class="notice warn"><a href={resolve('/app/issues')}>{t.issues.dash(fresh)}</a></p>{/if}
+{#if asks}<p class="notice warn"><a href="{resolve('/app/neighbors')}#iskania">{t.folk.asksDash(asks)}</a></p>{/if}
 {#each ending as d (d.id)}<p class="notice warn"><a href={resolve('/app/documents')}>{t.docs.ending(d.title, dateBg(d.until!))}</a></p>{/each}
 {#each meet as x (x.id)}<p class={['notice', x.warn && 'warn']}><a href="{resolve('/app/assembly')}?id={x.id}">{x.text}</a></p>{/each}
 {#if polls}<p class="notice"><a href={resolve('/app/news')}>{t.news.dash(polls)}</a></p>{/if}

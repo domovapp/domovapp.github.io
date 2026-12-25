@@ -12,9 +12,11 @@
 		lines: Payment[];
 		/** Допълнителен ред под сумата. */
 		after?: string;
+		/** При съседа: кой е взел парите и подписът са на хартиената разписка. */
+		own?: boolean;
 		onclose?: () => void;
 	}
-	let { book, lines, after = '', onclose }: Props = $props();
+	let { book, lines, after = '', own = false, onclose }: Props = $props();
 
 	let node = $state<HTMLElement>();
 	const first = $derived(lines[0]);
@@ -50,7 +52,7 @@
 		{#if first.forYear}<p>Годишна вноска за {first.forYear} г.</p>{/if}
 		{#if first.note}<p>За: {first.note}</p>{/if}
 		{#if after}<p class="after">{after}</p>{/if}
-		<p class="sign">Получил: {cashier} <span></span></p>
+		{#if !own}<p class="sign">Получил: {cashier} <span></span></p>{/if}
 	</article>
 	<div class="row">
 		<button type="button" class="btn small" onclick={() => node && printNode(node)}>Печат</button>

@@ -51,6 +51,32 @@ export interface ResidentView {
 	issues: Array<Omit<Issue, 'from'> & { mine: boolean }>;
 	/** Гласува ли този човек: наемателят вижда допитванията, но гласува собственикът (RG-87). */
 	votes: boolean;
+	/** Парите се събират и от касиер. */
+	cashier?: boolean;
+	/** Последните му искания за промяна на данните (RG-135). Добавя ги сървърът. */
+	asks?: Ask[];
+	/** Имотите, на които е собственик: само за тях сменя телефона и имейла за връзка. */
+	owned?: string[];
+}
+
+/** Какво съседът иска да се промени за имота си. Само смененото. */
+export interface AskData {
+	residents?: number;
+	kidsUnder6?: number;
+	pets?: number;
+	phone?: string;
+	email?: string;
+	note?: string;
+}
+export interface Ask {
+	id: number;
+	unit: string;
+	data: AskData;
+	state: 'wait' | 'yes' | 'no';
+	at: string;
+	reason?: string;
+	/** Кой го иска — само при домоуправителя. */
+	name?: string;
 }
 
 function publicSettings(s: Settings): Settings {
@@ -68,6 +94,8 @@ function publicSettings(s: Settings): Settings {
 		showDebts: s.showDebts,
 		group: s.group,
 		callPhone: s.callPhone,
+		callName: s.callName,
+		phones: s.phones,
 		...(banks.length ? { holders: banks, pay: { on: true, prefix: s.pay!.prefix, auto: false } } : {})
 	};
 }
@@ -149,6 +177,7 @@ export function residentView(book: Book, unitIds: string[], today: string, owned
 			.map((a) => assemblyView(book, a, voting)),
 		docs: byDate(book.docs.filter((d) => d.shared)).map(({ note: _, expense: __, ...d }) => d),
 		issues: byDate(book.issues.filter((i) => i.shared || (!!userId && i.from === userId))).map(({ from, ...i }) => ({ ...i, mine: !!userId && from === userId })),
-		votes: voting.size > 0
+		votes: voting.size > 0,
+		...(holdersOf(book.settings).filter((h) => !h.bank).length > 1 ? { cashier: true } : {})
 	};
 }

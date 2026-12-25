@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -9,13 +9,18 @@
 	import { CHOICES } from '#lib/core/polls.ts';
 	import type { MonthReport as Report } from '#lib/core/report.ts';
 	import type { ResidentView } from '#lib/core/resident.ts';
-	import type { Book, Choice } from '#lib/core/types.ts';
+	import type { SummaryTable } from '#lib/core/table.ts';
+	import type { Book, Choice, Post } from '#lib/core/types.ts';
 	import { setCurrentId } from '#lib/store/db.ts';
 	import { api, SERVER } from '#lib/store/remote.ts';
 	import { session } from '#lib/store/session.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
+	import Archive from '#lib/ui/Archive.svelte';
 	import Brand from '#lib/ui/Brand.svelte';
+	import CalendarAdd from '#lib/ui/CalendarAdd.svelte';
+	import DetailsAsk from '#lib/ui/DetailsAsk.svelte';
+	import Phones from '#lib/ui/Phones.svelte';
 	import { callHref } from '#lib/ui/call.ts';
 	import FileLinks from '#lib/ui/FileLinks.svelte';
 	import IssueSteps from '#lib/ui/IssueSteps.svelte';
@@ -36,12 +41,15 @@
 	/** Знакът € не остава сам на нов ред. */
 	const sum = (c: number) => formatEur(c).replace(' ', '\u00a0');
 	const n = t.news;
-	type Tab = 'account' | 'house' | 'news';
+	type Tab = 'account' | 'house' | 'news' | 'docs';
+	const TABS: Tab[] = ['account', 'house', 'news', 'docs'];
+	/** Прости знаци над думите: разделът се познава и без четене. */
+	const ICON: Record<Tab, string> = { account: 'M4 7h16v11H4zM4 11h16M8 15h3', house: 'M5 21V6l7-3 7 3v15M3 21h18M9 9h1M14 9h1M9 13h1M14 13h1M11 21v-4h2v4', news: 'M4 10v4h3l7 4V6l-7 4zM18 9a4 4 0 0 1 0 6', docs: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6' };
 	const asked = page.url.searchParams.get('t');
 	/** Управителят гледа екрана на съседа (RG-130): същите данни, но без бутони, които пишат. */
 	const as = page.url.searchParams.get('as') ?? '';
 	const path = (rest = '', q = '') => (as ? `books/${encodeURIComponent(as)}/as${rest}?u=${encodeURIComponent(page.url.searchParams.get('u') ?? '')}${q && `&${q}`}` : `home/${encodeURIComponent(id)}${rest && `/${rest}`}${q && `?${q}`}`);
-	let tab = $state<Tab>(asked === 'news' || asked === 'house' ? asked : 'account');
+	let tab = $state<Tab>(TABS.find((x) => x === asked) ?? 'account');
 	let books = $state.raw<Array<{ id: string; name: string }>>([]);
 	let id = $state('');
 	let info = $state<(Info & { noticed: boolean }) | null>(null);
@@ -119,6 +127,18 @@
 	}
 	const vote = (poll: string, unit: string, choice: Choice) => guard(async () => void (v = await api<ResidentView>('POST', `home/${encodeURIComponent(id)}/vote`, { poll, unit, choice })));
 	const call = $derived(callHref(v?.book.settings.callPhone));
+	const bank = $derived(!!v?.book.settings.pay?.on);
+	/** Банковият модул е изключен: пише на кого се плаща в брой (RG-136). */
+	const cash = $derived(h.payCash(v?.book.settings.callName ?? '', v?.cashier ? h.payCashier : ''));
+	let payOpen = $state(false);
+	let payBox = $state<HTMLElement>();
+	async function pay() {
+		payOpen = true;
+		await tick();
+		payBox?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
+	const month = (m: string) => api<Report>('GET', path('report', `m=${m}`));
+	const year = (y: string) => api<SummaryTable>('GET', path('year', `y=${y}`));
 	const calm = $derived((v?.posts ?? []).filter((p) => !p.urgent));
 	/** Без телефон, ПИН и имейл обратно се влиза само с бележката. */
 	const out = () => (info && !info.phone && !info.email && !session.me?.manages && !confirm(h.outAsk) ? undefined : session.out());
@@ -133,6 +153,8 @@
 </script>
 
 <svelte:head><title>{h.tabs[tab]} — Domovapp</title></svelte:head>
+
+{#snippet event(x: Post)}{#if x.when}<p><strong>{n.on(dateBg(x.when), x.at)}</strong></p>{#if x.when >= today}<CalendarAdd event={{ uid: x.id, title: `${x.title} (${v!.book.settings.name})`, day: x.when, at: x.at, text: x.text }} href="/api/{path('event', `p=${encodeURIComponent(x.id)}`)}" />{/if}{/if}{/snippet}
 
 <div class="wrap narrow stack">
 	<header class="spread">
@@ -159,10 +181,10 @@
 		{#if books.length > 1}<select class="inp" value={id} onchange={(e) => guard(() => show(e.currentTarget.value))} aria-label={h.tabs.house}>{#each books as b (b.id)}<option value={b.id}>{b.name}</option>{/each}</select>{/if}
 		{#if profile}<Me bind:info />{/if}
 
-		{#each urgent as x (x.id)}<div class="alarm" role="alert"><strong>{n.urgentBadge}: {x.title}</strong>{#if x.text}<p class="txt">{x.text}</p>{/if}</div>{/each}
+		{#each urgent as x (x.id)}<div class="alarm" role="alert"><strong>{n.urgentBadge}: {x.title}</strong>{#if x.text}<p class="txt">{x.text}</p>{/if}{@render event(x)}</div>{/each}
 		<nav aria-label="Domovapp">
-			{#each ['account', 'house', 'news'] as const as x (x)}
-				<button class={[tab === x && 'on']} aria-current={tab === x ? 'page' : undefined} onclick={() => go(x)}>{h.tabs[x]}{#if x === 'news' && waiting}<span class="count">{waiting}</span>{/if}</button>
+			{#each TABS as x (x)}
+				<button class={[tab === x && 'on']} aria-current={tab === x ? 'page' : undefined} onclick={() => go(x)}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={ICON[x]} /></svg><span>{h.tabs[x]}</span>{#if x === 'news' && waiting}<span class="count">{waiting}</span>{/if}</button>
 			{/each}
 		</nav>
 
@@ -171,33 +193,32 @@
 				<p class="muted">{units.map((u) => unitLabel(v!.book, u)).join(', ')}</p>
 				<p class="big num">{balance < 0 ? h.owe(sum(-balance)) : exempt ? h.exempt : balance > 0 ? h.ahead(sum(balance)) : h.even}</p>
 			</section>
-			{#if call}<a class="btn call" href={call}>{h.call}</a>{/if}
+			{#if balance < 0}{#if bank}<button class="btn primary call" onclick={pay}>{h.payGo}</button>{:else}<p class="notice">{cash}</p>{/if}{/if}
+			{#if call}<a class="btn call" href={call}>{h.call}{v.book.settings.callName ? ` (${v.book.settings.callName})` : ''}</a>{/if}
+			<Phones phones={v.book.settings.phones ?? []} />
 			{#if meeting}<button class="notice ask" onclick={() => go('news')}>{t.meet.title}: {when(meeting.a)}</button>{/if}
 			{#if waiting}<button class="notice ask" onclick={() => go('news')}>{n.dash(waiting)}. {h.voteNow}</button>{/if}
 			{#if !as}<InstallApp />{/if}
 			{#if calm.length}
 				<section class="card stack">
 					<h2>{h.news}</h2>
-					{#each calm.slice(0, 2) as x (x.id)}<div class="ruling"><strong>{x.title}</strong> <span class="muted small">{dateBg(x.date)}</span></div>{/each}
+					{#each calm.slice(0, 2) as x (x.id)}<div class="ruling"><strong>{x.title}</strong> <span class="muted small">{x.when ? n.on(dateBg(x.when), x.at) : dateBg(x.date)}</span></div>{/each}
 					<div><button class="btn" onclick={() => go('news')}>{h.allNews}</button></div>
 				</section>
 			{/if}
-			{#if v.book.settings.pay?.on && !exempt}
-				<section class="card stack"><h2>{h.pay}</h2><PayInfo book={v.book} {units} amount={Math.max(0, -balance)} /><p class="muted small">{t.pay.qrHint}</p></section>
+			{#if bank && !exempt}
+				<section class="card stack" bind:this={payBox}><h2>{h.pay}</h2>{#if payOpen}<p>{h.payHow}</p>{/if}<PayInfo book={v.book} {units} amount={Math.max(0, -balance)} copy /><p class="muted small">{t.pay.qrHint}</p></section>
+			{:else if !exempt}
+				<section class="card stack"><h2>{h.pay}</h2><p>{cash}</p><p class="muted small">{h.payReceipt}</p></section>
 			{/if}
 			{#each v.accounts as a (a.unitId)}<section class="card"><AccountPanel book={v.book} account={a} charges={v.charges} unitId={a.unitId} brief={units.length === 1} /></section>{/each}
+			{#each units as u (u.id)}<DetailsAsk {v} book={id} unit={u} can={!as} onchange={(x) => (v = x)} />{/each}
 		{:else if tab === 'house'}
 			<div class="two">
 				<section class="card"><p class="muted small">{h.inCash}</p><p class="big num">{formatEur(v.cash)}</p></section>
 				{#if v.fund !== null}<section class="card"><p class="muted small">{h.inFund}</p><p class="big num">{formatEur(v.fund)}</p></section>{/if}
 			</div>
 			<section class="card stack"><Facade book={house!} accounts={states} {unknown} selected={mine} /><p class="muted small center">{h.facade}</p></section>
-			{#if v.docs.length}
-				<section class="card stack">
-					<h2>{h.docs}</h2>
-					{#each v.docs as d (d.id)}<div class="ruling stack"><div><strong>{d.title}</strong> <span class="muted small">{t.docs.kinds[d.kind]}, {dateBg(d.date)}</span></div><FileLinks book={id} files={d.files} title={d.title} root={as ? 'books' : 'home'} /></div>{/each}
-				</section>
-			{/if}
 			{#if report}
 				<section class="stack">
 					<div class="spread">
@@ -207,8 +228,10 @@
 					<MonthReport book={v.book} {report} full={false} />
 				</section>
 			{/if}
+		{:else if tab === 'docs'}
+			<Archive {v} {id} root={as ? 'books' : 'home'} {today} {month} {year} />
 		{:else}
-			{#each v.assemblies as x (x.a.id)}<MeetCard v={x} book={v.book} {today} />{/each}
+			{#each v.assemblies as x (x.a.id)}<MeetCard v={x} book={v.book} {today} />{#if !x.held && !x.a.cancelled && x.a.on >= today}<CalendarAdd event={{ uid: x.a.id, title: `${t.meet.title} (${v.book.settings.name})`, day: x.a.on, at: x.a.at, minutes: 90, place: x.a.place }} href="/api/{path('event', `a=${encodeURIComponent(x.a.id)}`)}" />{/if}{/each}
 			{#each v.polls as x (x.poll.id)}
 				<article class="card stack">
 					<div class="spread"><h2>{x.poll.title}</h2><span class={['badge', x.state !== 'open' && 'grey']}>{n.state[x.state]}{x.state === 'open' ? ` ${n.openUntil(dateBg(x.poll.until))}` : ''}</span></div>
@@ -233,7 +256,7 @@
 			{/each}
 			{#if !as}<ReportIssue book={id} {units} label={(u) => unitLabel(v!.book, u)} ondone={(x) => (v = x)} />{/if}
 			{#each calm as x (x.id)}
-				<article class="card stack"><div class="spread"><h2>{x.title}</h2><span class="muted small">{dateBg(x.date)}</span></div>{#if x.text}<p class="txt">{x.text}</p>{/if}</article>
+				<article class="card stack"><div class="spread"><h2>{x.title}</h2><span class="muted small">{dateBg(x.date)}</span></div>{#if x.text}<p class="txt">{x.text}</p>{/if}{@render event(x)}</article>
 			{/each}
 			{#if v.rulings.length}
 				<section class="card stack">
@@ -344,25 +367,39 @@
 		border-top: 1px solid var(--line);
 	}
 	nav button {
+		position: relative;
 		flex: 1 1 0;
-		max-width: 220px;
-		min-height: 48px;
-		padding: 6px 8px;
+		display: grid;
+		justify-items: center;
+		gap: 2px;
+		min-width: 0;
+		max-width: 150px;
+		min-height: 54px;
+		padding: 5px 2px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: 18px;
 		background: none;
-		font-size: 0.875rem;
+		/* Четирите думи се събират и на малък телефон, и с едър шрифт. */
+		font-size: min(0.875rem, 3.7vw);
 		font-weight: 600;
 		cursor: pointer;
+	}
+	nav svg {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.7;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 	nav button.on {
 		background: var(--primary);
 		color: #fff;
 	}
 	.count {
-		display: inline-block;
+		position: absolute;
+		top: 2px;
+		left: calc(50% + 8px);
 		min-width: 1.5em;
-		margin-left: 6px;
 		padding: 0 5px;
 		border-radius: 999px;
 		background: var(--accent);
@@ -419,8 +456,17 @@
 		}
 		nav button {
 			flex: none;
+			grid-auto-flow: column;
+			align-items: center;
+			gap: 8px;
+			max-width: none;
 			min-height: 40px;
 			padding: 6px 18px;
+			border-radius: 999px;
+			font-size: 0.875rem;
+		}
+		.count {
+			position: static;
 		}
 	}
 </style>

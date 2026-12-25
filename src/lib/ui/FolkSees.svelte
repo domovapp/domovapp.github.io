@@ -5,6 +5,7 @@
 	export interface Sees {
 		showDebts?: boolean;
 		callPhone?: string;
+		callName?: string;
 	}
 	interface Props {
 		value: Sees;
@@ -37,6 +38,7 @@
 	<p class="muted small">{f.debtsLead}</p>
 	<label class="field">{f.callPhone}<input class="inp" type="tel" value={value.callPhone ?? ''} onchange={(e) => call(e.currentTarget.value)} autocomplete="off" placeholder="0888 123 456" maxlength="30" aria-invalid={!!err} /></label>
 	{#if err}<p class="notice err" role="alert">{err}</p>{:else}<p class="muted small">{f.callLead}{creating ? ` ${f.later}` : ''}</p>{/if}
+	{#if value.callPhone || value.callName}<label class="field">{f.callName}<input class="inp" value={value.callName ?? ''} onchange={(e) => onset({ callName: e.currentTarget.value.trim() || undefined })} autocomplete="off" maxlength="60" /></label>{/if}
 </section>
 
 <style>

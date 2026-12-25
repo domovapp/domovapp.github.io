@@ -15,8 +15,9 @@ export interface Person {
 	note?: string;
 }
 export type People = Record<string, Person>;
-/** Ключът на телефона за съседите (RG-128). */
+/** Ключът на телефона за съседите (RG-128) и началото на ключовете за важните телефони (RG-134). */
 const CALL = 'call';
+const TEL = 'tel|';
 
 type Item = { op: Op; text: string };
 
@@ -39,9 +40,13 @@ function detachOp(op: Op, people: People): Op {
 		const id = op.t === 'put' ? op.r.id : op.id;
 		for (const k of Object.keys(people)) if (k === id || k.startsWith(`${id}|`)) delete people[k];
 	}
-	if ((op.t === 'settings' || op.t === 'init') && 'callPhone' in op.settings) {
-		const { callPhone, ...settings } = op.settings;
-		set(CALL, { phone: callPhone });
+	if ((op.t === 'settings' || op.t === 'init') && ['callPhone', 'callName', 'phones'].some((k) => k in op.settings)) {
+		const { callPhone, callName, phones, ...settings } = op.settings;
+		set(CALL, { ...people[CALL], ...('callPhone' in op.settings ? { phone: callPhone } : {}), ...('callName' in op.settings ? { name: callName } : {}) });
+		if ('phones' in op.settings) {
+			for (const k of Object.keys(people)) if (k.startsWith(TEL)) delete people[k];
+			(phones ?? []).slice(0, 30).forEach((p, i) => set(`${TEL}${String(i).padStart(2, '0')}`, { name: p.name, phone: p.phone, note: p.note }));
+		}
 		return { ...op, settings } as Op;
 	}
 	if (op.t !== 'put') return op;
@@ -98,9 +103,11 @@ export function extract(entries: Entry[]): { entries: Entry[]; people: People } 
 /** Връща контактите в книгата за показване. Не се записва така. */
 export function attach(book: Book | null, people: People = {}): Book | null {
 	if (!book) return null;
+	const phones = Object.keys(people).filter((k) => k.startsWith(TEL)).sort().map((k) => ({ name: people[k].name ?? '', phone: people[k].phone ?? '', ...(people[k].note ? { note: people[k].note } : {}) }));
+	const call = people[CALL];
 	return {
 		...book,
-		...(people[CALL]?.phone ? { settings: { ...book.settings, callPhone: people[CALL].phone } } : {}),
+		...(call || phones.length ? { settings: { ...book.settings, ...(call?.phone ? { callPhone: call.phone } : {}), ...(call?.name ? { callName: call.name } : {}), ...(phones.length ? { phones } : {}) } } : {}),
 		units: book.units.map((u) => (people[u.id] ? { ...u, contact: people[u.id] } : u)),
 		ownerChanges: book.ownerChanges.map((o) => (people[o.id]?.name ? { ...o, formerName: people[o.id].name } : o)),
 		movements: book.movements.map((m) => (people[m.id] ? { ...m, name: people[m.id].name, text: people[m.id].note } : m)),

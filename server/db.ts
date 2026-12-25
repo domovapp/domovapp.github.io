@@ -41,7 +41,10 @@ const MIGRATIONS = [
 	ALTER TABLE members ADD COLUMN expires TEXT;`,
 	// Вход само с бележката (v0.16): кое устройство е сесията и кодове за малко, които не спират бележката.
 	`ALTER TABLE sessions ADD COLUMN dev TEXT;
-	ALTER TABLE unit_codes ADD COLUMN temp INTEGER NOT NULL DEFAULT 0;`
+	ALTER TABLE unit_codes ADD COLUMN temp INTEGER NOT NULL DEFAULT 0;`,
+	// Съсед иска промяна на данните за имота си (v0.17). Вътре може да има телефон, затова стои извън историята.
+	`CREATE TABLE asks (id INTEGER PRIMARY KEY, book TEXT NOT NULL, unit TEXT NOT NULL, user TEXT NOT NULL, at TEXT NOT NULL, data TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'wait', reason TEXT, done TEXT) STRICT;
+	CREATE INDEX asks_book ON asks (book, state);`
 ];
 
 /** Достъпът важи: не е спрян и срокът на заместника не е минал. */
@@ -84,6 +87,16 @@ export interface ResidentRow extends Resident {
 	push: number;
 	/** На колко устройства е влязъл сега (RG-126). */
 	devices: number;
+}
+export interface AskRow {
+	id: number;
+	book: string;
+	unit: string;
+	user: string;
+	at: string;
+	data: string;
+	state: 'wait' | 'yes' | 'no';
+	reason: string | null;
 }
 export interface Outgoing {
 	id: number;
@@ -180,7 +193,7 @@ export class Store {
 	/** Маха всичко лично; номерът остава само за да не се чупят записите в историята. */
 	forget(id: string, name: string): void {
 		this.run('UPDATE users SET email = NULL, phone = NULL, pin = NULL, pass = NULL, otp = NULL, name = ? WHERE id = ?', name, id);
-		for (const t of ['sessions', 'tokens', 'codes', 'push']) this.run(`DELETE FROM ${t} WHERE user = ?`, id);
+		for (const t of ['sessions', 'tokens', 'codes', 'push', 'asks']) this.run(`DELETE FROM ${t} WHERE user = ?`, id);
 		this.run('UPDATE residents SET until = ? WHERE user = ? AND until IS NULL', now(), id);
 	}
 	addUser(email: string | null, name: string, pass: string | null, admin = false): User {
@@ -337,11 +350,27 @@ export class Store {
 		return n;
 	}
 	unitCode = (code: string, uses: number) => this.one<{ book: string; units: string }>('SELECT c.book, c.units FROM unit_codes c JOIN books b ON b.id = c.book WHERE c.hash = ? AND c.expires > ? AND c.uses < ? AND b.deleted IS NULL', hash(code), Date.now(), uses);
+	// ── Искания за промяна на данните (RG-135) ──
+	/** Новото искане за имота измества чакащото от същия човек. */
+	addAsk(book: string, unit: string, user: string, data: string): void {
+		this.run("DELETE FROM asks WHERE book = ? AND unit = ? AND user = ? AND state = 'wait'", book, unit, user);
+		this.run('INSERT INTO asks (book, unit, user, at, data) VALUES (?, ?, ?, ?, ?)', book, unit, user, now(), data);
+	}
+	asksToday = (user: string) => this.one<{ n: number }>('SELECT count(*) n FROM asks WHERE user = ? AND at > ?', user, new Date(Date.now() - 864e5).toISOString())!.n;
+	waiting = (book: string) => this.all<AskRow & { name: string }>("SELECT a.*, u.name FROM asks a JOIN users u ON u.id = a.user WHERE a.book = ? AND a.state = 'wait' AND EXISTS (SELECT 1 FROM residents r WHERE r.book = a.book AND r.unit = a.unit AND r.user = a.user AND r.until IS NULL) ORDER BY a.id", book);
+	/** Последното искане на човека за всеки негов имот. */
+	asksBy = (book: string, user: string) => this.all<AskRow>('SELECT * FROM asks WHERE id IN (SELECT max(id) FROM asks WHERE book = ? AND user = ? GROUP BY unit) ORDER BY id', book, user);
+	ask = (book: string, id: number) => this.one<AskRow>("SELECT * FROM asks WHERE book = ? AND id = ? AND state = 'wait'", book, id);
+	/** Щом е решено, телефонът и имейлът в искането вече не трябват. */
+	decideAsk(id: number, ok: boolean, data: string, reason: string | null): void {
+		this.run('UPDATE asks SET state = ?, data = ?, reason = ?, done = ? WHERE id = ?', ok ? 'yes' : 'no', data, reason, now(), id);
+	}
 	/** Имотът е на друг: достъпът на досегашните съседи, кодовете и чакащите връзки за него спират. Връща колко души са били. */
 	freeUnit(book: string, unit: string): number {
 		const like = `%${JSON.stringify(unit)}%`;
 		this.run('DELETE FROM unit_codes WHERE book = ? AND units LIKE ?', book, like);
 		this.run('DELETE FROM tokens WHERE data LIKE ?', like);
+		this.run('DELETE FROM asks WHERE book = ? AND unit = ?', book, unit);
 		return Number(this.run('UPDATE residents SET until = ? WHERE book = ? AND unit = ? AND until IS NULL', now(), book, unit).changes);
 	}
 	/** false — междувременно кодът е изчерпан, спрян или е изтекъл. */

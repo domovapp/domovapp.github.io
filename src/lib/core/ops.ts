@@ -359,6 +359,9 @@ function checkRecord(book: Book, c: Coll, rec: object, existing: object | undefi
 }
 
 export const DOC_KINDS: DocKind[] = ['protocol', 'contract', 'invoice', 'rules', 'passport', 'insurance', 'letter', 'other'];
+/** Договорите и фактурите също са за всички, освен ако домоуправителят не реши друго (RG-133). Писмата и другото може да носят лични данни. */
+export const SHARED_DOCS: DocKind[] = ['protocol', 'rules', 'contract', 'invoice'];
+export const sharedKinds = (s: Settings): DocKind[] => s.docKinds ?? SHARED_DOCS;
 export const ISSUE_STATES: IssueState[] = ['new', 'work', 'done'];
 const clean = (s?: string) => (s ?? '').trim();
 /** Обяви, допитвания, гласове, решения и общи събрания (RG-73…RG-76, RG-90…). */
@@ -366,6 +369,8 @@ function checkSocial(book: Book, c: Coll, rec: object, existing: object | undefi
 	if (c === 'posts') {
 		const p = rec as Post;
 		if (!clean(p.title)) return 'Напишете заглавие.';
+		if (p.when && !/^\d{4}-\d{2}-\d{2}$/.test(p.when)) return 'Изберете ден на събитието.';
+		if (p.at && (!p.when || !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.at))) return 'Изберете ден и час на събитието.';
 		return p.urgent && !p.until ? 'Напишете до кога важи спешната обява.' : null;
 	}
 	if (c === 'docs' || c === 'issues') {

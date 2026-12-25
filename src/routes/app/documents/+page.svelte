@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { extOf, fileKey, usedFiles } from '#lib/core/files.ts';
-	import { DOC_KINDS, newId, type Op } from '#lib/core/ops.ts';
+	import { DOC_KINDS, newId, sharedKinds, type Op } from '#lib/core/ops.ts';
 	import type { Doc, DocKind } from '#lib/core/types.ts';
 	import { readBackup } from '#lib/store/backup.ts';
 	import { store } from '#lib/store/book.svelte.ts';
@@ -38,8 +38,18 @@
 	let f = $state({ kind: 'protocol' as DocKind, title: '', date: today, until: '', note: '', ruling: '', shared: false });
 	let kept = $state.raw<Doc['files']>([]);
 	let files = $state.raw<File[]>([]);
-	/** Протоколите и правилникът са за всички, останалото може да носи лични данни. */
-	const forAll = (k: DocKind) => SERVER && (k === 'protocol' || k === 'rules');
+	/** Кои видове съседите виждат по начало (RG-133). */
+	const forAll = (k: DocKind) => SERVER && sharedKinds(book.settings).includes(k);
+	/** Скрити документи от видовете, които вече са за всички: показват се само след преглед. */
+	const hidden = $derived(book.docs.filter((x) => !x.shared && forAll(x.kind)));
+	async function setKind(k: DocKind, on: boolean) {
+		const next = DOC_KINDS.filter((x) => (x === k ? on : forAll(x)));
+		await run({ t: 'settings', settings: { docKinds: next } }, d.forAllLog(next.map((x) => d.kinds[x].toLowerCase()).join(', ')));
+	}
+	async function showOld() {
+		if (!confirm(d.forAllAsk(hidden.length))) return;
+		err = (await store.run(hidden.map((x) => ({ op: { t: 'put', c: 'docs', r: { ...($state.snapshot(x) as Doc), shared: true } } as Op, text: d.log.share(x.title, true) })))) ?? '';
+	}
 	function start(x: Doc | null) {
 		err = msg = '';
 		editing = x;
@@ -131,11 +141,22 @@
 			<FilePicker bind:files max={10 - kept.length} />
 			<p class="muted small">{t.files.hint}</p>
 			<label class="field">{d.note}<textarea rows="2" bind:value={f.note} maxlength="1000"></textarea></label>
-			{#if SERVER}<label class="check"><input type="checkbox" bind:checked={f.shared} /> {d.shared}</label>{#if f.shared && f.kind !== 'protocol' && f.kind !== 'rules'}<p class="notice warn">{d.sharedHint}</p>{/if}{/if}
+			{#if SERVER}<label class="check"><input type="checkbox" bind:checked={f.shared} /> {d.shared}</label>{#if f.shared && f.kind !== 'rules'}<p class="notice warn">{d.sharedHint}</p>{/if}{/if}
 			<div class="row"><button class="btn primary" disabled={busy}>{busy ? t.files.saving : d.save}</button><button type="button" class="btn" onclick={() => (open = false)}>{t.user.cancel}</button></div>
 		</form>
 	{/if}
 
+	{#if SERVER && canEdit && !open}
+		<details class="card">
+			<summary>{d.forAll}</summary>
+			<div class="stack in">
+				<p class="small">{d.forAllLead}</p>
+				<div class="row kinds">{#each DOC_KINDS as k (k)}<label class="check"><input type="checkbox" checked={forAll(k)} onchange={async (e) => { const box = e.currentTarget; await setKind(k, box.checked); box.checked = forAll(k); }} /> {d.kinds[k]}</label>{/each}</div>
+				<p class="notice warn">{d.forAllCare}</p>
+				{#if hidden.length}<div class="notice spread"><span>{d.forAllOld(hidden.length)}</span><button class="btn small" onclick={showOld}>{d.forAllShow}</button></div>{/if}
+			</div>
+		</details>
+	{/if}
 	{#if book.docs.length > 5}
 		<div class="row">
 			<input class="inp" type="search" bind:value={find} placeholder={d.find} aria-label={d.find} />
@@ -166,6 +187,16 @@
 	}
 	.top {
 		align-items: flex-start;
+	}
+	summary {
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.in {
+		margin-top: 12px;
+	}
+	.kinds {
+		gap: 10px 20px;
 	}
 	.txt {
 		white-space: pre-wrap;

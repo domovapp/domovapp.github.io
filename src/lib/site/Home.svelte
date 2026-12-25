@@ -225,6 +225,7 @@
 			<h2 class="head">{h.neighbor.title}</h2>
 			<div class="list">
 				<Feature icon="receipt" text={h.neighbor.sum} />
+				<Feature icon="folder-open" text={h.neighbor.docs} />
 				<Feature icon="check-square" text={h.neighbor.vote} />
 				<Feature icon="bell" text={h.neighbor.news} />
 				<Feature icon="eye-slash" text={h.neighbor.others} />

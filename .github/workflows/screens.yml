@@ -74,6 +74,10 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 10
         run: npm run build:server && python3 scripts/ci.py e2e-neighbors.py ${{ matrix.engine }} snimki-sasedi && python3 scripts/ci.py e2e-enter.py ${{ matrix.engine }} snimki-sasedi
+      - name: Документи, телефони, плащане, календар; сметки от пощата
+        if: ${{ !cancelled() }}
+        timeout-minutes: 12
+        run: python3 scripts/ci.py e2e-daily.py ${{ matrix.engine }} snimki-sasedi && python3 scripts/ci.py e2e-bills.py ${{ matrix.engine }} snimki-sasedi
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

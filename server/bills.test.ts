@@ -312,6 +312,12 @@ describe('текстът в PDF', () => {
 		const z = deflateSync(Buffer.alloc(80_000_000, 32)).toString('latin1');
 		expect(pdfText(Buffer.from(`%PDF-1.4\n1 0 obj << /Type /Page /Contents 2 0 R >> endobj\n2 0 obj << /Filter /FlateDecode /Length ${z.length} >>\nstream\n${z}\nendstream endobj`, 'latin1'))).toBe('');
 	});
+	it('една и съща част, повторена безброй пъти, спира бързо', () => {
+		const at = performance.now();
+		const again = '/X Do '.repeat(300);
+		pdfText(Buffer.from(`%PDF-1.4\n1 0 obj << /Type /Page /Contents 2 0 R /Resources << /XObject << /X 2 0 R >> >> >> endobj\n2 0 obj << /Subtype /Form /Length ${again.length} >>\nstream\n${again}\nendstream endobj`, 'latin1'));
+		expect(performance.now() - at).toBeLessThan(4000);
+	});
 	it('кръгови връзки не въртят безкрайно', () => {
 		expect(pdfText(Buffer.from('%PDF-1.4\n1 0 obj 1 0 R endobj\n2 0 obj << /Type /Page /Parent 2 0 R /Contents 1 0 R /Resources 1 0 R >> endobj', 'latin1'))).toBe('');
 	});

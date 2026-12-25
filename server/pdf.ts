@@ -208,9 +208,9 @@ function read(bytes: Buffer, limit: number): string {
 			}
 			if (f !== 'FlateDecode' && f !== 'Fl') return '';
 			raw = inflateSync(raw, { finishFlush: constants.Z_SYNC_FLUSH, maxOutputLength: MOST });
-			// Много малък файл може да се разгъне в огромен: общото е ограничено.
-			if ((used += raw.length) > MOST * 3) throw new Error('size');
 		}
+		// Малък файл може да се разгъне в огромен или да повтаря едно и също хиляди пъти: общото е ограничено.
+		if ((used += raw.length + 200) > MOST * 2) throw new Error('size');
 		return raw.toString('latin1');
 	};
 	for (const m of s.matchAll(/(?:^|[\s\0])(\d{1,9})\s+\d{1,5}\s+obj\b/g)) {

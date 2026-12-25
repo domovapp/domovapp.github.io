@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+
 	interface Props {
 		onfiles: (files: File[]) => void;
 		accept: string;
@@ -9,8 +11,10 @@
 	let { onfiles, accept, title, hint, multiple = false }: Props = $props();
 	let over = $state(false);
 
-	function pick(e: Event) {
-		const input = e.currentTarget as HTMLInputElement;
+	let input: HTMLInputElement;
+	// На бавен телефон файлът може да е избран, преди страницата да се е събудила: тогава събитието вече е минало.
+	onMount(pick);
+	function pick() {
 		const files = [...(input.files ?? [])];
 		// Така същият файл може да се избере пак след поправка.
 		input.value = '';
@@ -25,7 +29,7 @@
 </script>
 
 <label class={['drop', over && 'over']} ondragover={(e) => { e.preventDefault(); over = true; }} ondragleave={() => (over = false)} ondrop={drop}>
-	<input type="file" {accept} {multiple} onchange={pick} />
+	<input type="file" {accept} {multiple} onchange={pick} bind:this={input} />
 	<strong>{title}</strong>
 	<span class="muted small">{hint}</span>
 </label>

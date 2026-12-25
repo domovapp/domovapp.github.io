@@ -391,6 +391,13 @@ with sync_playwright() as p:
     ok('Personal казва, че на телефона е отделна книга', m.get_by_text('отделна, празна книга').is_visible())
     for q in (g, m):
         ok('няма хоризонтално превъртане', q.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+    # Бавен телефон: файлът е избран, преди страницата да се е събудила
+    slow = b.new_context(locale='bg-BG').new_page()
+    slow.route('**/_app/**/*.js', lambda r: (slow.wait_for_timeout(60), r.continue_()))
+    slow.goto(f'{URL}/import/excel', wait_until='commit')
+    slow.locator('input[type=file]').set_input_files(ROOT / 'static/shablon/domovapp-primer-popalnen.xlsx')
+    slow.get_by_role('heading', name='Проверете данните').wait_for()
+    ok('избраният рано файл не се губи', True)
     ok('без грешки в конзолата', not errors, errors)
     b.close()
 

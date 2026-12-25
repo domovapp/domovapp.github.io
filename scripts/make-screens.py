@@ -87,6 +87,11 @@ try:
 
         def restore(a, base):
             a.goto(base + '/start?all')
+            # Personal първо пита какво искате да направите (RG-107).
+            first = a.get_by_role('button', name='Създай сграда')
+            a.locator('input[type=file]').or_(first).first.wait_for(state='attached')
+            if first.count():
+                first.click()
             a.locator('input[type=file]').set_input_files(archive)
             a.get_by_role('button', name='Възстанови и отвори').click()
             a.wait_for_url('**/app')

@@ -156,7 +156,7 @@
 
 {#snippet event(x: Post)}{#if x.when}<p><strong>{n.on(dateBg(x.when), x.at)}</strong></p>{#if x.when >= today}<CalendarAdd event={{ uid: x.id, title: `${x.title} (${v!.book.settings.name})`, day: x.when, at: x.at, text: x.text }} href="/api/{path('event', `p=${encodeURIComponent(x.id)}`)}" />{/if}{/if}{/snippet}
 
-<div class="wrap narrow stack">
+<main class="wrap narrow stack">
 	<header class="spread">
 		<Brand sub={v?.book.settings.name ?? ''} />
 		{#if SERVER && session.me && !as}
@@ -279,7 +279,7 @@
 	{:else if SERVER && info && !books.length}
 		<p class="notice">{t.user.none}</p>
 	{/if}
-</div>
+</main>
 
 <style>
 	.narrow {

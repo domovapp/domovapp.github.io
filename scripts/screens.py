@@ -26,6 +26,35 @@ CHECK = """() => {
 }"""
 
 
+# Текст, който се чете трудно: под 4,5 : 1 спрямо фона си, а едрият — под 3 : 1 (WCAG 2.2 AA). Текст върху снимка и изключен бутон не се мерят.
+CONTRAST = """() => {
+  const rgba = c => { const m = c.match(/[\\d.]+/g).map(Number); return c.startsWith('color(') ? [m[0] * 255, m[1] * 255, m[2] * 255, m[3] ?? 1] : [m[0], m[1], m[2], m[3] ?? 1]; };
+  const over = (f, b) => [0, 1, 2].map(i => f[i] * f[3] + b[i] * (1 - f[3])).concat(1);
+  const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+  const bad = new Map();
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const text = walk.currentNode.nodeValue.trim(), e = walk.currentNode.parentElement;
+    if (!text || !e || !e.getClientRects().length || ['SCRIPT', 'STYLE', 'OPTION'].includes(e.tagName) || e.closest('svg, :disabled, [aria-hidden=true]')) continue;
+    const s = getComputedStyle(e);
+    if (s.visibility !== 'visible') continue;
+    const layers = []; let image = false, fade = 1;
+    for (let p = e; p; p = p.parentElement) {
+      const q = getComputedStyle(p); fade *= Number(q.opacity);
+      if (q.backgroundImage !== 'none') { image = true; break; }
+      const c = rgba(q.backgroundColor); if (c[3]) layers.push(c); if (c[3] === 1) break;
+    }
+    if (image) continue;
+    const back = layers.reverse().reduce((b, f) => over(f, b), [255, 255, 255, 1]);
+    const front = rgba(s.color); front[3] *= fade;
+    const [x, y] = [lum(over(front, back)), lum(back)].sort((m, n) => n - m), ratio = (x + .05) / (y + .05);
+    const size = parseFloat(s.fontSize), large = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700);
+    if (ratio < (large ? 3 : 4.5) - .01) { const k = s.color + ' върху ' + back.slice(0, 3).map(Math.round); if (!bad.has(k)) bad.set(k, ratio.toFixed(2) + ' „' + text.slice(0, 30) + '“ ' + k + ' ' + e.tagName + '.' + e.className); }
+  }
+  return [...bad.values()].slice(0, 6);
+}"""
+
+
 def catch(page, errors):
     """Събира грешките в страницата. WebKit нарича „access control checks“ заявка, прекъсната от отварянето на друга страница: не е грешка в програмата."""
     page.on('pageerror', lambda e: 'due to access control checks' in str(e) or errors.append(str(e)))

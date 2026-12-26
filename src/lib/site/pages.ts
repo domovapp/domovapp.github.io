@@ -18,6 +18,7 @@ export interface Head {
 	description: string;
 }
 const LATEST = `${REPO}/releases/latest/download/`;
+export const SUMS = `${LATEST}SHA256SUMS.txt`;
 /** Инсталаторите на Server: винаги от последното издание. Прави ги .github/workflows/installers.yml. */
 export const SETUP = {
 	Windows: `${LATEST}Domovapp-Server-Setup.exe`,

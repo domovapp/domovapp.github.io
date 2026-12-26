@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { annualSummary, checks, hasFund, unpaidExpenses, wages, type Status } from '#lib/core/ledger.ts';
 	import { holdersOf } from '#lib/core/ops.ts';
+	import { usedFiles } from '#lib/core/files.ts';
 	import { monthOf } from '#lib/core/months.ts';
 	import { payOn, waiting } from '#lib/core/bank.ts';
 	import { todo } from '#lib/core/assembly.ts';
@@ -14,6 +15,7 @@
 	import { day } from '#lib/ui/meet.ts';
 	import { formatEur } from '#lib/core/money.ts';
 	import { store } from '#lib/store/book.svelte.ts';
+	import { fileKeys } from '#lib/store/files.ts';
 	import { api, SERVER } from '#lib/store/remote.ts';
 	import { session } from '#lib/store/session.svelte.ts';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
@@ -47,6 +49,12 @@
 	onMount(() => {
 		if (SERVER && store.rec) api<unknown[]>('GET', `books/${encodeURIComponent(store.rec.id)}/asks`).then((l) => (asks = l.length), () => undefined);
 		if (SERVER && store.rec) api<{ list: unknown[] }>('GET', `books/${encodeURIComponent(store.rec.id)}/bills`).then((b) => (bills = b.list.length), () => undefined);
+	});
+	/** Файлове, които книгата иска, а ги няма: върнат архив без тях, друг браузър (RG-85, RG-154). */
+	let lost = $state(0);
+	onMount(() => {
+		const used = [...usedFiles(book).keys()];
+		if (used.length && store.rec) fileKeys(store.rec.id).then((here) => (lost = used.filter((k) => !here.has(k)).length), () => undefined);
 	});
 	/** Второто място за архива не отговаря (RG-144). */
 	let outside = $state.raw<{ error?: string; since?: string }>({});
@@ -176,10 +184,10 @@
 		{:else}
 			<section class="card muted">Изберете прозорец, за да видите личната сметка на имота.</section>
 		{/if}
-		{#if issues.length}
+		{#if issues.length || lost}
 			<section class="notice warn">
 				<strong>Проверки</strong>
-				<ul>{#each issues as i, n (n)}<li>{i.text}</li>{/each}</ul>
+				<ul>{#each issues as i, n (n)}<li>{i.text}</li>{/each}{#if lost}<li>{t.files.lost(lost)} <a href={resolve('/app/documents')}>{t.files.lostGo}</a></li>{/if}</ul>
 			</section>
 		{/if}
 	</div>

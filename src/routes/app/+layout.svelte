@@ -88,6 +88,7 @@
 	<p class="wrap muted">Зареждане…</p>
 {:else if store.book}
 	<div class={['wrap', !store.canEdit && 'ro']}>
+		<a class="skip" href="#sadarzhanie">{t.nav.skip}</a>
 		<header class="spread top">
 			<div class="where"><Brand sub={store.book.settings.name} /><a class="btn small" href="{resolve('/start')}{ALL}">{t.place.all}</a></div>
 			<nav aria-label="Раздели">
@@ -123,11 +124,28 @@
 				<button class="btn small" onclick={backup}>Изтегли архив</button>
 			</div>
 		{/if}
-		{@render children()}
+		<main id="sadarzhanie" tabindex="-1">{@render children()}</main>
 	</div>
 {/if}
 
 <style>
+	/* Вижда се само с клавиатура: прескача менюто. */
+	.skip {
+		position: absolute;
+		z-index: 30;
+		top: -100px;
+		left: 12px;
+		padding: 10px 14px;
+		border-radius: var(--radius-md);
+		background: var(--ink);
+		color: #fff;
+	}
+	.skip:focus {
+		top: 12px;
+	}
+	main:focus {
+		outline: none;
+	}
 	.top {
 		margin-bottom: 18px;
 	}

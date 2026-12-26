@@ -20,7 +20,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import bring, catch, children, done, github, watch, CHECK, SIZES
+from screens import bring, catch, children, done, github, watch, CHECK, CONTRAST, SIZES
 OWN = "window.own = (u, o = {}) => fetch(u, { ...o, headers: { 'x-domovapp-format': '99', ...o.headers } })"  # заявка като от приложението
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
@@ -409,6 +409,9 @@ try:
                     done[0] = f'отворен {w} {path}'
                     bad = page.evaluate(CHECK)
                     ok(f'{name} {w}: {who_} {path}', not bad, bad)
+                    if (w, font) == (390, 100):
+                        bad = page.evaluate(CONTRAST)
+                        ok(f'{who_} {path} се чете', not bad, bad)
                     if w in (320, 768) or font != 100:
                         shot(page, f'{w}-{font}{path.replace("/", "_").replace("?", "-")}')
 

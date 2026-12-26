@@ -13,7 +13,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import bring, catch, github, watch, CHECK, SIZES
+from screens import bring, catch, github, watch, CHECK, CONTRAST, SIZES
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -97,8 +97,21 @@ with sync_playwright() as p:
             bad = a.evaluate(CHECK)
             clean = path.replace(unit, '…')
             ok(f'{name} {w}: {clean}', not bad, bad)
+            if (w, font) in ((390, 100), (1440, 100)):
+                bad = a.evaluate(CONTRAST)
+                ok(f'{name} {w}: {clean} се чете', not bad, bad)
             if SHOTS and (w in (320, 768) or font != 100):
                 a.screenshot(path=SHOTS / f'{ENGINE}-{w}-{font}{clean.replace("/", "_").replace("?", "-").replace("#", "-").replace("…", "x")}.png', full_page=True)
+    # Всеки цвят на сградата се чете
+    a.set_viewport_size({'width': 390, 'height': 844})
+    for path in ('/app', '/app/units', f'/app/unit?id={unit}', '/app/expenses', '/app/news', '/app/settings', '/app/table'):
+        a.goto(URL + path)
+        a.wait_for_load_state('networkidle')
+        for name in ('orange', 'clay', 'green', 'blue', 'pink'):
+            a.evaluate('(x) => (document.documentElement.dataset.theme = x)', name)
+            a.wait_for_timeout(250)
+            bad = a.evaluate(CONTRAST)
+            ok(f'{path.replace(unit, "…")} се чете в цвят {name}', not bad, bad)
     # Проверката преди внасяне: отворен файл, отворен ред, сметки, плащания и изграждането (RG-117, RG-120)
     for name, (w, h, font) in SIZES.items():
         a.set_viewport_size({'width': w, 'height': h})
@@ -112,6 +125,9 @@ with sync_playwright() as p:
         def stage(what):
             bad = a.evaluate(CHECK)
             ok(f'{name} {w}: преглед на файл, {what}', not bad, bad)
+            if (w, font) == (390, 100):
+                bad = a.evaluate(CONTRAST)
+                ok(f'{name} {w}: преглед на файл, {what} се чете', not bad, bad)
             if SHOTS:
                 a.screenshot(path=SHOTS / f'{ENGINE}-{w}-{font}-pregled-{what}.png', full_page=True)
 

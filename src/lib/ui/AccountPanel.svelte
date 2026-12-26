@@ -192,7 +192,7 @@
 	.how {
 		display: block;
 		font-size: 0.75rem;
-		color: #8a98a1;
+		color: var(--muted);
 	}
 	li.off {
 		text-decoration: line-through;

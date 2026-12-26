@@ -451,7 +451,8 @@
 		font-weight: 600;
 	}
 	.prev td.skip {
-		color: #9aa7af;
+		color: var(--muted);
+		text-decoration: line-through;
 	}
 	@media (max-width: 520px) {
 		.wide {

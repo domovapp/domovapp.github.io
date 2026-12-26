@@ -4,7 +4,7 @@
 	import Get from '#lib/site/Get.svelte';
 	import Icon from '#lib/site/Icon.svelte';
 	import type { IconName } from '#lib/site/icons.ts';
-	import { REPO, SETUP, YAML } from '#lib/site/pages.ts';
+	import { REPO, SETUP, SUMS, YAML } from '#lib/site/pages.ts';
 	import Systems from '#lib/site/Systems.svelte';
 	import { mySystem, SYSTEMS, type System } from '#lib/site/system.ts';
 	import { site } from '#lib/texts/index.ts';
@@ -70,6 +70,7 @@
 				{/each}
 			</tbody>
 		</table>
+		<p class="sums soft">{d.all.sums[0]} <a href={SUMS}>{d.all.sums[1]}</a>.</p>
 	</section>
 
 	<section class="in gap">
@@ -108,6 +109,10 @@
 </Frame>
 
 <style>
+	.sums {
+		margin: 14px 0 0;
+		font-size: 0.9375rem;
+	}
 	.hero {
 		background: var(--primary);
 		color: #fff;

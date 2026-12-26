@@ -376,8 +376,10 @@ export function residents(k: Kit) {
 		const today = todayIso();
 		if (k.bookNow(id).book.issues.filter((i) => i.from === u.id && i.date === today).length >= ISSUES_A_DAY) throw fail(429, say.tooMany);
 	};
-	/** ПИН не стига за човек, който вижда данните на всички: той влиза с имейл и парола. */
-	const isStrong = (u: User) => !!u.admin || store.managesAny(u.id);
+	/** ПИН не стига за човек, който вижда данните на всички: той влиза с имейл и парола.
+	 * Не само домоуправителят: и контрольорът, и всяка друга роля в книга вижда имената,
+	 * телефоните и имейлите на съседите, затова RG-143 важи и за тях. */
+	const isStrong = (u: User) => !!u.admin || store.rolesAny(u.id);
 	const strong = (u: User) => {
 		if (isStrong(u)) throw fail(403, say.managerLogin);
 	};

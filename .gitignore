@@ -39,3 +39,6 @@ __pycache__/
 /packages/windows/stage/
 /packages/windows/Version.cs
 /next/
+
+# Чужди пакети, попаднали случайно в папката
+*.whl

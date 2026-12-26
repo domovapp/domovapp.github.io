@@ -53,7 +53,7 @@
 </label>
 <div class={['bar', q.ok && 'ok']} role="status">
 	<div class="track" aria-hidden="true"><span style:width="{Math.min(100, have)}%"></span>{#if q.need}<i style:left="{q.need}%"></i>{/if}</div>
-	<p><strong>{m.have(pc(have))}.</strong> {q.ok ? m.enough : q.need ? m.lack(q.need, pc(Math.max(0, q.need - have))) : m.lackAny}</p>
+	<p><strong>{m.have(pc(have))}.</strong> {q.ok ? (q.required ? m.enough : m.noQuorum) : q.need ? m.lack(q.need, pc(Math.max(0, q.need - have))) : m.lackAny}</p>
 	{#if !q.ok && q.need === 51 && start === 'first' && present.length}<p class="small">{m.lackHour(hourLater(a.at))}</p>{:else if !q.ok && start === 'hour' && q.need === 26}<p class="small">{m.lackNext(secondDay(a))}</p>{/if}
 </div>
 {#if over.size}<p class="notice err" role="alert">{m.tooMany}</p>{/if}

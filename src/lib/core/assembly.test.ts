@@ -42,6 +42,23 @@ describe('дни и празници', () => {
 	});
 });
 
+describe('чл. 13, ал. 8: кога не се свиква', () => {
+	const warn = (on: string) => warnings(ten, { ...base, posted, on }, '2026-01-05');
+	it('официален празник и разместен почивен ден', () => {
+		// 24 май 2026 е неделя: почива се в понеделник, който не е официален празник.
+		expect(isHoliday('2026-05-25')).toBe(false);
+		expect(isWorkday('2026-05-25')).toBe(false);
+		expect(warn('2026-05-24')).toContain('holiday');
+		expect(warn('2026-05-25')).toContain('moved');
+		expect(warn('2026-12-28')).toContain('moved');
+		// Обикновена събота не е „обявена за почивна“: за нея няма предупреждение.
+		expect(warn('2026-05-30')).not.toContain('moved');
+		expect(warn('2026-05-30')).not.toContain('holiday');
+		// В неотложен случай законът допуска и двете.
+		expect(warnings(ten, { ...base, posted, on: '2026-05-25', urgent: true }, '2026-01-05')).not.toContain('moved');
+	});
+});
+
 describe('покана (RG-90, RG-91)', () => {
 	it('поканата е 8 дни по-рано, а при неотложен случай поне 24 часа', () => {
 		expect(postBy(base)).toBe('2027-01-11');
@@ -109,6 +126,23 @@ describe('кворум (RG-93)', () => {
 		expect(at(1, {}, b)).toMatchObject({ need: 51, ok: true });
 		const less = { ...b, units: b.units.map((u, i) => ({ ...u, idealPart: i === 0 ? 50.999 : i === 1 ? 5.441 : u.idealPart })) };
 		expect(at(1, {}, less).ok).toBe(false);
+	});
+	it('чл. 15, ал. 1: за въпросите по чл. 17, ал. 2, т. 1 – 4 и 7 кворум не се изисква', () => {
+		for (const kind of ['build', 'evict', 'useful', 'forgive', 'manager'] as ItemKind[]) {
+			expect(at(5, { items: [item('i1', kind)] })).toMatchObject({ need: 0, ok: true, required: false });
+		}
+		// Една точка извън изключението връща кворума за цялото събрание.
+		expect(at(5, { items: [item('i1', 'manager'), item('i2', 'usual')] })).toMatchObject({ need: 51, ok: false, required: true });
+		// Без никого пак не се провежда.
+		expect(at(0, { items: [item('i1', 'manager')] }).ok).toBe(false);
+		// Решение, прието с 75 % от всички части при 50 % присъствие, вече се записва.
+		const a: Assembly = { ...base, posted, start: 'first', remote: true, present: here(0, 1, 2, 3, 4), items: [item('i1', 'forgive', { votes: votes('yes', 0, 1, 2, 3, 4), late: votes('yes', 5, 6, 7) })] };
+		expect(itemResult(ten, a, a.items[0])).toMatchObject({ passed: true });
+		expect(check(ten, put({ ...a, closed: { date: DAY, shares: sharesNow(ten).shares! } }), DAY)).toBe(null);
+	});
+	it('един собственик с над 51 %: 75 % се искат и за въпросите без кворум (чл. 15, ал. 4)', () => {
+		const b = { ...ten, units: ten.units.map((u, i) => (i < 6 ? { ...u, owner: 'x' } : u)) };
+		expect(at(6, { items: [item('i1', 'manager')] }, b)).toMatchObject({ need: 75, ok: false });
 	});
 	it('един собственик с над 51 %: трябват 75 % и след час', () => {
 		const b = { ...ten, units: ten.units.map((u, i) => (i < 6 ? { ...u, owner: 'x' } : u)) };

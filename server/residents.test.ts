@@ -942,7 +942,13 @@ describe('документи и файлове (RG-82, RG-83)', () => {
 		expect((await a.file('books/es-1/file?f=../../domovapp.db')).status).toBe(404);
 		expect(onDisk()).toEqual([key]);
 		await ops(a, { t: 'del', c: 'docs', id: 'd1' } as Op);
-		expect(onDisk()).toEqual([]);
+		// Изтритият не се сервира и го няма сред живите файлове, но чака keep дни с .gone,
+		// за да може архив от снощи да се върне заедно с документите си (RG-145).
+		expect((await a.file(`books/es-1/file?f=${key}`)).status).toBe(404);
+		expect(onDisk()).toEqual([`${key}.gone`]);
+		// Книга, в която документът пак го има, си връща и файла.
+		expect((await a.post('books', { id: 'es-1', entries: [...entries, { at: today, text: 'Документ', op: { t: 'put', c: 'docs', r: doc } }], replace: true })).status).toBe(200);
+		expect(onDisk()).toEqual([key]);
 	});
 	it('незаписаното качване се маха след ден; копието на второто място пази изтритото още малко', async () => {
 		const a = await manager(false);
@@ -1075,6 +1081,25 @@ describe('независим преглед', () => {
 		expect((await b.get('books')).status).toBe(401);
 		expect((await a.post('enter', { token })).status).toBe(200);
 		expect((await a.get('home/es-1')).body.book.units).toHaveLength(1);
+	});
+	it('нито на контрольора: и той вижда данните на всички (RG-143)', async () => {
+		const a = await manager();
+		const inv = await a.post('books/es-1/members', { email: 'kontrol@example.com', name: 'Контрольор', role: 'auditor' });
+		expect(inv.status).toBe(200);
+		inbox = [];
+		const b = browser();
+		// Още не си е избрал парола: връзка по имейл не бива да го вкарва.
+		expect((await b.post('maillink', { email: 'kontrol@example.com' })).body).toEqual({});
+		await vi.waitFor(() => expect(inbox).toHaveLength(1));
+		expect(inbox[0].text).toContain('/login');
+		expect(inbox[0].text).not.toContain('#v-');
+		// С парола влиза, но със срока на екипа, не със срока на съсед.
+		expect((await b.post('join', { token: inv.body.link.split('#')[1], password: PASS })).status).toBe(200);
+		const r = await realFetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'kontrol@example.com', password: PASS }) });
+		expect(r.status).toBe(200);
+		expect(r.headers.get('set-cookie')).toContain(`Max-Age=${30 * 86400}`);
+		// И вижда данните на всички — затова и правилото важи за него.
+		expect((await b.get('books/es-1')).body.role).toBe('auditor');
 	});
 	it('съсед, поканен да управлява, не получава правата на устройствата си, влезли само с бележка', async () => {
 		const a = await manager();

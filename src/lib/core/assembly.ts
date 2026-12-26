@@ -2,7 +2,7 @@
  * Общо събрание на собствениците (RG-90…RG-98): срокове, кворум, мнозинства и решения.
  * Правилата са тези, които важат на датата на събранието; старо събрание не се преизчислява по нов закон.
  */
-import { addDays, hoursBetween, isDate, isHoliday, isTime, nextWorkday } from './days.ts';
+import { addDays, hoursBetween, isDate, isHoliday, isMovedRest, isTime, nextWorkday } from './days.ts';
 import { newId } from './id.ts';
 import type { Op } from './ops.ts';
 import { nextRuling } from './polls.ts';
@@ -90,7 +90,7 @@ export const minutesBy = (a: Assembly): string => addDays(a.remote ? lateBy(a) :
 export type Phase = 'draft' | 'posted' | 'held' | 'closed' | 'cancelled';
 export const phase = (a: Assembly): Phase => (a.cancelled ? 'cancelled' : a.closed ? 'closed' : a.present?.length ? 'held' : a.posted ? 'posted' : 'draft');
 
-export type Warning = 'missing' | 'scaled' | 'area' | 'holiday' | 'soon' | 'urgentSoon' | 'email' | 'big' | 'draft';
+export type Warning = 'missing' | 'scaled' | 'area' | 'holiday' | 'moved' | 'soon' | 'urgentSoon' | 'email' | 'big' | 'draft';
 /** Какво не е по закона. Програмата казва, но не спира домоуправителя. */
 export function warnings(book: Book, a: Assembly, today: string): Warning[] {
 	const out: Warning[] = [];
@@ -98,6 +98,7 @@ export function warnings(book: Book, a: Assembly, today: string): Warning[] {
 	if (!s.shares) out.push('missing');
 	else if (s.shares.how !== 'ideal') out.push(s.shares.how);
 	if (!a.urgent && isDate(a.on) && isHoliday(a.on)) out.push('holiday');
+	else if (!a.urgent && isDate(a.on) && isMovedRest(a.on)) out.push('moved');
 	if (isDate(a.on) && isTime(a.at)) {
 		if (!a.urgent && (a.posted?.date ?? today) > postBy(a)) out.push('soon');
 		if (a.urgent && a.posted && hoursBetween(a.posted, { date: a.on, at: a.at }) < 24) out.push('urgentSoon');
@@ -121,13 +122,22 @@ export interface Quorum {
 	/** Нужният процент; 0 — колкото и да са. */
 	need: number;
 	ok: boolean;
+	/** Иска ли законът кворум за този дневен ред (чл. 15, ал. 1). */
+	required: boolean;
 }
+/** Чл. 15, ал. 1 не иска кворум за въпросите по чл. 17, ал. 2, т. 1 – 4 и 7:
+ * надстрояване, изваждане, полезни разходи и кредити, опрощаване и избор на домоуправител.
+ * Мнозинството по тях и без това се мери спрямо всички идеални части. */
+const NO_QUORUM: ItemKind[] = ['build', 'evict', 'useful', 'forgive', 'manager'];
+export const needsQuorum = (a: Assembly): boolean => !a.items.length || a.items.some((i) => !NO_QUORUM.includes(i.kind));
+
 export function quorum(book: Book, a: Assembly): Quorum {
 	const s = sharesOf(book, a);
-	if (!s) return { have: 0, total: 0, need: 51, ok: false };
+	const required = needsQuorum(a);
+	if (!s) return { have: 0, total: 0, need: required ? 51 : 0, ok: false, required };
 	const have = sum((a.present ?? []).map((p) => s.parts[p.unitId] ?? 0));
-	const need = bigOwner(book, s) ? 75 : a.start === 'next' ? 0 : a.start === 'hour' ? 26 : 51;
-	return { have, total: s.total, need, ok: have > 0 && have * 100 >= need * s.total };
+	const need = bigOwner(book, s) ? 75 : !required ? 0 : a.start === 'next' ? 0 : a.start === 'hour' ? 26 : 51;
+	return { have, total: s.total, need, ok: have > 0 && have * 100 >= need * s.total, required };
 }
 
 /** Един човек представлява най-много трима собственици (чл. 14, ал. 4). Връща имотите, които са в повече. */

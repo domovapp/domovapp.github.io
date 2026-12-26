@@ -169,7 +169,7 @@ export function createApp(o: Options) {
 	const secure = (req: IncomingMessage) => (o.url ? o.url.startsWith('https:') : !!o.proxy && req.headers['x-forwarded-proto'] === 'https');
 	const cookie = (c: Ctx, value: string, days: number) => c.res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days * 86400}${secure(c.req) ? '; Secure' : ''}`);
 	/** Съседите влизат рядко и виждат само своето, затова при тях входът се помни по-дълго. */
-	const days = (u: User) => (u.admin || store.managesAny(u.id) ? SESSION_DAYS : RESIDENT_DAYS);
+	const days = (u: User) => (u.admin || store.rolesAny(u.id) ? SESSION_DAYS : RESIDENT_DAYS);
 	function enter(c: Ctx, user: User, dev?: string) {
 		cookie(c, store.addSession(user.id, days(user), String(c.req.headers['user-agent'] ?? ''), dev), days(user));
 		return me(user);
@@ -236,12 +236,32 @@ export function createApp(o: Options) {
 			return { n: i + 1, at: Number.isNaN(Date.parse(at)) ? new Date().toISOString() : at, text: str(e.text, 2000), ...(e.by === 'admin' ? { by: 'admin' as const } : {}), op: readOp(e.op) };
 		});
 		const out = isObj(people) ? { entries: list, people: people as People } : extract(list);
+		const entries: Entry[] = [];
+		const recharged: string[] = [];
+		let book: Book | null = null;
 		try {
-			const book = replay(out.entries);
+			for (const e of out.entries) {
+				// Всяка операция минава през същата проверка, както при обикновен запис. Без „днес“:
+				// архивът е отпреди и датите в него са минали по строеж.
+				const err = check(book, e.op, undefined);
+				if (err) throw new Fail(400, say.badHistory(e.n, err));
+				let op = e.op;
+				// Дяловете на приключен месец ги дава сървърът, а не файлът: подправено число не влиза.
+				if (op.t === 'close') {
+					const want = chargesForMonth(book!, op.month);
+					if (JSON.stringify(want) !== JSON.stringify(op.charges)) {
+						recharged.push(op.month);
+						op = { ...op, charges: want };
+					}
+				}
+				book = apply(book, op);
+				entries.push(op === e.op ? e : { ...e, op });
+			}
 			if (!book?.settings.name) throw new Error();
 			summarize(attach(book, out.people)!);
-			return { ...out, name: book.settings.name };
-		} catch {
+			return { ...out, entries, name: book.settings.name, recharged };
+		} catch (e) {
+			if (e instanceof Fail) throw e;
 			throw new Fail(400, say.badBook);
 		}
 	}
@@ -431,6 +451,9 @@ export function createApp(o: Options) {
 			});
 			cache.delete(id);
 			note(c, 'book', old ? say.log.replaced(h.name) : say.log.created(h.name, h.entries.length), id);
+			// Върнатият архив пак иска файловете си: оттеглените се връщат на мястото им.
+			vault.revive(id, [...usedFiles(replay(h.entries)!).keys()]);
+			if (h.recharged.length) note(c, 'book', say.log.recharged(h.recharged), id, true);
 			return { id };
 		},
 		'GET books/:id': (c, id) => {
@@ -491,7 +514,7 @@ export function createApp(o: Options) {
 			social.announce(id, start, book, added.map((e) => e.op));
 			// Файл, който вече не е към нищо, се трие наистина.
 			const still = usedFiles(book);
-			vault.drop(id, [...usedFiles(start).keys()].filter((k) => !still.has(k)));
+			vault.retire(id, [...usedFiles(start).keys()].filter((k) => !still.has(k)));
 			return { rev: row.rev + 1, name: book.settings.name, updatedAt: at, people, added: [...missed, ...added.map((e) => ({ ...e, who: user.name }))] };
 		},
 		/** Файловете: качват се преди записа, който ги ползва; ненужните се махат през нощта. */
@@ -508,6 +531,8 @@ export function createApp(o: Options) {
 		'GET books/:id/file': (c, id) => {
 			access(c, id);
 			const key = str(c.query.get('f'));
+			// Върната база от архив сочи към файл, оттеглен междувременно: щом книгата пак го иска, връща се.
+			if (!vault.path(id, key) && usedFiles(bookNow(id).book).has(key)) vault.revive(id, [key]);
 			const path = vault.path(id, key);
 			if (!path) throw new Fail(404, say.noFile);
 			return new FileOut(path, key.split('.')[1], str(c.query.get('n'), 120) || key);
@@ -841,10 +866,13 @@ export function createApp(o: Options) {
 		},
 		archiveOf,
 		/** През нощта ненужните файлове се махат. Нужни са и тези на заменената книга: иначе върнатият архив би бил без документите си. */
-		sweepFiles() {
+		sweepFiles(keep = 30) {
 			for (const id of store.bookIds()) {
 				const old = store.retired(id).flatMap((x) => [...usedFiles(replay(store.entries(x))!).keys()]);
-				vault.sweep(id, new Set([...usedFiles(bookNow(id).book).keys(), ...invoices.files(id).map(fileKey), ...old]));
+				const used = new Set([...usedFiles(bookNow(id).book).keys(), ...invoices.files(id).map(fileKey), ...old]);
+				// Същото за цяла върната база: каквото книгата иска, се връща от .gone.
+				vault.revive(id, used);
+				vault.sweep(id, used, Date.now(), keep);
 			}
 		},
 		/** Новите файлове на второто място за архива. */

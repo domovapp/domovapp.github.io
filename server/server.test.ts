@@ -234,6 +234,25 @@ describe('архиви', () => {
 		expect(readdirSync(join(dir, 'backups')).filter((f) => f.startsWith('es-1-'))).toHaveLength(1);
 		for (const bad of [[], [{ op: { t: 'settings', settings: {} } }], 'x']) expect((await a.post('books', { entries: bad })).status).toBe(400);
 	});
+	it('внесеният архив минава през същите проверки, а дяловете на приключен месец се смятат наново', async () => {
+		const a = await admin();
+		const k = await withBook(a);
+		const b = replay(k.entries)!;
+		const bill: Op = { t: 'put', c: 'expenses', r: { id: 'x1', month: last, categoryId: b.categories[0].id, amount: 1200, scope: { level: 'all' }, paid: { from: 'cash' } } };
+		const r = await a.post('books/es-1/ops', { rev: k.rev, items: [{ op: bill, text: 'Ток' }, { op: { t: 'close', month: last, at: '2020-01-01T00:00:00Z', charges: [] }, text: 'Приключване' }] });
+		const entries = [...k.entries, ...r.body.added] as Entry[];
+		const honest = replay(entries)!.closures[0].charges;
+		// Подправен файл: сборът пак е 1200, но първият имот поема почти всичко.
+		const forged = entries.map((e) => (e.op.t === 'close' ? { ...e, op: { ...e.op, charges: honest.map((c, n) => ({ ...c, amount: n === 0 ? 1200 - (honest.length - 1) : 1 })) } } : e));
+		expect((await a.post('books', { id: 'es-1', entries: forged, replace: true })).status).toBe(200);
+		expect(replay((await a.get('books/es-1')).body.entries)!.closures[0].charges).toEqual(honest);
+		expect(JSON.stringify((await a.get('books/es-1/log')).body)).toContain('пресметнати наново');
+		// История, която ядрото не би приело, изобщо не влиза.
+		const broken = [...entries, { n: 99, at: today, text: 'Изтриване на нищо', op: { t: 'del', c: 'docs', id: 'няма го' } }] as Entry[];
+		const bad = await a.post('books', { id: 'es-1', entries: broken, replace: true });
+		expect(bad.status).toBe(400);
+		expect(bad.body.error).toContain('не минава проверката');
+	});
 	it('изтрита книга я няма за никого, но номерът ѝ може да се ползва пак', async () => {
 		const a = await admin();
 		await withBook(a);

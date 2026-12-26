@@ -45,6 +45,8 @@ function movedDays(y: number): Set<string> {
 	}
 	return out;
 }
+/** Делничен ден, обявен за почивен, защото празник се е паднал в събота или неделя (чл. 13, ал. 8, т. 3). */
+export const isMovedRest = (d: string): boolean => ![0, 6].includes(weekday(d)) && !isHoliday(d) && movedDays(Number(d.slice(0, 4))).has(d);
 export const isWorkday = (d: string): boolean => {
 	const y = Number(d.slice(0, 4));
 	return ![0, 6].includes(weekday(d)) && !isHoliday(d) && !movedDays(y).has(d);

@@ -1,8 +1,10 @@
 /** „Проверете това“ (RG-118): редове, които се четат без грешка, но приличат на излишни или сбъркани. */
+import { flat, onFloors, usualFloor } from '../core/floors.ts';
 import { cashOnHand } from '../core/ledger.ts';
 import { formatEur } from '../core/money.ts';
 import { addMonths, monthLabel, monthOf } from '../core/months.ts';
-import type { Level } from './importer.ts';
+import { entranceName } from '../core/names.ts';
+import { key, KINDS, type Level } from './importer.ts';
 import { rowKey, type Row, type View } from './draft.ts';
 
 export interface Flag {
@@ -27,11 +29,18 @@ export function doubts(v: View, today: string): Flag[] {
 	const out: Flag[] = [];
 	const add = (row: Row | undefined, text: string) => void (row && !row.gone && out.push({ level: 'warn', row, sheet: row.sheet, text, id: `${rowKey(row)}|${text}` }));
 	const book = v.result.book;
+	// Всички на един етаж (RG-159): казва се веднъж за входа, а не на всеки ред.
+	const noFloors = (book?.entrances ?? []).map((e) => ({ e, units: book!.units.filter((u) => u.entranceId === e.id) })).filter((x) => flat(x.units));
+	for (const { e, units } of noFloors) {
+		const list = onFloors(units);
+		out.push({ level: 'warn', sheet: 'Обекти', text: `${book!.entrances.length > 1 ? `${entranceName(e)}: ` : ''}всички ${list.length} имота са на етаж ${list[0].floor}. Подредете ги наведнъж от „Етажи“ под сградата.`, id: `без етажи|${e.id}` });
+	}
+	const told = new Set(noFloors.flatMap((x) => x.units.map((u) => u.id)));
 	for (const r of v.rows.Обекти) {
 		if (r.gone) continue;
 		const no = r.get('Имот №');
 		if (TOTAL.test(no)) add(r, `„${no}“ прилича на ред със сбор, а не на имот.`);
-		if (no && !r.get('Етаж')) add(r, 'Няма етаж. Приема се 1.');
+		if (no && !r.get('Етаж') && !told.has(r.id ?? '') && usualFloor(KINDS.get(key(r.get('Вид'))) ?? 'apartment') === 1) add(r, 'Няма етаж. Приема се 1.');
 		const floor = Number(r.get('Етаж'));
 		if (r.get('Етаж') && floor < 0 && ['', 'Апартамент', 'Магазин', 'Офис', 'Ателие'].includes(r.get('Вид'))) add(r, `Етаж ${floor}: под земята обикновено са мазета и гаражи.`);
 		const people = Number(r.get('Живущи'));
@@ -51,6 +60,15 @@ export function doubts(v: View, today: string): Flag[] {
 	const cash = cashOnHand(book);
 	if (cash < 0) out.push({ level: 'warn', sheet: '', text: `Касата излиза с минус: ${formatEur(cash)}. Проверете парите в началото, големите сметки и дали всички плащания са във файла.`, id: 'каса с минус' });
 	const open = book.units.filter((u) => u.opening);
+	// Честа грешка: в началото е писано колко има в касата сега (RG-161).
+	const carried = open.reduce((s, u) => s + u.opening, 0) + (book.settings.fund.opening ?? 0);
+	if (open.length >= 3 && (book.expenses.length || book.payments.length) && Math.abs(book.settings.openingCash - carried) > 100)
+		out.push({
+			level: 'warn',
+			sheet: '',
+			text: `Парите в касата в началото са ${formatEur(book.settings.openingCash)}, а пренесеното по имотите прави общо ${formatEur(carried)}. Обикновено са равни. Да не сте писали колко има сега, вместо колко е имало преди ${monthLabel(book.settings.startMonth)}?`,
+			id: 'начална каса'
+		});
 	const usual = median(open.map((u) => Math.abs(u.opening)));
 	if (open.length >= 5) for (const u of open) if (Math.abs(u.opening) > usual * MUCH && Math.abs(u.opening) > 10000) add(v.byId.get(u.id), `${u.opening < 0 ? 'Дължи' : 'Платил е напред'} ${formatEur(Math.abs(u.opening))} отпреди, много повече от другите.`);
 	for (const c of book.categories) {

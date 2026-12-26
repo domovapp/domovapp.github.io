@@ -7,6 +7,7 @@
 
 webkit е машината на Safari в iPhone и iPad. В GitHub се пуска при всяко качване (.github/workflows/screens.yml).
 """
+import json
 import os
 import sys
 from pathlib import Path
@@ -142,6 +143,49 @@ with sync_playwright() as p:
         a.get_by_role('button', name='Продължи', exact=True).click()
         stage('изграждане')
         a.get_by_role('button', name='Друг файл').click()
+    # Вход, внесен без етажи, с гаражи, паркоместа и мазета, записани на етаж 1 (RG-157…RG-160)
+    unit = lambda n, kind='apartment': {'id': f'u{n}', 'entranceId': 'e', 'number': str(n), 'kind': kind, 'floor': 1, 'residents': 1, 'kidsUnder6': 0, 'pets': 0, 'occupancy': 'occupied', 'participates': kind == 'apartment', 'opening': -500 if n == 7 else 0}
+    ops = [{'t': 'init', 'settings': {'name': 'Измислен вход 23', 'startMonth': '2026-01', 'openingCash': 0, 'fund': {'method': 'off', 'amount': 0}, 'minWage': {}}},
+           {'t': 'put', 'c': 'buildings', 'r': {'id': 'b', 'name': 'Б'}}, {'t': 'put', 'c': 'entrances', 'r': {'id': 'e', 'buildingId': 'b', 'name': 'А'}}, {'t': 'put', 'c': 'categories', 'r': {'id': 'g', 'name': 'Ток гаражи', 'method': 'equal', 'onlyKinds': ['garage']}},
+           *[{'t': 'put', 'c': 'units', 'r': unit(n)} for n in range(1, 30)], *[{'t': 'put', 'c': 'units', 'r': unit(f'{x}{n}', k)} for x, k in (('С', 'storage'), ('П', 'parking'), ('Г', 'garage')) for n in range(1, 13)],
+           *[{'t': 'put', 'c': 'expenses', 'r': {'id': f'x{m}', 'month': f'2026-{m:02d}', 'categoryId': 'g', 'amount': 100, 'scope': {'level': 'all'}, 'paid': {'from': 'cash'}}} for m in range(1, 13)]]
+    body = json.dumps({'format': 'domovapp', 'version': 12, 'exportedAt': '2026-12-02T10:00:00.000Z', 'book': {'id': 'ploska', 'name': 'Измислен вход 23', 'people': {}, 'entries': [{'n': n + 1, 'at': '2026-12-01T10:00:00.000Z', 'text': 'x', 'op': op} for n, op in enumerate(ops)]}})
+    a.set_viewport_size({'width': 1440, 'height': 900})
+    a.goto(URL + '/start?all')
+    a.locator('input[type=file]').first.set_input_files({'name': 'x.json', 'mimeType': 'application/json', 'buffer': body.encode()})
+    a.get_by_role('button', name='Възстанови и отвори').click()
+    a.wait_for_url('**/app')
+    a.locator('.facade').wait_for()
+    top = lambda no: a.locator('.win', has=a.get_by_text(no, exact=True)).first.bounding_box()['y']
+    ground = a.locator('.ground').bounding_box()['y']
+    ok('RG-157: ап. 1 е най-долу, а ап. 29 — най-горе', top('29') < top('13') < top('1') < ground, (top('29'), top('13'), top('1'), ground))
+    ok('RG-157: под земята са гаражите, паркоместата и мазетата, в този ред', ground < top('Г1') < top('П1') < top('С1') and a.locator('.lname').all_inner_texts() == ['Гаражи', 'Паркоместа', 'Мазета'], a.locator('.lname').all_inner_texts())
+    ok('RG-160: дванайсет еднакви бележки са една', a.locator('.notice.warn li').count() == 1 and 'януари–декември 2026' in a.locator('.notice.warn li').inner_text(), a.locator('.notice.warn').all_inner_texts())
+    a.get_by_role('button', name='Подреди по етажи').click()
+    a.get_by_label('Колко етажа има?').fill('6')
+    for n, x in zip((6, 5, 4, 3, 2, 1), (2, 5, 6, 6, 7, 3)):
+        a.locator('.plan .floors label', has_text=f'ет. {n}').locator('input').fill(str(x))
+    a.get_by_role('button', name='Подреди', exact=True).click()
+    a.locator('.plan').wait_for(state='detached')
+    ok('RG-159: етажите се подреждат от таблото, а гаражите не мърдат', rows() == [2, 5, 6, 6, 7, 3] and a.locator('.level').count() == 3 and a.get_by_text('етажите не са въведени').count() == 0, rows())
+    for name, (w, h, font) in SIZES.items():
+        a.set_viewport_size({'width': w, 'height': h})
+        a.goto(URL + '/app')
+        a.locator('.facade').wait_for()
+        if font != 100:
+            a.add_style_tag(content=f':root {{ font-size: {font}% }}')
+        bad = a.evaluate(CHECK)
+        ok(f'{name} {w}: сграда с подземие', not bad, bad)
+        if (w, font) == (390, 100):
+            two = [a.locator('.floor').nth(n).locator('.win').evaluate_all('l => new Set(l.map(e => Math.round(e.getBoundingClientRect().top))).size') for n in range(6)]
+            ok('на телефон всеки етаж е на един ред', two == [1] * 6, two)
+            for theme in ('aqua', 'orange', 'clay', 'green', 'blue', 'pink'):
+                a.evaluate('(x) => (document.documentElement.dataset.theme = x)', theme)
+                a.wait_for_timeout(250)
+                bad = a.evaluate(CONTRAST)
+                ok(f'подземието се чете в цвят {theme}', not bad, bad)
+        if SHOTS:
+            a.screenshot(path=SHOTS / f'{ENGINE}-{w}-{font}-podzemie.png', full_page=True)
     ok('няма грешки в страницата', not errors, errors[:3])
     browser.close()
 

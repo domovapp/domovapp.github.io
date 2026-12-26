@@ -1,6 +1,6 @@
 import { allocate, turnOf } from './allocate.ts';
 import type { Cents } from './money.ts';
-import { lastDayOf, monthOf, monthRange } from './months.ts';
+import { lastDayOf, monthOf, monthRange, monthsText } from './months.ts';
 import { holderOrFirst, holdersOf } from './ops.ts';
 import { CASH_SHARE, type Book, type Category, type Charge, type Expense, type Method, type Month, type OwnerChange, type Scope, type Unit } from './types.ts';
 import { categoryAt, fundAt, sharesAt, unitAt } from './timeline.ts';
@@ -546,25 +546,30 @@ export function checks(book: Book, month?: Month, today: Date = new Date()): Iss
 		const none = fundUnits(book, now).filter((u) => !u.idealPart);
 		if (none.length) issues.push({ text: `Фонд „Ремонт“ се дели по идеални части, а без въведени са ${names(none)}. ${fund.floor ? 'Дотогава плащат законовия минимум.' : 'Делът им се плаща от другите.'}`, missingParts: true });
 	}
+	// Една и съща бележка за много месеци е един ред (RG-160).
+	const seen = new Map<string, { months: Set<Month>; text: (when: string) => string; missingParts?: boolean }>();
+	const note = (id: string, m: Month, text: (when: string) => string, missingParts?: boolean) => void (seen.get(id) ?? seen.set(id, { months: new Set(), text, missingParts }).get(id)!).months.add(m);
 	for (const e of book.expenses.filter((x) => !month || x.month === month)) {
 		const current = cats.get(e.categoryId);
 		const cat = current && categoryAt(current, e.month);
 		if (!cat) {
-			issues.push({ text: `Разход без категория (${e.month}).` });
+			note('без категория', e.month, (when) => `Разход без категория (${when}).`);
 			continue;
 		}
-		if (cat.method === 'none' || (e.paid.from === 'fund' && !book.closures.some((c) => c.month === e.month))) continue;
-		if (cat.method === 'idealParts' && !book.closures.some((c) => c.month === e.month)) {
+		const closed = book.closures.some((c) => c.month === e.month);
+		if (cat.method === 'none' || (e.paid.from === 'fund' && !closed)) continue;
+		if (cat.method === 'idealParts' && !closed) {
 			const all = sharers(book, e, cat).map((x) => x.unit);
 			const none = all.filter((u) => !u.idealPart);
-			if (none.length && none.length < all.length) issues.push({ text: `„${cat.name}“ (${e.month}): без идеални части са ${names(none)}. Делът им се плаща от другите.`, missingParts: true });
+			if (none.length && none.length < all.length) note(`${cat.id}|части|${names(none)}`, e.month, (when) => `„${cat.name}“ (${when}): без идеални части са ${names(none)}. Делът им се плаща от другите.`, true);
 		}
 		const sum = chargesForMonth(book, e.month)
 			.filter((c) => c.expenseId === e.id)
 			.reduce((s, c) => s + c.amount, 0);
-		if (sum === 0) issues.push({ text: `„${cat.name}“ (${e.month}) няма участващи имоти — плаща се само от касата.` });
-		else if (sum !== e.amount) issues.push({ text: `„${cat.name}“ (${e.month}): дяловете не се връзват със сумата.` });
+		if (sum === 0) note(`${cat.id}|никой`, e.month, (when) => `„${cat.name}“ (${when}) няма участващи имоти — плаща се само от касата. Кой я плаща, се избира в „Сметки“ при категориите и правилата.`);
+		else if (sum !== e.amount) note(`${cat.id}|сбор`, e.month, (when) => `„${cat.name}“ (${when}): дяловете не се връзват със сумата.`);
 	}
+	for (const x of seen.values()) issues.push({ text: x.text(monthsText([...x.months])), ...(x.missingParts ? { missingParts: true } : {}) });
 	return issues;
 }
 

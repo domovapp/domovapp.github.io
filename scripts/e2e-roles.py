@@ -134,8 +134,8 @@ try:
         tech.wait_for_url('**/app/units')
         lipa = api(tech, 'GET', 'books')[1][0]['id']
         go(tech, '/app')
-        rows = tech.evaluate("[...document.querySelectorAll('.floor')].map((f) => f.querySelectorAll('.win').length)")
-        ok('фасадата е с етажите, както са въведени', rows == [2, 3, 4, 2, 3], rows)
+        rows = tech.evaluate("[...document.querySelectorAll('.floor, .level')].map((f) => f.querySelectorAll('.win').length)")
+        ok('фасадата е с етажите, както са въведени, а гаражите са под земята', rows == [2, 3, 4, 2, 3] and tech.locator('.under .level.garage .win').count() == 3, rows)
 
         man = invite('upravitel@example.com', 'Управител Измислен', 'manager')
         open_book(man, 'Липа 5')

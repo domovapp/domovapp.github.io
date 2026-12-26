@@ -2,6 +2,7 @@
  * „Преводач“ на чужди таблици (RG-43): справка от друго приложение или своя таблица → листовете на
  * нашия шаблон. Проверките и прегледът после са същите като при шаблона (importer.ts).
  */
+import { usualFloor } from '../core/floors.ts';
 import { accounts, allCharges, chargesForMonth } from '../core/ledger.ts';
 import { formatEur, type Cents } from '../core/money.ts';
 import { monthLabel } from '../core/months.ts';
@@ -275,7 +276,6 @@ function openingInBgn(t: Table): boolean {
 }
 
 /** Етаж на имотите извън жилищните етажи, както в съветника. */
-const GROUND: Partial<Record<UnitKind, number>> = { garage: 0, parking: 0, storage: -1 };
 const LETTER: Partial<Record<UnitKind, string>> = { garage: 'Г', parking: 'П', shop: 'М', storage: 'С', office: 'О', studio: 'Ат' };
 const WORDS: Array<[RegExp, UnitKind]> = [
 	[/^(апартамент|ап|жилище|обект|имот)$/, 'apartment'],
@@ -801,7 +801,7 @@ export function translate(tables: Table[], o: MigrationOptions): Translated {
 		put('Обекти', u.at, {
 			...where(u),
 			Вид: KIND_WORD[u.kind ?? 'apartment'],
-			Етаж: floorOf(g.floor) ?? (u.kind && u.kind in GROUND ? GROUND[u.kind]! : o.perFloor && /^\d+$/.test(u.number) ? Math.ceil(Number(u.number) / o.perFloor) : null),
+			Етаж: floorOf(g.floor) ?? (usualFloor(u.kind ?? 'apartment') < 1 ? usualFloor(u.kind!) : o.perFloor && /^\d+$/.test(u.number) ? Math.ceil(Number(u.number) / o.perFloor) : null),
 			'Площ (м²)': g.area,
 			'Ид. части (%)': g.ideal,
 			Живущи: people,

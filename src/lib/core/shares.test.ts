@@ -193,6 +193,17 @@ describe('животните се броят само където законъ�
 	});
 });
 
+describe('бележките в „Проверки“ (RG-160)', () => {
+	it('една и съща за цяла година е един ред', () => {
+		const k = kit();
+		k.run({ t: 'put', c: 'categories', r: { id: 'gar', name: 'Ток гаражи', method: 'equal', onlyKinds: ['garage'] } });
+		for (let m = 1; m <= 12; m++) k.run({ t: 'put', c: 'expenses', r: { id: `g${m}`, month: `2027-${String(m).padStart(2, '0')}`, categoryId: 'gar', amount: 100, scope: { level: 'all' }, paid: { from: 'cash' } } });
+		const list = checks(k.b).map((x) => x.text);
+		expect(list).toHaveLength(1);
+		expect(list[0]).toContain('„Ток гаражи“ (януари–декември 2027 г.) няма участващи имоти');
+	});
+});
+
 describe('проверка на архив (RG-148)', () => {
 	const closed = (change: (amount: number, unit: string) => number) => {
 		const k = kit();
@@ -208,7 +219,7 @@ describe('проверка на архив (RG-148)', () => {
 		expect(audit(entries)).toEqual(['януари 2027 г.: Ап. 1: 10,00 € вместо 1,00 €; Ап. 2: −8,00 € вместо 1,00 €']);
 	});
 	it('самопроверката хваща дялове, които не правят сметката', () => {
-		expect(checks(closed((a, u) => (u === 'u1' ? 500 : a)).k.b).map((i) => i.text)).toEqual(['„Ток общи части“ (2027-01): дяловете не се връзват със сумата.']);
+		expect(checks(closed((a, u) => (u === 'u1' ? 500 : a)).k.b).map((i) => i.text)).toEqual(['„Ток общи части“ (януари 2027 г.): дяловете не се връзват със сумата.']);
 	});
 	it('презаписано плащане и запис в приключен месец се виждат', () => {
 		const { entries } = closed((a) => a);

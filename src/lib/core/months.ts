@@ -36,3 +36,15 @@ export function isMonth(s: string): boolean {
 export function monthLabel(m: Month): string {
 	return new Date(`${m}-01T12:00:00`).toLocaleDateString('bg-BG', { month: 'long', year: 'numeric' });
 }
+
+/** Месеци с думи, а поредните — като период: „януари–март 2026 г., май 2026 г.“. */
+export function monthsText(list: Month[]): string {
+	const runs: Array<[Month, Month]> = [];
+	for (const m of [...new Set(list)].sort()) {
+		const last = runs.at(-1);
+		if (last && addMonths(last[1], 1) === m) last[1] = m;
+		else runs.push([m, m]);
+	}
+	const name = (m: Month) => new Date(`${m}-01T12:00:00`).toLocaleDateString('bg-BG', { month: 'long' });
+	return runs.map(([a, b]) => (a === b ? monthLabel(a) : a.slice(0, 4) === b.slice(0, 4) ? `${name(a)}–${monthLabel(b)}` : `${monthLabel(a)} – ${monthLabel(b)}`)).join(', ');
+}

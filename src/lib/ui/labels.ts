@@ -1,6 +1,7 @@
 import { cap, entranceName, low, unitDoc, unitFull, unitLabel, unitName } from '../core/names.ts';
 import { formatEur } from '../core/money.ts';
 import { lastDayOf, monthLabel } from '../core/months.ts';
+import type { Op } from '../core/ops.ts';
 import type { Statement } from '../core/report.ts';
 import { fundAt, sharesAt, unitAt, type SharesRule, type UnitState } from '../core/timeline.ts';
 import type { Book, Category, FundMethod, FundSettings, Method, Occupancy, Settings, ShareTo, Unit, UnitKind } from '../core/types.ts';
@@ -138,3 +139,9 @@ export const unitHistory = (u: Unit, categories: Category[]) =>
 
 export const fundText = (f: Pick<FundSettings, 'method' | 'amount' | 'floor'>) => (f.method === 'fixed' ? `${formatEur(f.amount)} на имот на месец` : f.method === 'idealParts' ? `${formatEur(f.amount)} на месец по идеални части${f.floor ? ', не под законовия минимум' : ''}` : FUND[f.method]);
 export const fundHistory = (s: Settings) => (s.fund.past ?? []).map((p) => `преди ${monthLabel(p.before)}: ${fundText(p.was)}, после: ${fundText(fundAt(s, p.before))}`);
+
+/** Записите за имоти, преместени на друг етаж. */
+export function floorItems(book: Book, moved: Unit[]): Array<{ op: Op; text: string }> {
+	const was = new Map(book.units.map((u) => [u.id, u.floor]));
+	return moved.map((r) => ({ op: { t: 'put', c: 'units', r }, text: t.look.moved(unitName(r), was.get(r.id)!, r.floor) }));
+}

@@ -2,6 +2,7 @@
  * Импорт от Excel шаблона (RG-26…RG-31): листове → проверка → операции.
  * Нищо не се записва тук. Всяка операция минава през check(), както при ръчно въвеждане.
  */
+import { usualFloor } from '../core/floors.ts';
 import { checks } from '../core/ledger.ts';
 import { formatEur, type Cents } from '../core/money.ts';
 import { isMonth, monthOf } from '../core/months.ts';
@@ -517,7 +518,8 @@ export function importBook(sheets: Sheet[], today: string, keep?: ReadonlyMap<st
 		const kind = word(KINDS, U, r, 'Вид') ?? 'apartment';
 		const called = unitName({ kind, number });
 		const floor = whole(U, r, 'Етаж', -5, 60);
-		if (r.get('Етаж') === null) noFloor.push(number);
+		// Гаражът, паркомястото и мазето си имат обичайно място; за другите етажът се пита.
+		if (r.get('Етаж') === null && usualFloor(kind) === 1) noFloor.push(number);
 		const people = r.get('Живущи');
 		const peopleUnknown = people !== null && /^\?+$|^не се знае$/i.test(text(people));
 		const residents = peopleUnknown ? undefined : whole(U, r, 'Живущи');
@@ -535,7 +537,7 @@ export function importBook(sheets: Sheet[], today: string, keep?: ReadonlyMap<st
 			entranceId: ent.id,
 			number,
 			kind,
-			floor: floor ?? 1,
+			floor: floor ?? usualFloor(kind),
 			areaM2: area || undefined,
 			residents: residents ?? (occupancy === 'empty' ? 0 : 1),
 			kidsUnder6: kids,

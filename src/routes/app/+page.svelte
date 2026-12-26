@@ -4,6 +4,7 @@
 	import { annualSummary, checks, hasFund, unpaidExpenses, wages, type Status } from '#lib/core/ledger.ts';
 	import { holdersOf } from '#lib/core/ops.ts';
 	import { usedFiles } from '#lib/core/files.ts';
+	import { flat, onFloors } from '#lib/core/floors.ts';
 	import { monthOf } from '#lib/core/months.ts';
 	import { payOn, waiting } from '#lib/core/bank.ts';
 	import { todo } from '#lib/core/assembly.ts';
@@ -11,7 +12,7 @@
 	import { t } from '#lib/texts/index.ts';
 	import { tableYears } from '#lib/core/table.ts';
 	import { fundAt } from '#lib/core/timeline.ts';
-	import { dateBg, entranceName, todayIso, unitName } from '#lib/ui/labels.ts';
+	import { dateBg, entranceName, floorItems, todayIso, unitName } from '#lib/ui/labels.ts';
 	import { day } from '#lib/ui/meet.ts';
 	import { formatEur } from '#lib/core/money.ts';
 	import { store } from '#lib/store/book.svelte.ts';
@@ -20,6 +21,7 @@
 	import { session } from '#lib/store/session.svelte.ts';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
 	import Facade from '#lib/ui/Facade.svelte';
+	import FloorPlan from '#lib/ui/FloorPlan.svelte';
 	import MonthBars from '#lib/ui/MonthBars.svelte';
 	import StatusChips from '#lib/ui/StatusChips.svelte';
 	import UnitTable from '#lib/ui/UnitTable.svelte';
@@ -39,6 +41,10 @@
 		table = t;
 		remember(t ? 'table' : 'facade');
 	}
+	/** Входове без въведени етажи (RG-159): подреждат се направо тук. */
+	const unsorted = $derived(store.canEdit ? book.entrances.filter((e) => entrance === 'all' || e.id === entrance).map((e) => ({ id: e.id, name: book.entrances.length > 1 ? entranceName(e) : '', units: book.units.filter((u) => u.entranceId === e.id) })).filter((x) => flat(x.units)) : []);
+	let sorting = $state<string | null>(null);
+	let sortErr = $state('');
 	const thisYear = $derived(tableYears(book)[0]);
 	const sel = $derived(selected && book.units.some((u) => u.id === selected) ? selected : null);
 	const holders = $derived(holdersOf(book.settings));
@@ -119,6 +125,14 @@
 			<p class="small"><a href={resolve('/app/table')}>Приходи и разходи, други години, печат и Excel</a></p>
 		{:else}
 			<Facade {book} accounts={s.accounts} {filter} {entrance} selected={sel} onselect={(id) => (selected = id)} marked={lateAnnual} />
+			{#each unsorted as e (e.id)}
+				<div class="notice spread"><span>{t.look.flat(onFloors(e.units).length, e.name)}</span>{#if sorting !== e.id}<button class="btn small primary" onclick={() => (sorting = e.id)}>{t.look.arrange}</button>{/if}</div>
+				{#if sorting === e.id}<FloorPlan units={e.units} oncancel={() => (sorting = null)} onsave={async (moved) => {
+					sortErr = moved.length ? ((await store.run(floorItems(book, $state.snapshot(moved)))) ?? '') : '';
+					if (!sortErr) sorting = null;
+				}} />{/if}
+			{/each}
+			{#if sortErr}<p class="notice err">{sortErr}</p>{/if}
 		{/if}
 		{#if lateAnnual.size && !table}<p class="small muted legend"><span class="ldot" aria-hidden="true"></span> Годишната вноска не е внесена след срока</p>{/if}
 	</section>

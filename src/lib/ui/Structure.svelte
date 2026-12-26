@@ -6,7 +6,7 @@
 	import { t } from '../texts/index.ts';
 	import FloorPlan from './FloorPlan.svelte';
 	import FloorsInput from './FloorsInput.svelte';
-	import { cap, entranceName, unitName } from './labels.ts';
+	import { cap, entranceName, floorItems, unitName } from './labels.ts';
 
 	interface Props {
 		book: Book;
@@ -26,8 +26,7 @@
 	let moving = $state<string | null>(null);
 	const inEntrance = (id: string) => book.units.filter((u) => u.entranceId === id);
 	async function saveFloors(next: Unit[]) {
-		const was = new Map(book.units.map((u) => [u.id, u.floor]));
-		if (!next.length || (await put(next.map((u) => ({ op: { t: 'put', c: 'units', r: $state.snapshot(u) } as Op, text: t.look.moved(unitName(u), was.get(u.id)!, u.floor) }))))) moving = null;
+		if (!next.length || (await put(floorItems(book, $state.snapshot(next))))) moving = null;
 	}
 
 	const inside = (b: Building) => book.entrances.filter((e) => e.buildingId === b.id);

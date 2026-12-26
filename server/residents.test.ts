@@ -942,7 +942,13 @@ describe('документи и файлове (RG-82, RG-83)', () => {
 		expect((await a.file('books/es-1/file?f=../../domovapp.db')).status).toBe(404);
 		expect(onDisk()).toEqual([key]);
 		await ops(a, { t: 'del', c: 'docs', id: 'd1' } as Op);
-		expect(onDisk()).toEqual([]);
+		// Изтритият не се сервира и го няма сред живите файлове, но чака keep дни с добавка .gone,
+		// за да може архив от снощи да се върне заедно с документите си (RG-145).
+		expect((await a.file(`books/es-1/file?f=${key}`)).status).toBe(404);
+		expect(onDisk()).toEqual([`${key}.gone`]);
+		// Книга, в която документът пак го има, си връща и файла.
+		expect((await a.post('books', { id: 'es-1', entries: [...(await a.get('books/es-1')).body.entries, { at: today, text: 'Документ', op: { t: 'put', c: 'docs', r: doc } }], replace: true })).status).toBe(200);
+		expect(onDisk()).toEqual([key]);
 	});
 	it('незаписаното качване се маха след ден; копието на второто място пази изтритото още малко', async () => {
 		const a = await manager(false);

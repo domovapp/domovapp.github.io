@@ -67,16 +67,37 @@ export class Files {
 		return existsSync(file) ? file : null;
 	}
 	list = (book: string): string[] => (existsSync(this.dir(book)) ? readdirSync(this.dir(book)).filter((f) => NAME.test(f)) : []);
+	/** Върнат архив пак иска файл, който е бил оттеглен: връща му се името. */
+	revive(book: string, keys: Iterable<string>): void {
+		for (const k of keys) {
+			if (!NAME.test(k)) continue;
+			const file = join(this.dir(book), k);
+			if (!existsSync(file) && existsSync(`${file}.gone`)) renameSync(`${file}.gone`, file);
+		}
+	}
+	/** Записът му е изтрит, но архивът от снощи още го иска: файлът чака keep дни с добавка .gone (RG-145). */
+	retire(book: string, keys: Iterable<string>, now = Date.now()): void {
+		for (const k of keys) {
+			if (!NAME.test(k)) continue;
+			const file = join(this.dir(book), k);
+			if (!existsSync(file)) continue;
+			renameSync(file, `${file}.gone`);
+			utimesSync(`${file}.gone`, new Date(now), new Date(now));
+		}
+	}
 	drop(book: string, keys: Iterable<string>): void {
 		for (const k of keys) if (NAME.test(k)) rmSync(join(this.dir(book), k), { force: true });
 	}
 	/** Маха каченото, което никой не записа: затворен прозорец, отказан запис. */
-	sweep(book: string, used: Set<string>, now = Date.now()): number {
+	sweep(book: string, used: Set<string>, now = Date.now(), keep = 30): number {
 		let n = 0;
 		for (const f of this.list(book)) {
 			if (used.has(f) || now - statSync(join(this.dir(book), f)).mtimeMs < DAY) continue;
 			this.drop(book, [f]);
 			n++;
+		}
+		for (const f of existsSync(this.dir(book)) ? readdirSync(this.dir(book)) : []) {
+			if (f.endsWith('.gone') && now - statSync(join(this.dir(book), f)).mtimeMs > keep * DAY) { rmSync(join(this.dir(book), f)); n++; }
 		}
 		return n;
 	}

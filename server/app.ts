@@ -438,6 +438,8 @@ export function createApp(o: Options) {
 			});
 			cache.delete(id);
 			note(c, 'book', old ? say.log.replaced(h.name) : say.log.created(h.name, h.entries.length), id);
+			// Върнат архив пак иска документите си: оттеглените файлове се връщат на мястото им (RG-145).
+			vault.revive(id, [...usedFiles(replay(h.entries)!).keys()]);
 			// Екранът ги е показал, преди да се отвори; тук остават и ако някой го е прескочил.
 			const odd = audit(h.entries);
 			if (odd.length) note(c, 'book', say.log.odd(odd.join(' | ').slice(0, 1500)), id);
@@ -501,7 +503,7 @@ export function createApp(o: Options) {
 			social.announce(id, start, book, added.map((e) => e.op));
 			// Файл, който вече не е към нищо, се трие наистина.
 			const still = usedFiles(book);
-			vault.drop(id, [...usedFiles(start).keys()].filter((k) => !still.has(k)));
+			vault.retire(id, [...usedFiles(start).keys()].filter((k) => !still.has(k)));
 			return { rev: row.rev + 1, name: book.settings.name, updatedAt: at, people, added: [...missed, ...added.map((e) => ({ ...e, who: user.name }))] };
 		},
 		/** Файловете: качват се преди записа, който ги ползва; ненужните се махат през нощта. */
@@ -518,6 +520,8 @@ export function createApp(o: Options) {
 		'GET books/:id/file': (c, id) => {
 			access(c, id);
 			const key = str(c.query.get('f'));
+			// Книгата е върната от архив и пак сочи към оттеглен файл: връща му се името.
+			if (!vault.path(id, key) && usedFiles(bookNow(id).book).has(key)) vault.revive(id, [key]);
 			const path = vault.path(id, key);
 			if (!path) throw new Fail(404, say.noFile);
 			return new FileOut(path, key.split('.')[1], str(c.query.get('n'), 120) || key);
@@ -852,10 +856,13 @@ export function createApp(o: Options) {
 		},
 		archiveOf,
 		/** През нощта ненужните файлове се махат. Нужни са и тези на заменената книга: иначе върнатият архив би бил без документите си. */
-		sweepFiles() {
+		sweepFiles(keep = 30) {
 			for (const id of store.bookIds()) {
 				const old = store.retired(id).flatMap((x) => [...usedFiles(replay(store.entries(x))!).keys()]);
-				vault.sweep(id, new Set([...usedFiles(bookNow(id).book).keys(), ...invoices.files(id).map(fileKey), ...old]));
+				const used = new Set([...usedFiles(bookNow(id).book).keys(), ...invoices.files(id).map(fileKey), ...old]);
+				// Цяла база, върната от архив, също си връща файловете.
+				vault.revive(id, used);
+				vault.sweep(id, used, Date.now(), keep);
 			}
 		},
 		/** Новите файлове на второто място за архива. */

@@ -72,7 +72,7 @@ function codeFile(code: string) {
 	else rmSync(env.CODE_FILE, { force: true });
 }
 
-const night = (force = false) => nightly({ store, backups, keep, extra, sweepFiles: app.sweepFiles, copyFiles: (to) => app.copyFiles(to, keep) }, force);
+const night = (force = false) => nightly({ store, backups, keep, extra, sweepFiles: () => app.sweepFiles(keep), copyFiles: (to) => app.copyFiles(to, keep) }, force);
 
 server.on('error', (e: NodeJS.ErrnoException) => {
 	console.error(e.code === 'EADDRINUSE' ? `Порт ${port} е зает от друга програма. Сменете PORT в настройките.` : e);

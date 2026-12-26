@@ -7,14 +7,23 @@ import { categoryAt, fundAt, sharesAt, unitAt } from './timeline.ts';
 import { MIN_WAGE } from './wage.ts';
 import { low, unitName } from './names.ts';
 
+/**
+ * Чл. 51, ал. 7: животното тежи колкото един обитател само за електрическа енергия, вода,
+ * отопление, почистване на общите части и абонаментно обслужване на асансьора.
+ * Категория без изрично избрано — познава се по името, за да не се променят стари книги там,
+ * където законът и без това иска животното да се брои.
+ */
+const PETS_BY_NAME = /ток|електр|вода|водоснаб|отопл|топл|почист|асансьор/i;
+export const petsCount = (c: Pick<Category, 'name' | 'pets'>): boolean => c.pets ?? PETS_BY_NAME.test(c.name);
+
 /** Тегло на имот по правило (RG-04). 0 значи, че не участва. */
-export function weightOf(unit: Unit, method: Method): number {
+export function weightOf(unit: Unit, method: Method, pets = true): number {
 	switch (method) {
 		case 'equal':
 			return 1;
 		case 'perResident':
 			if (unit.occupancy !== 'occupied') return 1;
-			return Math.max(1, unit.residents - unit.kidsUnder6 + unit.pets);
+			return Math.max(1, unit.residents - unit.kidsUnder6 + (pets ? unit.pets : 0));
 		case 'idealParts':
 			return unit.idealPart && unit.idealPart > 0 ? unit.idealPart : 0;
 		case 'none':
@@ -105,9 +114,17 @@ export function fundCharges(book: Book, month: Month): Charge[] {
 		return units.map((u) => ({ ...base, unitId: u.id, amount, weight: 1, totalWeight: units.length, base: amount * units.length }));
 	}
 	if (method === 'legalMin') {
-		const perUnit = legalMinimum(minWageFor(book, Number(month.slice(0, 4))));
-		if (perUnit <= 0) return [];
-		return units.map((u) => ({ ...base, unitId: u.id, amount: perUnit, weight: 1, totalWeight: units.length, base: perUnit * units.length }));
+		const least = legalMinimum(minWageFor(book, Number(month.slice(0, 4))));
+		if (least <= 0) return [];
+		const equal = () => units.map((u) => ({ ...base, unitId: u.id, amount: least, weight: 1, totalWeight: units.length, base: least * units.length }));
+		// Чл. 50, ал. 2, т. 1: съобразно идеалните части, но не по-малко от 1 % от МРЗ на имот.
+		// Най-малкото законно събиране: по least на имот, разделено по части, после вдигнато до least,
+		// където частта дава по-малко. Без идеални части няма по какво да се дели — остава по равно.
+		const byParts = spread(least * units.length, units.map((unit) => ({ unit, pays: true })), (u) => weightOf(u, 'idealParts'), base).filter((c) => c.unitId !== CASH_SHARE);
+		if (byParts.length !== units.length) return equal();
+		const raised = byParts.map((c) => (c.amount < least ? { ...c, amount: least } : c));
+		const total = raised.reduce((s, c) => s + c.amount, 0);
+		return raised.map((c) => ({ ...c, base: total }));
 	}
 	if (method === 'idealParts' && amount > 0) {
 		// Делът на освободените не се събира от другите, ако не те го поемат: фондът получава по-малко.
@@ -131,7 +148,7 @@ export function chargesForMonth(book: Book, month: Month, withFund = true): Char
 		// Платеното от фонда вече е събрано с вноските за него — не се дели втори път (RG-49).
 		if (cat.method === 'none' || e.paid.from === 'fund') continue;
 		out.push(
-			...spread(e.amount, sharers(book, e, cat), (u) => weightOf(u, cat.method), {
+			...spread(e.amount, sharers(book, e, cat), (u) => weightOf(u, cat.method, petsCount(cat)), {
 				month,
 				source: 'expense',
 				expenseId: e.id,

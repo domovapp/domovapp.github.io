@@ -1,4 +1,5 @@
 /** Създаване на нова етажна собственост от отговорите в съветника (EF-02). */
+import { petsCount } from './ledger.ts';
 import { evenFloors } from './floors.ts';
 import { newId, type Entry, type Op } from './ops.ts';
 import type { Category, Settings, Unit, UnitKind } from './types.ts';
@@ -43,20 +44,20 @@ export interface SetupInput {
 }
 
 export const DEFAULT_CATEGORIES: Array<Omit<Category, 'id'>> = [
-	{ name: 'Ток общи части', method: 'equal' },
-	{ name: 'Ток асансьор', method: 'equal' },
-	{ name: 'Поддръжка на асансьора', method: 'equal' },
-	{ name: 'Почистване', method: 'perResident' },
+	{ name: 'Ток общи части', method: 'equal', pets: true },
+	{ name: 'Ток асансьор', method: 'equal', pets: true },
+	{ name: 'Поддръжка на асансьора', method: 'equal', pets: true },
+	{ name: 'Почистване', method: 'perResident', pets: true },
 	{ name: 'Ремонти', method: 'idealParts' },
-	{ name: 'Други', method: 'equal' }
+	{ name: 'Други', method: 'equal', pets: false }
 ];
 
 /** Видове, които обичайно участват в поддръжката. Другите се избират при настройката. */
 export const LIVING_KINDS: UnitKind[] = ['apartment', 'shop', 'office', 'studio'];
 
-/** Правилото по закона (ЗУЕС): поддръжката на човек (чл. 51), ремонтите по идеални части (чл. 48). */
+/** Правилото по закона (ЗУЕС): поддръжката на човек (чл. 51), ремонтите по идеални части (чл. 48), животните само за петте разхода по чл. 51, ал. 7. */
 export function lawful(c: Omit<Category, 'id'>): Omit<Category, 'id'> {
-	return { ...c, method: c.method === 'idealParts' ? 'idealParts' : 'perResident', exceptFloors: undefined, decision: undefined };
+	return { ...c, method: c.method === 'idealParts' ? 'idealParts' : 'perResident', pets: petsCount(c), exceptFloors: undefined, decision: undefined };
 }
 
 export function newUnit(entranceId: string, number: string, floor: number, kind: UnitKind = 'apartment'): Unit {

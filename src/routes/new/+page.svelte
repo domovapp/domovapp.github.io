@@ -262,7 +262,7 @@
 		<section class="card stack">
 			<h2>5. Фонд „Ремонт“</h2>
 			{#each Object.entries(FUND) as [id, label] (id)}
-				<label class="check"><input type="radio" name="fund" value={id} bind:group={fundMethod} /> {label}{id === 'legalMin' ? ` (${formatEur(legalMinimum(MIN_WAGE[year]))} на месец за ${year})` : ''}</label>
+				<label class="check"><input type="radio" name="fund" value={id} bind:group={fundMethod} /> {label}{id === 'legalMin' ? ` (${formatEur(legalMinimum(MIN_WAGE[year]))} на имот най-малко, за ${year})` : ''}</label>
 			{/each}
 			{#if fundMethod === 'fixed'}
 				<label class="field w-200">Сума на имот на месец (€)<input inputmode="decimal" bind:value={fundAmount} placeholder="6,20" /></label>

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { dropOps, fixOps, unlock } from './fix.ts';
-import { accounts, cashByHolder, cashOnHand, cashOwners, chargesForMonth, chargesNow, fundIsSeparate, splitForOwner } from './ledger.ts';
+import { petsCount, accounts, cashByHolder, cashOnHand, cashOwners, chargesForMonth, chargesNow, fundIsSeparate, splitForOwner } from './ledger.ts';
 import { lastDayOf, monthRange } from './months.ts';
 import { apply, check, isClosed, nextReceipt, portable, replay, type Entry, type Op } from './ops.ts';
 import { monthReport } from './report.ts';
@@ -42,7 +42,8 @@ function exact(book: Book, e: Expense) {
 		if (cat.onlyKinds?.length && !cat.onlyKinds.includes(u.kind)) continue;
 		const out = !!u.excludedFrom?.includes(cat.id) || !!cat.exceptFloors?.includes(u.floor);
 		if ((out && to.excluded === 'others') || (u.exempt && to.exempt === 'others')) continue;
-		const people = u.occupancy === 'occupied' ? Math.max(1, u.residents - u.kidsUnder6 + u.pets) : 1;
+		// Животното се брои само за разходите по чл. 51, ал. 7 — както в ledger.ts.
+		const people = u.occupancy === 'occupied' ? Math.max(1, u.residents - u.kidsUnder6 + (petsCount(cat) ? u.pets : 0)) : 1;
 		const weight = cat.method === 'equal' ? 1 : cat.method === 'idealParts' ? (u.idealPart ?? 0) : people;
 		if (!weight) continue;
 		sum += weight;

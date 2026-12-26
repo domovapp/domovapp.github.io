@@ -35,9 +35,9 @@ export const OCCUPANCY: Record<Occupancy, string> = {
 
 export const FUND: Record<FundMethod, string> = {
 	off: 'Без фонд „Ремонт“',
-	fixed: 'Фиксирана сума на имот на месец',
+	fixed: 'Фиксирана сума на имот на месец (решение на общото събрание по чл. 51, ал. 9)',
 	idealParts: 'Обща сума на месец, по идеални части',
-	legalMin: 'Законовият минимум: 1% от минималната заплата на имот'
+	legalMin: 'Законовият минимум по чл. 50, ал. 2, т. 1: по идеални части, но не по-малко от 1 % от минималната заплата на имот'
 };
 
 export const COLLECT: Record<'included' | 'separate', string> = {

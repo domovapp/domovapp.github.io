@@ -122,6 +122,24 @@ describe('разпределение (RG-03…RG-06)', () => {
 	});
 });
 
+describe('животни (чл. 51, ал. 7)', () => {
+	it('животното се брои за почистването, но не и за „Други“', () => {
+		const b = tiny();
+		b.units = b.units.map((u) => (u.number === '2' ? { ...u, pets: 2 } : u));
+		// „Други“ се дели на човек по решение на събранието, но животните не се броят за него.
+		b.categories = b.categories.map((c) => (c.name === 'Други' ? { ...c, method: 'perResident' as const } : c));
+		b.expenses = [expense(b, 'Почистване', 7000), expense(b, 'Други', 5000)];
+		const by = (name: string) => chargesForMonth(b, '2026-12').filter((c) => c.categoryId === catId(b, name)).map((c) => c.amount);
+		// Тежести 1 / 3 + 2 животни / 1 — празният имот тежи 1, освободеният не плаща.
+		expect(by('Почистване')).toEqual([1000, 5000, 1000]);
+		// Тежести 1 / 3 / 1: същите пари, но без животните.
+		expect(by('Други')).toEqual([1000, 3000, 1000]);
+		// Изрично включено животно се брои и за него.
+		b.categories = b.categories.map((c) => (c.name === 'Други' ? { ...c, pets: true } : c));
+		expect(by('Други')).toEqual([714, 3572, 714]);
+	});
+});
+
 describe('фонд „Ремонт“ (RG-07)', () => {
 	it('фиксирана сума на имот, без освободения', () => {
 		const b = tiny({ method: 'fixed', amount: 500 });
@@ -134,6 +152,23 @@ describe('фонд „Ремонт“ (RG-07)', () => {
 		const f = chargesForMonth(b, '2026-12').filter((c) => c.source === 'fund');
 		// 1% от 620,20 € е 6,202 € — закръгля се нагоре, защото законът казва „не по-малко от“.
 		expect(f[0].amount).toBe(621);
+	});
+	it('законовият минимум се дели по идеални части, но никой не плаща по-малко от него (чл. 50, ал. 2, т. 1)', () => {
+		const b = tiny({ method: 'legalMin', amount: 0 });
+		b.units = b.units.map((u, i) => ({ ...u, idealPart: [50, 30, 20, 10][i] }));
+		const f = chargesForMonth(b, '2026-12').filter((c) => c.source === 'fund');
+		// Най-малката законна вноска е по 6,21 € на имот, или 18,63 € за тримата; разделени
+		// по 50/30/20 дават 9,31 / 5,59 / 3,73 €, а последните две се вдигат до 6,21 €.
+		expect(f.map((c) => c.amount)).toEqual([931, 621, 621]);
+		expect(f.every((c) => c.amount >= 621)).toBe(true);
+		// Освободеният имот (четвъртият) пак не плаща.
+		expect(f).toHaveLength(3);
+	});
+	it('без идеални части законовият минимум остава по равно', () => {
+		const b = tiny({ method: 'legalMin', amount: 0 });
+		b.units = b.units.map((u, i) => ({ ...u, idealPart: i === 0 ? 50 : undefined }));
+		const f = chargesForMonth(b, '2026-12').filter((c) => c.source === 'fund');
+		expect(f.map((c) => c.amount)).toEqual([621, 621, 621]);
 	});
 	it('по идеални части', () => {
 		const b = tiny({ method: 'idealParts', amount: 1000 });

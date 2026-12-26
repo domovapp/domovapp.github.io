@@ -377,7 +377,8 @@ export function residents(k: Kit) {
 		if (k.bookNow(id).book.issues.filter((i) => i.from === u.id && i.date === today).length >= ISSUES_A_DAY) throw fail(429, say.tooMany);
 	};
 	/** ПИН не стига за човек, който вижда данните на всички: той влиза с имейл и парола. */
-	const isStrong = (u: User) => !!u.admin || store.managesAny(u.id);
+	/** Вижда данните на всички: Администратор, домоуправител, заместник или контрольор. */
+	const isStrong = (u: User) => !!u.admin || store.seesAny(u.id);
 	const strong = (u: User) => {
 		if (isStrong(u)) throw fail(403, say.managerLogin);
 	};
@@ -718,7 +719,7 @@ export function residents(k: Kit) {
 					return {};
 				}
 				case 'forget':
-					if (u.admin || store.managesAny(u.id)) throw fail(409, say.notManagers);
+					if (isStrong(u)) throw fail(409, say.notManagers);
 					for (const r of store.residentOf(u.id)) store.log('role', say.log.forgot, { book: r.book });
 					store.forget(u.id, say.gone);
 					return {};
@@ -780,7 +781,7 @@ export function residents(k: Kit) {
 			let stopped = 0;
 			store.tx(() => {
 				// Чужд домоуправител не може да изкара от профила им Администратора и другите управители.
-				if (stop) stopped = store.stopDevices(id, notes.flatMap((n) => n.units), (u) => !!u.admin || store.managesAny(u.id));
+				if (stop) stopped = store.stopDevices(id, notes.flatMap((n) => n.units), isStrong);
 				for (const n of notes) store.addUnitCode(id, n.units, n.code.replace('-', ''), temp ? SHOW_MINUTES : CODE_DAYS * 24 * 60, temp);
 			});
 			const units = unitLabels(book, notes.flatMap((n) => n.units));

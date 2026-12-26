@@ -16,6 +16,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from screens import CHECK, catch, children, watch
+OWN = "window.own = (u, o = {}) => fetch(u, { ...o, headers: { 'x-domovapp-format': '99', ...o.headers } })"  # заявка като от приложението
 
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1] else None
@@ -58,11 +59,12 @@ try:
 
         def person(w, h, **k):
             page = browser.new_context(viewport={'width': w, 'height': h}, locale='bg-BG', timezone_id='Europe/Sofia', **k).new_page()
+            page.add_init_script(OWN)
             catch(page, errors)
             return page
 
         a = person(1366, 768)
-        books = lambda: a.evaluate("async () => (await (await fetch('/api/books')).json()).map(b => b.id)")
+        books = lambda: a.evaluate("async () => (await (await own('/api/books')).json()).map(b => b.id)")
         a.goto(URL)
         a.get_by_label('Код от сървъра').fill(setup)
         a.get_by_label('Име', exact=True).fill('Администратор Измислен')
@@ -121,7 +123,7 @@ try:
 
         def names():
             """Номер на записа → „Ап. 5, вх. А“, както в проверката."""
-            raw = a.evaluate("async () => { const id = (await (await fetch('/api/books')).json())[0].id; return (await fetch('/api/books/' + id)).json(); }")
+            raw = a.evaluate("async () => { const id = (await (await own('/api/books')).json())[0].id; return (await own('/api/books/' + id)).json(); }")
             ops = [e['op'] for e in raw.get('entries') or raw['book']['entries']]
             ent = {o['r']['id']: o['r']['name'] for o in ops if o['t'] == 'put' and o['c'] == 'entrances'}
             return {o['r']['id']: (o['r']['number'], ent[o['r']['entranceId']]) for o in ops if o['t'] == 'put' and o['c'] == 'units'}

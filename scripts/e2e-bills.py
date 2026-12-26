@@ -20,6 +20,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from screens import CHECK, SIZES, bring, catch, children, watch
+OWN = "window.own = (u, o = {}) => fetch(u, { ...o, headers: { 'x-domovapp-format': '99', ...o.headers } })"  # заявка като от приложението
 
 ROOT = Path(__file__).resolve().parent.parent
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
@@ -128,6 +129,7 @@ try:
 
         def person(w=390, h=844):
             page = browser.new_context(viewport={'width': w, 'height': h}, locale='bg-BG', timezone_id='Europe/Sofia', accept_downloads=True).new_page()
+            page.add_init_script(OWN)
             catch(page, errors)
             page.on('dialog', lambda d: d.accept())
             return page
@@ -145,7 +147,7 @@ try:
         bring(a)
         a.wait_for_url('**/app')
         a.get_by_text('Във фонд „Ремонт“').wait_for()
-        book = a.evaluate("async () => (await (await fetch('/api/books')).json())[0].id")
+        book = a.evaluate("async () => (await (await own('/api/books')).json())[0].id")
 
         # Без поща екранът води към нея
         a.goto(URL + '/app/expenses')
@@ -190,12 +192,12 @@ try:
 
         # Записва я за месеца и тя чака плащане; съседите виждат фактурата
         month = first.get_by_label('За месец').input_value()
-        before = a.evaluate("async (id) => (await (await fetch('/api/books/' + id)).json()).entries.length", book)
+        before = a.evaluate("async (id) => (await (await own('/api/books/' + id)).json()).entries.length", book)
         first.get_by_role('button', name='Запиши сметката').click()
         card.get_by_text('Записана: Поддръжка на асансьора').wait_for()
         ok('списъкът е празен', card.locator('article').count() == 0)
         a.get_by_role('heading', name=re.compile('Чака плащане')).wait_for()
-        entries = a.evaluate("async (id) => (await (await fetch('/api/books/' + id)).json()).entries", book)[before:]
+        entries = a.evaluate("async (id) => (await (await own('/api/books/' + id)).json()).entries", book)[before:]
         x = next(e['op']['r'] for e in entries if e['op'].get('c') == 'expenses')
         d = next(e['op']['r'] for e in entries if e['op'].get('c') == 'docs')
         ok('в книгата: сума, номер, месец, неплатена', (x['amount'], x['doc'], x['month'], x.get('unpaid')) == (5250, '0000001234', month, True), x)
@@ -236,7 +238,7 @@ try:
         card.get_by_role('button', name='Махни').click()
         card.get_by_text('Препращат ли ви доставчиците фактури').wait_for()
         n = len(commands)
-        a.evaluate("async (id) => fetch('/api/books/' + id + '/billcheck', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })", book)
+        a.evaluate("async (id) => own('/api/books/' + id + '/billcheck', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })", book)
         ok('без доставчици пощата не се отваря', len(commands) == n)
         ok('в пощата нищо не е променено', all(re.match(r'LOGIN|EXAMINE|UID SEARCH|UID FETCH \d+ \((RFC822\.SIZE|BODY\.PEEK\[\])\)|LOGOUT', c) for c in commands))
         ok('няма грешки в страницата', not errors, errors[:3])

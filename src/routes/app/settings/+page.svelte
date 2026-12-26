@@ -5,7 +5,7 @@
 	import { formatEur, parseEur } from '#lib/core/money.ts';
 	import { holdersOf, newId } from '#lib/core/ops.ts';
 	import { monthLabel, monthOf } from '#lib/core/months.ts';
-	import { hasFund, wages } from '#lib/core/ledger.ts';
+	import { hasFund, legalMinimum, minWageFor, wages } from '#lib/core/ledger.ts';
 	import { changeFund, changeShares, defaultFrom, diff, firstOpenMonth, FUND_RULE, fundAt, SHARES_RULE, sharesAt, type SharesRule } from '#lib/core/timeline.ts';
 	import type { FundMethod, FundSettings, Holder, Theme, UnitKind } from '#lib/core/types.ts';
 	import { archive } from '#lib/store/archive.svelte.ts';
@@ -39,6 +39,8 @@
 	let fund0 = fundAt(store.book!.settings, defaultFrom(store.book!, monthOf(new Date())));
 	let fundMethod = $state<FundMethod>(fund0.method);
 	let fundAmount = $state(eurInput(fund0.amount));
+	let fundFloor = $state(!!fund0.floor);
+	const least = $derived(legalMinimum(minWageFor(book, Number((from || monthOf(new Date())).slice(0, 4)))));
 	let collect = $state(store.book!.settings.fund.collect ?? 'included');
 	let fundOpening = $state(eurInput(store.book!.settings.fund.opening ?? 0));
 	let fundKinds = $state<UnitKind[] | undefined>(fund0.onlyKinds);
@@ -121,7 +123,7 @@
 		} catch (x) {
 			return (err = (x as Error).message);
 		}
-		const rule = { method: fundMethod, amount, onlyKinds: $state.snapshot(fundKinds) };
+		const rule = { method: fundMethod, amount, onlyKinds: $state.snapshot(fundKinds), floor: fundMethod === 'idealParts' && fundFloor ? (true as const) : undefined };
 		const month = from > firstOpenMonth(book) ? from : firstOpenMonth(book);
 		const changed = diff(fund0, { ...fund0, ...rule }, FUND_RULE);
 		const fund: FundSettings = { ...changeFund($state.snapshot(book.settings.fund) as FundSettings, changed, month, book.settings.startMonth), collect, opening: opening || undefined };
@@ -129,7 +131,7 @@
 		const res = await store.run([
 			{
 				op: { t: 'settings', settings: { name: name.trim() || book.settings.name, address: address.trim() || undefined, openingCash: cash, fund, ...(startMonth !== book.settings.startMonth ? { startMonth } : {}) } },
-				text: `Настройки: ${FUND[fundMethod]}${fundMethod === 'off' ? '' : collect === 'separate' ? ', отделно' : ', включен'}${amount ? ` ${formatEur(amount)}` : ''}${since}, каса при старта ${formatEur(cash)}${startMonth !== book.settings.startMonth ? `, ${low(t.fix.start)} ${monthLabel(startMonth)}` : ''}`
+				text: `Настройки: ${FUND[fundMethod]}${rule.floor ? ', не под законовия минимум' : ''}${fundMethod === 'off' ? '' : collect === 'separate' ? ', отделно' : ', включен'}${amount ? ` ${formatEur(amount)}` : ''}${since}, каса при старта ${formatEur(cash)}${startMonth !== book.settings.startMonth ? `, ${low(t.fix.start)} ${monthLabel(startMonth)}` : ''}`
 			}
 		]);
 		if (res) return (err = res);
@@ -237,7 +239,9 @@
 		{/each}
 		{#if fundMethod === 'fixed' || fundMethod === 'idealParts'}
 			<label class="field narrow">{fundMethod === 'fixed' ? 'Сума на имот на месец (€)' : 'Обща сума на месец (€)'}<input inputmode="decimal" bind:value={fundAmount} /></label>
+			{#if fundMethod === 'idealParts'}<label class="check"><input type="checkbox" bind:checked={fundFloor} /> {t.law.floor(formatEur(least))}</label>{/if}
 		{/if}
+		<p class="muted small">{t.law.fund}</p>
 		{#if from !== book.settings.startMonth || book.settings.startMonth < monthOf(new Date())}<label class="field narrow">Начинът и сумата важат от<input type="month" bind:value={from} min={firstOpenMonth(book)} /></label>{/if}
 		{#if book.settings.fund.past?.length}<ul class="small muted">{#each fundHistory(book.settings) as h (h)}<li>{h}</li>{/each}</ul>{/if}
 		{#if fundMethod !== 'off'}

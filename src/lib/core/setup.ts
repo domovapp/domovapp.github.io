@@ -56,8 +56,11 @@ export const LIVING_KINDS: UnitKind[] = ['apartment', 'shop', 'office', 'studio'
 
 /** Правилото по закона (ЗУЕС): поддръжката на човек (чл. 51), ремонтите по идеални части (чл. 48). */
 export function lawful(c: Omit<Category, 'id'>): Omit<Category, 'id'> {
-	return { ...c, method: c.method === 'idealParts' ? 'idealParts' : 'perResident', exceptFloors: undefined, decision: undefined };
+	const method = c.method === 'idealParts' ? 'idealParts' : 'perResident';
+	return { ...c, method, exceptFloors: undefined, decision: undefined, noPets: method === 'perResident' && !petsPay(c.name) ? true : undefined };
 }
+/** За какво се плаща и за животните: ток, вода, отопление, чистене и абонамент за асансьора (чл. 51, ал. 7). */
+export const petsPay = (name: string): boolean => /ток|електр|осветл|вод[аоен]|отопл|парно|чист|хигиен|асансь/i.test(name);
 
 export function newUnit(entranceId: string, number: string, floor: number, kind: UnitKind = 'apartment'): Unit {
 	return {

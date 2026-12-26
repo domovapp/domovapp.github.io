@@ -61,6 +61,11 @@ describe('шаблонът (RG-26)', () => {
 		expect(texts(book({ Плащания: who.flatMap((h, i) => col('Начин').map((m, j) => [{ date: `2026-10-0${i * 2 + j + 1}` }, null, null, 1, 5, null, null, m, h])) }, { 'Има касиер': 'Да' }))).toEqual([]);
 		expect(texts(book({ Разходи: col('Кой плати').map((p) => ['2026-10', 'Други', 5, null, null, null, null, p, p === 'Съсед' ? 1 : null]) }))).toEqual([]);
 	});
+	it('фонд по идеални части с долна граница (RG-149)', () => {
+		const fund = (f: string) => book({}, { 'Фонд „Ремонт“': f, 'Сума за фонда на месец': 3 }).book!.settings.fund;
+		expect(fund('По идеални части, не под минимума')).toMatchObject({ method: 'idealParts', amount: 300, floor: true });
+		expect(fund('Обща сума по идеални части').floor).toBeUndefined();
+	});
 	it('категориите в празния шаблон са обичайните на Domovapp', () => {
 		const rows = file('domovapp-shablon.xlsx').find((s) => s.name === 'Категории')!.rows.slice(2);
 		expect(rows.map((r) => r[0])).toEqual(DEFAULT_CATEGORIES.map((c) => c.name));

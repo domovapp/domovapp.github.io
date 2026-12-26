@@ -74,6 +74,7 @@
 
 	// ── Фонд, пари, вноски ──
 	const FUND_WORD = { off: 'Без фонд', fixed: 'Фиксирана сума на имот', idealParts: 'Обща сума по идеални части', legalMin: 'Законовият минимум' };
+	const FLOOR_WORD = 'По идеални части, не под минимума';
 	const COLLECT_WORD = { included: 'Включен във вноската', separate: 'Отделно' };
 	const SHARE_WORD = { others: 'От останалите', cash: 'От касата' };
 	const fund = $derived(st?.fund.method ?? 'off');
@@ -176,12 +177,14 @@
 	{#each Object.entries(FUND) as [k, l] (k)}
 		<label class="check"><input type="radio" name="{id}-fund" checked={fund === k} onchange={() => put('Фонд „Ремонт“', FUND_WORD[k as keyof typeof FUND_WORD])} /> {l}{k === 'legalMin' ? ` (${formatEur(legalMinimum(MIN_WAGE[year]))} на месец за ${year})` : ''}</label>
 	{/each}
+	<p class="muted small">{t.law.fund}</p>
 	{#if fund !== 'off'}
 		<div class="fields">
 			{#if fund === 'fixed' || fund === 'idealParts'}<Cell field={cell(fund === 'fixed' ? 'На имот на месец (€)' : 'Общо на месец (€)', 'money', 'Сума за фонда на месец')} of={t.review.fund} onset={(d) => r.change(d)} />{/if}
 			<Cell field={cell('Вече събрано (€)', 'money', 'Събрано във фонда в началото')} of={t.review.fund} onset={(d) => r.change(d)} />
 			<label class="field">Как се събира<select class="inp" value={st?.fund.collect ?? 'included'} onchange={(e) => put('Фондът се събира', COLLECT_WORD[e.currentTarget.value as keyof typeof COLLECT_WORD])}>{#each Object.entries(COLLECT) as [k, l] (k)}<option value={k}>{l}</option>{/each}</select></label>
 		</div>
+		{#if fund === 'idealParts'}<label class="check"><input type="checkbox" checked={!!st?.fund.floor} onchange={(e) => put('Фонд „Ремонт“', e.currentTarget.checked ? FLOOR_WORD : FUND_WORD.idealParts)} /> {t.law.floor(formatEur(legalMinimum(MIN_WAGE[year])))}</label>{/if}
 		{#if kinds.length > 1}<div class="row"><span class="muted small">Плащат го:</span><KindPicker {kinds} bind:value={() => kindsOf(field(v, 'Кои имоти плащат фонда')), (k) => put('Кои имоти плащат фонда', kindsCell(k))} label="Кои имоти плащат фонда" /></div>{/if}
 	{/if}
 </section>

@@ -33,6 +33,7 @@ vite.config.ts.timestamp-*
 !/static/shablon/domovapp-shablon.xlsx
 !/static/shablon/domovapp-primer-popalnen.xlsx
 __pycache__/
+*.whl
 
 # Инсталаторите се сглобяват в GitHub
 /out/

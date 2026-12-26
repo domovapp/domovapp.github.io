@@ -22,6 +22,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from screens import bring, catch
+OWN = "window.own = (u, o = {}) => fetch(u, { ...o, headers: { 'x-domovapp-format': '99', ...o.headers } })"  # заявка като от приложението
 
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -61,6 +62,7 @@ try:
         errors = []
         one = ctx()
         a = one.new_page()
+        a.add_init_script(OWN)
         catch(a, errors)
 
         a.goto(URL + '/app')
@@ -84,12 +86,12 @@ try:
         bring(a)
         a.wait_for_url('**/app')
         a.get_by_text('Във фонд „Ремонт“').wait_for()
-        ok('книгата е на сървъра, а не в браузъра', a.evaluate("async () => (await indexedDB.databases()).length") == 0 and a.evaluate("async () => (await (await fetch('/api/books')).json()).length") == 1)
+        ok('книгата е на сървъра, а не в браузъра', a.evaluate("async () => (await indexedDB.databases()).length") == 0 and a.evaluate("async () => (await (await own('/api/books')).json()).length") == 1)
         ok('няма напомняне за архив в браузъра', a.get_by_text('Данните са само в този браузър').count() == 0)
         shot(a, '2-tablo')
 
         # Внасяне в създадена сграда: не прави втора (RG-104)
-        books = "async () => (await (await fetch('/api/books')).json()).map(b => b.name)"
+        books = "async () => (await (await own('/api/books')).json()).map(b => b.name)"
         a.goto(URL + '/import/excel?into=1')
         a.locator('input[type=file]').set_input_files(EXAMPLE)
         a.get_by_role('button', name='Продължи', exact=True).click()
@@ -114,7 +116,7 @@ try:
         ok('щом адресът се появи, кодът излиза сам, с бележка, че е временен', a.get_by_text('Адресът е временен').is_visible())
         shot(a, '2b-kod')
         a.unroute('**/api/session')
-        a.evaluate("async () => { for (const b of await (await fetch('/api/books')).json()) if (b.name === 'На ръка') await fetch('/api/books/' + b.id, { method: 'DELETE' }); }")
+        a.evaluate("async () => { for (const b of await (await own('/api/books')).json()) if (b.name === 'На ръка') await own('/api/books/' + b.id, { method: 'DELETE' }); }")
         a.goto(URL + '/start?all')
         a.get_by_role('button', name='Отвори', exact=True).click()
         a.wait_for_url('**/app')
@@ -133,6 +135,7 @@ try:
 
         two = ctx()
         b = two.new_page()
+        b.add_init_script(OWN)
         catch(b, errors)
         b.goto(link)
         b.get_by_role('heading', name='Здравейте, Мария Домоуправителева').wait_for()
@@ -255,6 +258,7 @@ try:
         link = card.locator('pre').inner_text()
         three = ctx(is_mobile=True, has_touch=True)
         n = three.new_page()
+        n.add_init_script(OWN)
         n.set_viewport_size({'width': 390, 'height': 844})
         catch(n, errors)
         n.goto(link)
@@ -282,10 +286,11 @@ try:
         a.goto(URL + '/start')
         a.get_by_role('button', name='Изход').click()
         a.wait_for_url('**/login')
-        ok('след изход данните ги няма', a.evaluate("async () => (await fetch('/api/books')).status") == 401)
+        ok('след изход данните ги няма', a.evaluate("async () => (await own('/api/books')).status") == 401)
 
         m = ctx()
         c = m.new_page()
+        c.add_init_script(OWN)
         c.set_viewport_size({'width': 380, 'height': 800})
         c.goto(URL + '/login')
         c.get_by_role('button', name='Домоуправител').click()
@@ -314,7 +319,7 @@ try:
     time.sleep(1.5)
     body = json.dumps({'email': 'admin@example.com', 'password': PASS}).encode()
     r = urllib.request.urlopen(urllib.request.Request(URL + '/api/login', body, {'content-type': 'application/json'}))
-    books = json.load(urllib.request.urlopen(urllib.request.Request(URL + '/api/books', headers={'cookie': r.headers['set-cookie'].split(';')[0]})))
+    books = json.load(urllib.request.urlopen(urllib.request.Request(URL + '/api/books', headers={'x-domovapp-format': '99', 'cookie': r.headers['set-cookie'].split(';')[0]})))
     ok('след рестарт книгата е там', len(books) == 1, books)
     link = subprocess.run(['node', '--disable-warning=ExperimentalWarning', 'server/main.ts', 'parola', 'admin@example.com'], cwd=ROOT, env=env, capture_output=True, text=True).stdout
     ok('забравена парола: връзка от командния ред', '/login#' in link, link)

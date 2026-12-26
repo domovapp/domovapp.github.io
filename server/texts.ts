@@ -177,6 +177,7 @@ export const say = {
 		joined: 'Приета покана',
 		opened: (name: string) => `Отворена книга „${name}“`,
 		created: (name: string, n: number) => `Създадена книга „${name}“, ${n} записа`,
+		odd: (what: string) => `В отворения архив има неща, които не се връзват: ${what}`,
 		replaced: (name: string) => `Книгата „${name}“ е заменена от архив. Старата е запазена в папката с архиви.`,
 		deleted: (name: string) => `Изтрита книга „${name}“`,
 		refused: (text: string, why: string) => `${text} — отказано: ${why}`,

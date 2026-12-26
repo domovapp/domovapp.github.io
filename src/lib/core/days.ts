@@ -45,6 +45,8 @@ function movedDays(y: number): Set<string> {
 	}
 	return out;
 }
+/** Празник или почивен ден заради празник в събота или неделя: тогава събрание не се насрочва (чл. 13, ал. 8). */
+export const isDayOff = (d: string): boolean => isHoliday(d) || movedDays(Number(d.slice(0, 4))).has(d);
 export const isWorkday = (d: string): boolean => {
 	const y = Number(d.slice(0, 4));
 	return ![0, 6].includes(weekday(d)) && !isHoliday(d) && !movedDays(y).has(d);

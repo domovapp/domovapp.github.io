@@ -100,10 +100,11 @@ const METHODS = dictionary<Method>([
 	['idealParts', ['По идеални части']],
 	['none', ['Не се разпределя']]
 ]);
-const FUNDS = dictionary<FundMethod>([
+const FUNDS = dictionary<FundMethod | 'floor'>([
 	['off', ['Без фонд']],
 	['fixed', ['Фиксирана сума на имот']],
 	['idealParts', ['Обща сума по идеални части']],
+	['floor', ['По идеални части, не под минимума']],
 	['legalMin', ['Законовият минимум']]
 ]);
 const HOLDERS = dictionary<'main' | 'k'>([
@@ -390,7 +391,8 @@ export function importBook(sheets: Sheet[], today: string, keep?: ReadonlyMap<st
 	if (!startMonth) add('error', S, startCell?.n, startCell ? `„Първи месец“: не разбирам „${text(startCell.c)}“. Пишете го като 2026-12.` : 'Въведете „Първи месец“, например 2026-12.');
 	else if (startMonth > monthOf(today)) add('info', S, startCell?.n, `Първият месец ${startMonth} още не е започнал. Дотогава не се начислява нищо.`);
 
-	const fundMethod = fieldWord(FUNDS, 'Фонд „Ремонт“') ?? 'off';
+	const fundWord = fieldWord(FUNDS, 'Фонд „Ремонт“') ?? 'off';
+	const fundMethod: FundMethod = fundWord === 'floor' ? 'idealParts' : fundWord;
 	const fundAmount = fieldMoney('Сума за фонда на месец') ?? 0;
 	const needsAmount = fundMethod === 'fixed' || fundMethod === 'idealParts';
 	if (needsAmount && fundAmount <= 0) add('error', S, fields.get('Сума за фонда на месец')?.n, 'Въведете „Сума за фонда на месец“.');
@@ -437,7 +439,7 @@ export function importBook(sheets: Sheet[], today: string, keep?: ReadonlyMap<st
 		address: fieldText('Адрес') || undefined,
 		startMonth: startMonth ?? monthOf(today),
 		openingCash: fieldMoney('Пари в касата в началото') ?? 0,
-		fund: fundMethod === 'off' ? { method: 'off', amount: 0 } : { method: fundMethod, amount: needsAmount ? fundAmount : 0, collect, opening: fundOpening || undefined, onlyKinds: fundKinds },
+		fund: fundMethod === 'off' ? { method: 'off', amount: 0 } : { method: fundMethod, amount: needsAmount ? fundAmount : 0, ...(fundWord === 'floor' ? { floor: true as const } : {}), collect, opening: fundOpening || undefined, onlyKinds: fundKinds },
 		minWage: { ...MIN_WAGE },
 		holders: cashier ? [{ id: 'main', name: 'Домоуправител' }, { id: 'k', name: 'Касиер' }] : undefined,
 		openingHolder: cashier ? openingHolder : undefined,

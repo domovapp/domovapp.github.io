@@ -36,6 +36,7 @@
 	let startMonth = $state(monthOf(new Date()));
 	let openingCash = $state('0');
 	let fundMethod = $state<FundMethod>('off');
+	let fundFloor = $state(true);
 	let fundAmount = $state('');
 	let cashier = $state(false);
 	let openingAtCashier = $state(false);
@@ -136,7 +137,7 @@
 				theme: theme === 'aqua' ? undefined : theme,
 				startMonth,
 				openingCash: cash,
-				fund: fundMethod === 'off' ? { method: 'off', amount: 0 } : { method: fundMethod, amount, collect, opening: opening || undefined, onlyKinds: $state.snapshot(fundKinds) },
+				fund: fundMethod === 'off' ? { method: 'off', amount: 0 } : { method: fundMethod, amount, ...(fundMethod === 'idealParts' && fundFloor ? { floor: true as const } : {}), collect, opening: opening || undefined, onlyKinds: $state.snapshot(fundKinds) },
 				minWage: { ...MIN_WAGE },
 				holders,
 				openingHolder: cashier && openingAtCashier ? 'k' : undefined,
@@ -238,7 +239,7 @@
 						{#each rules as r, i (i)}
 							<tr>
 								<td><input class="inp w12" bind:value={r.name} aria-label="Категория" /></td>
-								<td>{#if byLaw}{METHOD[lawful({ name: '', method: r.method }).method]}{:else}<select class="inp" bind:value={r.method} aria-label="Как се дели {r.name}">{#each Object.entries(METHOD) as [k, l] (k)}<option value={k}>{l}</option>{/each}</select>{/if}</td>
+								<td>{#if byLaw}{METHOD[lawful({ name: '', method: r.method }).method]}{r.name.trim() && lawful({ name: r.name, method: r.method }).noPets ? `, ${t.law.noPets}` : ''}{:else}<select class="inp" bind:value={r.method} aria-label="Как се дели {r.name}">{#each Object.entries(METHOD) as [k, l] (k)}<option value={k}>{l}</option>{/each}</select>{/if}</td>
 								{#if kinds.length > 1}<td><KindPicker {kinds} bind:value={r.kinds} label="Кой плаща {r.name}" /></td>{/if}
 								{#if !byLaw}<td><input class="inp w6" bind:value={r.floors} placeholder="напр. 1" aria-label="Етажи, които не плащат {r.name}" /></td>{/if}
 								<td><button type="button" class="btn small" onclick={() => rules.splice(i, 1)}>Махни</button></td>
@@ -249,7 +250,7 @@
 			</div>
 			<div><button type="button" class="btn small" onclick={() => rules.push({ name: '', method: byLaw ? 'perResident' : 'equal', kinds: LIVING_KINDS, floors: '' })}>+ Категория</button></div>
 			{#if byLaw}
-				<p class="muted small">ЗУЕС чл. 51 и чл. 48. Децата под 6 г. не се броят, празен имот е 1 човек. Законът не прави разлика по етажи.</p>
+				<p class="muted small">ЗУЕС чл. 51 и чл. 48. Децата под 6 г. не се броят, празен имот е 1 човек. {t.law.petsHint} Законът не прави разлика по етажи.</p>
 			{:else}
 				<label class="field">Решение на общото събрание (по желание)<input bind:value={decision} placeholder="№ 3 от 12.01.2027" /></label>
 				<p class="muted small">Друг начин на делене иска решение на общото събрание (чл. 51, ал. 9). Пример: токът на асансьора е по равно на имот, без етаж 1.</p>
@@ -268,8 +269,10 @@
 				<label class="field w-200">Сума на имот на месец (€)<input inputmode="decimal" bind:value={fundAmount} placeholder="6,20" /></label>
 			{:else if fundMethod === 'idealParts'}
 				<label class="field w-200">Обща сума на месец (€)<input inputmode="decimal" bind:value={fundAmount} placeholder="150,00" /></label>
+				<label class="check"><input type="checkbox" bind:checked={fundFloor} /> {t.law.floor(formatEur(legalMinimum(MIN_WAGE[year])))}</label>
 				<p class="muted small">Идеалните части на всеки имот се въвеждат в „Имоти“.</p>
 			{/if}
+			<p class="muted small">{t.law.fund}</p>
 			{#if fundMethod !== 'off'}
 				<h3>Как се събира</h3>
 				{#each Object.entries(COLLECT) as [id, label] (id)}

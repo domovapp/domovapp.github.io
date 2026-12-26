@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { demoBook } from '../sample/demo.ts';
 import { attach, detach } from '../store/people.ts';
-import { closeOps, heldOn, itemResult, majority, minutesBy, overProxied, phase, postBy, quorum, reopenOps, sharesNow, todo, warnings } from './assembly.ts';
-import { addDays, easter, hourLater, isHoliday, isWorkday, monthLater, nextWorkday } from './days.ts';
+import { closeOps, heldOn, itemResult, majority, minutesBy, overProxied, phase, postBy, quorum, reopenOps, sharesNow, todo, votable, warnings } from './assembly.ts';
+import { addDays, easter, hourLater, isDayOff, isHoliday, isWorkday, monthLater, nextWorkday } from './days.ts';
 import { apply, check, type Op } from './ops.ts';
 import { residentView } from './resident.ts';
 import type { AgendaItem, Assembly, Attend, Book, Choice, ItemKind } from './types.ts';
@@ -39,6 +39,22 @@ describe('дни и празници', () => {
 		expect(addDays('2027-03-01', -8)).toBe('2027-02-21');
 		expect(hourLater('23:30')).toBe('00:30');
 		expect(['2027-01-19', '2027-01-31', '2027-12-05'].map(monthLater)).toEqual(['2027-02-19', '2027-02-28', '2028-01-05']);
+	});
+});
+
+describe('почивните дни по закон', () => {
+	it('всеки от празниците по чл. 154, ал. 1 от КТ', () => {
+		const fixed = ['01-01', '03-03', '05-01', '05-06', '05-24', '09-06', '09-22', '12-24', '12-25', '12-26'];
+		expect(fixed.filter((d) => isHoliday(`2028-${d}`))).toEqual(fixed);
+		// 2028: Великден е на 16 април.
+		expect(['2028-04-13', '2028-04-14', '2028-04-15', '2028-04-16', '2028-04-17', '2028-04-18'].map(isHoliday)).toEqual([false, true, true, true, true, false]);
+		expect(Array.from({ length: 366 }, (_, i) => addDays('2028-01-01', i)).filter(isHoliday)).toHaveLength(14);
+	});
+	it('и почивният понеделник заради празник не е ден за събрание (чл. 13, ал. 8; RG-152)', () => {
+		expect(isDayOff('2026-12-28')).toBe(true);
+		expect(isDayOff('2026-12-27')).toBe(false);
+		expect(warnings(ten, { ...base, on: '2026-12-28' }, '2026-12-10')).toContain('holiday');
+		expect(warnings(ten, { ...base, on: '2026-12-28', urgent: true }, '2026-12-10')).not.toContain('holiday');
 	});
 });
 
@@ -124,6 +140,33 @@ describe('кворум (RG-93)', () => {
 		expect(check(b, put({ ...base, posted, present: here(0, 1), items: [item('i1', 'usual', { votes: votes('yes', 0, 1) })] }), DAY)).toContain('Няма кворум');
 		expect(check(b, put({ ...base, posted, start: 'next', present: here(0, 1) }), DAY)).toContain('не е започнало');
 		expect(heldOn({ ...base, start: 'next' })).toBe('2027-01-20');
+	});
+	it('въпросите, за които законът не иска кворум, се гласуват и без него (чл. 15, ал. 1; RG-150)', () => {
+		const items = [item('i1', 'usual'), item('i2', 'forgive'), item('i3', 'manager')];
+		const a = { ...base, posted, remote: true, items, present: here(0, 1, 2, 3) };
+		const b = run(ten, DAY, put({ ...a, present: undefined }), put(a));
+		expect(a.items.map((i) => votable(b, a, i))).toEqual([false, true, true]);
+		// 4 от 10 са на събранието и 4 пращат декларация: 80 % от всички — опрощаването е прието.
+		const forgive = { ...items[1], votes: votes('yes', 0, 1, 2, 3), late: votes('yes', 4, 5, 6, 7) };
+		const manager = { ...items[2], votes: votes('yes', 0, 1, 2, 3) };
+		const held = { ...a, items: [items[0], forgive, manager] };
+		expect(itemResult(b, held, forgive)?.passed).toBe(true);
+		expect(itemResult(b, held, manager)?.passed).toBe(false);
+		expect(check(b, put(held), DAY)).toBeNull();
+		// По обикновената точка — не; протоколът се приключва и без нея, но не и без гласове по другите.
+		expect(check(b, put({ ...held, items: [{ ...items[0], votes: votes('yes', 0) }, forgive, manager] }), DAY)).toContain('Няма кворум');
+		const after = '2027-01-26';
+		const done = run(b, after, put(held), ...closeOps(b, held, after));
+		expect(done.rulings.map((r) => r.title)).toEqual(['Въпрос i2']);
+		expect(check(b, closeOps(b, { ...held, items: [items[0], items[1], manager] }, after)[0], after)).toContain('По точка 2 няма гласове');
+		// Само обикновена точка и без кворум: няма какво да се приключи.
+		const only = { ...a, items: [items[0]] };
+		const c = run(ten, DAY, put({ ...only, present: undefined }), put(only));
+		expect(check(c, closeOps(c, only, after)[0], after)).toContain('Няма кворум');
+	});
+	it('при собственик с над 51 % кворумът е 75 % за всичко (чл. 15, ал. 4)', () => {
+		const b = { ...ten, units: ten.units.map((u, i) => (i < 6 ? { ...u, owner: 'x' } : u)) };
+		expect(votable(b, { ...base, posted, items: [item('i1', 'manager')], present: here(...range(6)) }, item('i1', 'manager'))).toBe(false);
 	});
 	it('един човек представлява най-много трима собственици', () => {
 		const by = (n: number, x: Partial<Attend>): Attend => ({ unitId: id(n), how: 'proxy', ...x });

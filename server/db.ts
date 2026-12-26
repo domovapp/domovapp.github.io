@@ -337,6 +337,8 @@ export class Store {
 	/** Кой може да обновява сървъра: казва се на управителите без тези права. */
 	adminNames = () => (this.db.prepare('SELECT name FROM users WHERE admin = 1 AND pass IS NOT NULL ORDER BY created LIMIT 3').all() as Array<{ name: string }>).map((x) => x.name);
 	managesAny = (user: string) => !!this.one(`SELECT 1 FROM members m WHERE user = ? AND role = 'manager' AND ${NOW_IN}`, user);
+	/** Каквато и да е роля: и контрольорът вижда имената и телефоните на всички. */
+	seesAny = (user: string) => !!this.one(`SELECT 1 FROM members m WHERE user = ? AND ${NOW_IN}`, user);
 	members = (book: string) =>
 		this.all<Member>('SELECT m.id, m.user, u.name, u.email, m.role, m.since, m.until, m.expires, u.pass IS NULL pending, u.otp IS NOT NULL second FROM members m JOIN users u ON u.id = m.user WHERE m.book = ? ORDER BY m.until IS NOT NULL, m.id', book);
 	/** expires: последният ден на заместник (RG-88). */

@@ -357,6 +357,30 @@ with sync_playwright() as p:
     a.wait_for_timeout(300)
     ok('А7: фондът за 2027 е 6,60 €', '52,80' in a.inner_text('body'), a.inner_text('body')[:400])
 
+    # Законът: фондът с долна граница и животните по категория (RG-149, RG-151)
+    a.goto(URL + '/new')
+    a.wait_for_timeout(300)
+    a.get_by_label('Име (как я наричате)').fill('Вход по закона')
+    a.get_by_label('До номер').fill('6')
+    a.get_by_label('Етажи', exact=True).fill('3')
+    a.get_by_label('Обща сума на месец, по идеални части').check()
+    ok('RG-149: долната граница е включена и казва колко е', a.get_by_label('Никой имот да не плаща под законовия минимум').is_checked() and '6,60 €' in a.locator('label', has_text='Никой имот да не плаща').inner_text())
+    a.get_by_label('Обща сума на месец (€)').fill('120')
+    shot(a, '7a-po-zakona')
+    a.get_by_role('button', name='Създай (6 имота)').click()
+    a.wait_for_url('**/app/units')
+    st = a.evaluate(DB)
+    ok('RG-149: изборът е записан', st['settings']['fund'].get('floor') is True, st['settings'])
+    a.goto(URL + '/app')
+    a.wait_for_timeout(300)
+    ok('RG-149: без идеални части всеки плаща минимума', '39,60' in a.inner_text('body'), a.inner_text('body')[:400])
+    a.goto(URL + '/app/expenses')
+    a.wait_for_timeout(300)
+    shot(a, '7b-kategorii')
+    a.goto(URL + '/app/settings')
+    a.wait_for_timeout(300)
+    ok('RG-149: в „Настройки“ отметката е същата', a.get_by_label('Никой имот да не плаща под законовия минимум').is_checked())
+
     # А11: без интернет
     a.goto(URL + '/start')
     a.evaluate("Promise.race([navigator.serviceWorker.ready.then(() => 1), new Promise((_, no) => setTimeout(() => no('service worker не се инсталира'), 15000))])")
@@ -565,9 +589,32 @@ with sync_playwright() as p:
     a.get_by_text('Върнати файлове: 2').wait_for()
     a.locator('article .files img').wait_for()
     ok('RG-85: липсващите файлове се връщат от архива', a.locator('article .files img').count() == 1 and a.get_by_text('Липсват').count() == 0)
+    # Подправен архив: в приключен месец дяловете са разместени, а сборът се връзва (RG-148)
+    import json
+
+    def forged(first, second):
+        charge = lambda unit, amount: {'unitId': unit, 'month': '2026-11', 'source': 'expense', 'expenseId': 'x', 'categoryId': 'c', 'amount': amount, 'weight': 1, 'totalWeight': 2, 'base': 2000}
+        unit = lambda n: {'id': f'u{n}', 'entranceId': 'e', 'number': str(n), 'kind': 'apartment', 'floor': 1, 'residents': 1, 'kidsUnder6': 0, 'pets': 0, 'occupancy': 'occupied', 'participates': True, 'opening': 0}
+        ops = [{'t': 'init', 'settings': {'name': 'Чужд архив', 'startMonth': '2026-11', 'openingCash': 0, 'fund': {'method': 'off', 'amount': 0}, 'minWage': {}}},
+               {'t': 'put', 'c': 'buildings', 'r': {'id': 'b', 'name': 'Б'}}, {'t': 'put', 'c': 'entrances', 'r': {'id': 'e', 'buildingId': 'b', 'name': 'А'}},
+               {'t': 'put', 'c': 'categories', 'r': {'id': 'c', 'name': 'Ток', 'method': 'equal'}}, *[{'t': 'put', 'c': 'units', 'r': unit(n)} for n in (1, 2)],
+               {'t': 'put', 'c': 'expenses', 'r': {'id': 'x', 'month': '2026-11', 'categoryId': 'c', 'amount': 2000, 'scope': {'level': 'all'}, 'paid': {'from': 'cash'}}},
+               {'t': 'close', 'month': '2026-11', 'at': '2026-12-01T10:00:00.000Z', 'charges': [charge('u1', first), charge('u2', second)]}]
+        entries = [{'n': n + 1, 'at': '2026-12-01T10:00:00.000Z', 'text': 'x', 'op': op} for n, op in enumerate(ops)]
+        body = json.dumps({'format': 'domovapp', 'version': 11, 'exportedAt': '2026-12-02T10:00:00.000Z', 'book': {'id': 'chuzhd', 'name': 'Чужд архив', 'entries': entries, 'people': {}}})
+        a.goto(URL + '/start?all')
+        a.locator('input[type=file]').first.set_input_files({'name': 'x.json', 'mimeType': 'application/json', 'buffer': body.encode()})
+
+    forged(0, 2000)
+    a.get_by_text('В архива има неща, които не се връзват').wait_for()
+    ok('RG-148: разместените дялове се виждат преди отварянето', 'Ап. 1: 0,00 € вместо 10,00 €; Ап. 2: 20,00 € вместо 10,00 €' in a.locator('.notice.err li').inner_text(), a.locator('.notice.err').inner_text())
+    shot(a, '18-podpraven-arhiv')
+    forged(1000.5, 999.5)
+    ok('RG-148: повреден архив не се приема', a.get_by_text('Архивът е повреден').first.wait_for() is None)
     a.goto(URL + '/start?all')
     a.locator('input[type=file]').first.set_input_files(arch)
     a.get_by_text('2 файла', exact=False).wait_for()
+    ok('RG-148: истинският архив е без забележки', a.locator('.notice.err').count() == 0, a.locator('body').inner_text()[:500])
     a.get_by_role('button', name='Замени и отвори').click()
     a.wait_for_url('**/app')
     a.goto(URL + '/app/documents')

@@ -16,6 +16,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from screens import CHECK, SIZES, catch, children, watch
+OWN = "window.own = (u, o = {}) => fetch(u, { ...o, headers: { 'x-domovapp-format': '99', ...o.headers } })"  # заявка като от приложението
 
 ROOT = Path(__file__).resolve().parent.parent
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
@@ -62,6 +63,7 @@ try:
 
         def person(w=390, h=844, by=None, **k):
             page = (by or browser).new_context(viewport={'width': w, 'height': h}, locale='bg-BG', timezone_id='Europe/Sofia', **k).new_page()
+            page.add_init_script(OWN)
             catch(page, errors)
             page.on('dialog', lambda d: d.accept())
             return page
@@ -88,8 +90,8 @@ try:
         shot(a, 'a1-sazdavane')
         a.get_by_role('button', name=re.compile(r'^Създай \(')).click()
         a.wait_for_url('**/app/units')
-        book = a.evaluate("async () => (await (await fetch('/api/books')).json())[0].id")
-        st = a.evaluate("async (id) => (await (await fetch('/api/books/' + id)).json())", book)
+        book = a.evaluate("async () => (await (await own('/api/books')).json())[0].id")
+        st = a.evaluate("async (id) => (await (await own('/api/books/' + id)).json())", book)
         text = str(st.get('entries') or st['book']['entries'])
         ok('изборът е в сградата, а телефонът не е в историята', "'showDebts': True" in text and '000 555' not in text)
         units = {e['op']['r']['number']: e['op']['r']['id'] for e in (st.get('entries') or st['book']['entries']) if e['op']['t'] == 'put' and e['op']['c'] == 'units'}
@@ -158,11 +160,11 @@ try:
         # Дълг и новина: големият ред и кратките новини
         a.set_viewport_size({'width': 1200, 'height': 900})
         a.evaluate("""async (id) => {
-          const b = await (await fetch('/api/books/' + id)).json();
+          const b = await (await own('/api/books/' + id)).json();
           const cat = b.entries.find(e => e.op.t === 'put' && e.op.c === 'categories').op.r.id;
           const month = new Date().toISOString().slice(0, 7);
           const ops = [{ op: { t: 'put', c: 'expenses', r: { id: 'e-proba', month, categoryId: cat, amount: 35300, scope: { level: 'all' }, paid: { from: 'cash' } } }, text: 'Разход' }, { op: { t: 'put', c: 'posts', r: { id: 'p-proba', date: month + '-01', title: 'Чистим мазето в събота' } }, text: 'Обява' }];
-          const r = await fetch('/api/books/' + id + '/ops', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rev: b.rev, items: ops }) });
+          const r = await own('/api/books/' + id + '/ops', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rev: b.rev, items: ops }) });
           if (!r.ok) throw new Error(await r.text());
         }""", book)
         n.reload()

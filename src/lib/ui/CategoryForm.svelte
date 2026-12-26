@@ -2,6 +2,7 @@
 	import { GROUP_LABEL, guessGroup } from '../core/report.ts';
 	import type { Category, Method, ReportGroup, Unit, UnitKind } from '../core/types.ts';
 	import { floorsText, METHOD, parseFloors, unitName } from './labels.ts';
+	import { t } from '../texts/index.ts';
 	import KindPicker from './KindPicker.svelte';
 
 	interface Props {
@@ -30,7 +31,7 @@
 		if (!except) return (err = 'Етажите се пишат с числа, напр. 1 или 0, 1.');
 		if (some && !c.onlyUnits?.length) return (err = 'Изберете поне един имот.');
 		const snap = $state.snapshot(c);
-		onsave({ ...snap, name: snap.name.trim(), onlyUnits: some ? snap.onlyUnits : undefined, exceptFloors: except.length ? except : undefined, decision: snap.decision?.trim() || undefined });
+		onsave({ ...snap, noPets: snap.method === 'perResident' ? snap.noPets : undefined, name: snap.name.trim(), onlyUnits: some ? snap.onlyUnits : undefined, exceptFloors: except.length ? except : undefined, decision: snap.decision?.trim() || undefined });
 	}
 	function pick(id: string, on: boolean) {
 		c.onlyUnits = on ? [...(c.onlyUnits ?? []), id] : c.onlyUnits?.filter((x) => x !== id);
@@ -47,6 +48,10 @@
 	</div>
 	<div class="row"><span class="muted small">Плащат я:</span><KindPicker {kinds} bind:value={c.onlyKinds} label="Видове имоти за {c.name}" /></div>
 	<label class="check small"><input type="checkbox" bind:checked={some} /> Само избрани имоти</label>
+	{#if c.method === 'perResident'}
+		<label class="check small"><input type="checkbox" bind:checked={() => !c.noPets, (v) => (c.noPets = v ? undefined : true)} /> {t.law.pets}</label>
+		<p class="muted small">{t.law.petsHint}</p>
+	{/if}
 	{#if some}
 		<div class="row units">{#each units as u (u.id)}<label class="check small"><input type="checkbox" checked={c.onlyUnits?.includes(u.id)} onchange={(e) => pick(u.id, e.currentTarget.checked)} /> {unitName(u)}</label>{/each}</div>
 	{/if}

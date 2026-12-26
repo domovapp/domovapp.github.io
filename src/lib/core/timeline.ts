@@ -14,9 +14,9 @@ export interface Past<T> {
 /** Това, което в имота може да е различно по месеци. */
 export const UNIT_STATE = ['residents', 'kidsUnder6', 'pets', 'occupancy', 'participates', 'exempt', 'excludedFrom'] as const;
 export type UnitState = Pick<Unit, (typeof UNIT_STATE)[number]>;
-export const CATEGORY_RULE = ['method', 'onlyKinds', 'onlyUnits', 'exceptFloors', 'decision'] as const;
+export const CATEGORY_RULE = ['method', 'onlyKinds', 'onlyUnits', 'exceptFloors', 'decision', 'noPets'] as const;
 export type CategoryRule = Pick<Category, (typeof CATEGORY_RULE)[number]>;
-export const FUND_RULE = ['method', 'amount', 'onlyKinds'] as const;
+export const FUND_RULE = ['method', 'amount', 'onlyKinds', 'floor'] as const;
 export type FundRule = Pick<FundSettings, (typeof FUND_RULE)[number]>;
 export const SHARES_RULE = ['exempt', 'excluded'] as const;
 export type SharesRule = Pick<SharesSettings, (typeof SHARES_RULE)[number]>;

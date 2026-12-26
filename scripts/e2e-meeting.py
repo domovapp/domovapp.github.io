@@ -121,7 +121,17 @@ with sync_playwright() as p:
         rows.nth(i).get_by_role('button', name='Тук', exact=True).click()
     ok('казва колко липсват до кворум', a.get_by_text('Трябват поне 51 %').count() == 1, a.locator('.bar').inner_text())
     ok('и какво става след час', a.get_by_text('до 20:00 ч. не дойдат').count() == 1)
+    # Без кворум: за избора на домоуправител законът не го иска, за другите точки — да (RG-150)
+    ok('казва по коя точка може да се гласува и без кворум', a.get_by_text('Без кворум може да се гласува само по: точка 2.').count() == 1, a.locator('.bar').inner_text())
     shot('3-bez-kvorum')
+    fits('без кворум')
+    a.get_by_role('button', name='Запази кой е дошъл').click()
+    a.get_by_role('heading', name='Гласуване').wait_for()
+    marks = [x.inner_text().split('\n')[-1] for x in a.locator('details:has(summary strong) > summary').all()]
+    ok('точките без кворум са отбелязани', sum('няма кворум' in x for x in marks) == 2 and 'няма кворум' not in marks[1], marks)
+    ok('списъкът на дошлите остава отворен', rows.first.is_visible())
+    shot('3-glasuvane-bez-kvorum')
+    fits('гласуване без кворум')
     for i in range(3, total - 3):
         if rows.nth(i).get_by_role('button', name='Тук', exact=True).get_attribute('aria-pressed') == 'false':
             rows.nth(i).get_by_role('button', name='Тук', exact=True).click()
@@ -131,7 +141,8 @@ with sync_playwright() as p:
     shot('4-kvorum')
     fits('кой е дошъл')
     a.get_by_role('button', name='Запази кой е дошъл').click()
-    a.get_by_role('heading', name='Гласуване').wait_for()
+    a.locator('summary .badge', has_text='няма кворум').first.wait_for(state='detached')
+    ok('с кворум се гласува по всички точки', a.locator('summary .badge', has_text='няма кворум').count() == 0)
 
     def vote(n, change=None, decision=None):
         d = a.locator('details:has(summary strong)').nth(n - 1)

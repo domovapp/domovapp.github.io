@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { overProxied, pct, quorum, sameOwner, sharesNow } from '../core/assembly.ts';
+	import { overProxied, pct, quorum, sameOwner, sharesNow, votable } from '../core/assembly.ts';
 	import { hourLater, nextWorkday } from '../core/days.ts';
 	import type { Assembly, Attend, Book, Choice } from '../core/types.ts';
 	import { t } from '../texts/index.ts';
@@ -18,6 +18,7 @@
 	const present = $derived(units.filter((u) => here[u.id]).map((u) => $state.snapshot(here[u.id]) as Attend));
 	const q = $derived(quorum(book, { ...a, start, present }));
 	const have = $derived(pct(q.have, q.total));
+	const free = $derived(q.ok ? [] : a.items.flatMap((i, n) => (votable(book, { ...a, start, present }, i) ? [m.item(n + 1).toLowerCase()] : [])));
 	const over = $derived(new Set(overProxied(book, present)));
 	/** Един собственик с няколко имота се отбелязва наведнъж. */
 	function mark(id: string, how: Attend['how']) {
@@ -55,6 +56,7 @@
 	<div class="track" aria-hidden="true"><span style:width="{Math.min(100, have)}%"></span>{#if q.need}<i style:left="{q.need}%"></i>{/if}</div>
 	<p><strong>{m.have(pc(have))}.</strong> {q.ok ? m.enough : q.need ? m.lack(q.need, pc(Math.max(0, q.need - have))) : m.lackAny}</p>
 	{#if !q.ok && q.need === 51 && start === 'first' && present.length}<p class="small">{m.lackHour(hourLater(a.at))}</p>{:else if !q.ok && start === 'hour' && q.need === 26}<p class="small">{m.lackNext(secondDay(a))}</p>{/if}
+	{#if free.length}<p class="small">{m.freeItems(free.join(', '))}</p>{/if}
 </div>
 {#if over.size}<p class="notice err" role="alert">{m.tooMany}</p>{/if}
 <ul>

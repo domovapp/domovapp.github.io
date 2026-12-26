@@ -3,7 +3,7 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { closeOps, heldOn, itemResult, lateBy, minutesBy, pct, phase, postBy, quorum, reopenOps, warnings } from '#lib/core/assembly.ts';
+	import { closeOps, heldOn, itemResult, lateBy, minutesBy, pct, phase, postBy, quorum, reopenOps, votable, warnings } from '#lib/core/assembly.ts';
 	import { monthLater } from '#lib/core/days.ts';
 	import type { Op } from '#lib/core/ops.ts';
 	import type { AgendaItem, Assembly } from '#lib/core/types.ts';
@@ -88,7 +88,9 @@
 		if (await put({ ...plain(x), items: plain(x).items.map((y) => (y.id === i.id ? i : y)) }, m.log.item(n, i.title))) opened = x.items[n]?.id ?? null;
 	}
 	const results = $derived(a ? a.items.map((i) => ({ i, r: itemResult(book, a, i) })) : []);
-	const blank = $derived(results.filter((x) => x.r && !x.r.voted).map((x) => m.item(results.indexOf(x) + 1).toLowerCase()));
+	/** Отваря се първата точка, по която още може да се гласува. */
+	const lead = $derived(results.findIndex((x) => x.r && !x.r.voted && votable(book, a!, x.i)));
+	const blank = $derived(results.filter((x) => x.r && !x.r.voted && votable(book, a!, x.i)).map((x) => m.item(results.indexOf(x) + 1).toLowerCase()));
 	const passed = $derived(results.filter((x) => x.r?.passed));
 
 	let chair = $state('');
@@ -178,12 +180,12 @@
 			<section class="card stack">
 				<h2>{m.steps.votes}</h2>
 				{#if st === 'closed'}<p class="muted small">{heldWhen(a)}. {m.have(pc(pct(quorum(book, a).have, quorum(book, a).total)))}.</p>{/if}
-				{#if quorum(book, a).ok}
+				{#if results.some((x) => votable(book, a, x.i))}
 					{#key round}
 						{#each results as { i, r }, n (i.id)}
-							<details open={opened ? opened === i.id : n === 0 && !r?.voted}>
-								<summary><strong>{n + 1}. {i.title}</strong>{#if r?.voted}<span class={['badge', !r.passed && 'owes']}>{m[r.passed ? 'passed' : 'failed']}</span>{/if}</summary>
-								<div class="body"><MeetVotes {book} {a} item={i} n={n + 1} canEdit={canEdit && st === 'held'} bind:dirty onsave={(x) => item(a, x, n + 1)} /></div>
+							<details open={opened ? opened === i.id : n === lead}>
+								<summary><strong>{n + 1}. {i.title}</strong>{#if r?.voted}<span class={['badge', !r.passed && 'owes']}>{m[r.passed ? 'passed' : 'failed']}</span>{:else if r && !votable(book, a, i)}<span class="badge grey">{m.noQuorumBadge}</span>{/if}</summary>
+								<div class="body">{#if r && !votable(book, a, i)}<p class="muted">{m.noQuorum}</p>{:else}<MeetVotes {book} {a} item={i} n={n + 1} canEdit={canEdit && st === 'held'} bind:dirty onsave={(x) => item(a, x, n + 1)} />{/if}</div>
 							</details>
 						{/each}
 					{/key}

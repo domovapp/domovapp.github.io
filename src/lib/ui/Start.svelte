@@ -153,8 +153,9 @@
 		<section class="card stack">
 			<h2>Възстановяване от архив</h2>
 			<p>
-				„{pending.name}“, архив от {dateBg(pending.exportedAt)}: {pending.units} имота, {pending.expenses} разхода, {pending.payments} плащания{pending.wanted.size ? `, ${t.files.inArchive(pending.files.length, pending.wanted.size)}` : ''}.
+				„{pending.name}“, архив от {dateBg(pending.exportedAt)}: имоти — {pending.units}, сметки — {pending.expenses}, плащания — {pending.payments}{pending.wanted.size ? `, ${t.files.inArchive(pending.files.length, pending.wanted.size)}` : ''}.
 			</p>
+			{#if pending.odd.length}<div class="notice err" role="alert"><p>{t.audit.title}</p><ul>{#each pending.odd as x (x)}<li>{x}</li>{/each}</ul><p class="small">{t.audit.foot}</p></div>{/if}
 			{#if replaces}<p class="notice warn">{t.place.replaces}</p>{/if}
 			<div class="row"><button class="btn primary" onclick={restore}>{replaces ? 'Замени и отвори' : 'Възстанови и отвори'}</button><button class="btn" onclick={() => (pending = null)}>Отказ</button></div>
 		</section>
@@ -202,7 +203,7 @@
 		border-color: var(--primary);
 	}
 	.other {
-		margin-top: 12px;
+		margin: 12px 0 16px;
 	}
 	.hero .alone {
 		margin: 16px 0 0;

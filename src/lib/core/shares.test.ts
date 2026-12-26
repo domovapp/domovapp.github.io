@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { allocate, turnOf } from './allocate.ts';
 import { accounts, allCharges, cashOnHand, cashShare, chargesForMonth, checks, fundCharges } from './ledger.ts';
+import { audit, badClosing } from './audit.ts';
+import { cents } from './money.ts';
 import { apply, check, replay, type Op } from './ops.ts';
-import { newUnit, toEntries } from './setup.ts';
+import { lawful, newUnit, petsPay, toEntries } from './setup.ts';
 import { changeShares, sharesAt } from './timeline.ts';
 import { CASH_SHARE, type Book, type Category, type SharesSettings, type Settings, type Unit } from './types.ts';
 
@@ -150,5 +152,85 @@ describe('излишният цент (RG-47)', () => {
 	});
 	it('по-големият остатък има предимство пред реда', () => {
 		for (const turn of [0, 1, 2]) expect([...allocate(100, [['а', 1], ['б', 2], ['в', 3]], turn).values()]).toEqual([17, 33, 50]);
+	});
+});
+
+describe('фондът по идеални части, но не под минимума (чл. 50, ал. 2, т. 1; RG-149)', () => {
+	const wage = { minWage: { '2027': 62_000 } };
+	const part = (n: number) => ({ idealPart: n === 1 ? 50 : n === 2 ? undefined : 2 });
+	const fund = (floor?: true) => fundCharges(kit(undefined, { ...wage, fund: { method: 'idealParts', amount: 20_000, floor } }, part).b, '2027-01');
+	it('който е под 6,20 €, плаща 6,20 €; който е над, плаща по дела си', () => {
+		const by = new Map(fund(true).map((c) => [c.unitId, c]));
+		// 26 имота по 2 и един с 50: общо 102 части.
+		expect(by.get('u1')).toMatchObject({ amount: 9804, weight: 50 });
+		expect(by.get('u1')!.floor).toBeUndefined();
+		expect(by.get('u3')).toMatchObject({ amount: 620, floor: true, weight: 2 });
+		expect(by.get('u2')).toMatchObject({ amount: 620, floor: true });
+		expect(by.has('u29')).toBe(false);
+	});
+	it('без избора всичко е, както досега', () => {
+		const list = fund();
+		expect(list.reduce((s, c) => s + c.amount, 0)).toBe(20_000);
+		expect(list.some((c) => c.unitId === 'u2')).toBe(false);
+	});
+});
+
+describe('животните се броят само където законът казва (чл. 51, ал. 7; RG-151)', () => {
+	it('при отметнато „без животните“ тежестта е само от хората', () => {
+		const k = kit(undefined, {}, (n) => (n === 1 ? { residents: 2, pets: 2 } : {}));
+		k.exp('people', 3100);
+		expect(of(k.b).get('u1')).toBe(400);
+		k.run({ t: 'put', c: 'categories', r: { id: 'people', name: 'Почистване', method: 'perResident', noPets: true } });
+		// 27 имота по един човек и един с двама: 29 части.
+		expect(chargesForMonth(k.b, '2027-01').find((c) => c.unitId === 'u1')).toMatchObject({ weight: 2, totalWeight: 29 });
+	});
+	it('„по закона“ сам познава за какво плащат', () => {
+		expect(['Ток общи части', 'Почистване', 'Поддръжка на асансьора', 'Вода', 'Отопление'].every(petsPay)).toBe(true);
+		expect(['Други', 'Портиер', 'Управление', 'Застраховка', 'Ремонт на входната врата'].some(petsPay)).toBe(false);
+		expect(lawful({ name: 'Портиер', method: 'equal' })).toMatchObject({ method: 'perResident', noPets: true });
+		expect(lawful({ name: 'Почистване', method: 'equal' }).noPets).toBeUndefined();
+		expect(lawful({ name: 'Други', method: 'idealParts' }).noPets).toBeUndefined();
+	});
+});
+
+describe('проверка на архив (RG-148)', () => {
+	const closed = (change: (amount: number, unit: string) => number) => {
+		const k = kit();
+		k.exp('eq', 2800);
+		const charges = chargesForMonth(k.b, '2027-01').map((c) => ({ ...c, amount: change(c.amount, c.unitId) }));
+		k.run({ t: 'close', month: '2027-01', at: '2027-02-01T10:00:00.000Z', charges });
+		return { k, entries: toEntries(k.ops.map((op) => ({ op, text: '' }))) };
+	};
+	it('истинската история е чиста', () => expect(audit(closed((a) => a).entries)).toEqual([]));
+	it('преместени пари между имоти се виждат, макар сборът да се връзва', () => {
+		const { k, entries } = closed((a, u) => (u === 'u1' ? 1000 : u === 'u2' ? -800 : a));
+		expect(checks(k.b)).toEqual([]);
+		expect(audit(entries)).toEqual(['януари 2027 г.: Ап. 1: 10,00 € вместо 1,00 €; Ап. 2: −8,00 € вместо 1,00 €']);
+	});
+	it('самопроверката хваща дялове, които не правят сметката', () => {
+		expect(checks(closed((a, u) => (u === 'u1' ? 500 : a)).k.b).map((i) => i.text)).toEqual(['„Ток общи части“ (2027-01): дяловете не се връзват със сумата.']);
+	});
+	it('презаписано плащане и запис в приключен месец се виждат', () => {
+		const { entries } = closed((a) => a);
+		const pay = (amount: number): Op => ({ t: 'put', c: 'payments', r: { id: 'p1', unitId: 'u1', date: '2027-02-03', amount, method: 'cash', receipt: 1 } });
+		const late: Op = { t: 'put', c: 'expenses', r: { id: 'x9', month: '2027-01', categoryId: 'eq', amount: 100, scope: { level: 'all' }, paid: { from: 'cash' } } };
+		const odd = audit([...entries, ...toEntries([{ op: pay(5000), text: '' }, { op: pay(100), text: '' }, { op: late, text: '' }], entries.length + 1)]);
+		expect(odd).toHaveLength(2);
+		expect(odd.join()).toContain('Плащане не се променя');
+		expect(odd.join()).toContain('е приключен');
+	});
+	it('дробни центове и непознати имоти не се приемат изобщо', () => {
+		const { k } = closed((a) => a);
+		const c = k.b.closures[0].charges;
+		const op = (charges: unknown): Op => ({ t: 'close', month: '2027-01', at: '', charges } as Op);
+		expect(badClosing(k.b, op(c))).toBe(false);
+		for (const bad of [{ amount: 1.5 }, { amount: '100' }, { unitId: 'няма' }, { month: '2027-02' }, { weight: null }]) expect(badClosing(k.b, op([{ ...c[0], ...bad }, ...c.slice(1)])), JSON.stringify(bad)).toBe(true);
+		expect(badClosing(k.b, op([null]))).toBe(true);
+	});
+});
+
+describe('от извлечение: дробно число става точни центове', () => {
+	it('закръглява, а не реже', () => {
+		expect([1.15, 8.2, 4.35, 19.99, 0.29, -57.6, 1234.56].map(cents)).toEqual([115, 820, 435, 1999, 29, -5760, 123456]);
 	});
 });

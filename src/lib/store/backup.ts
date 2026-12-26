@@ -4,7 +4,9 @@
  */
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { extOf, usedFiles } from '../core/files.ts';
-import { FORMAT_VERSION, replay, type Entry } from '../core/ops.ts';
+import { audit, badClosing } from '../core/audit.ts';
+import { apply, FORMAT_VERSION, replay, type Entry } from '../core/ops.ts';
+import type { Book } from '../core/types.ts';
 import type { StoredBook } from './db.ts';
 import { fileBlob } from './files.ts';
 import { log } from './log.ts';
@@ -77,6 +79,8 @@ export interface ParsedBackup {
 	files: Array<{ ext: string; blob: Blob }>;
 	/** Кои файлове ползва книгата. */
 	wanted: Set<string>;
+	/** Какво в архива не се връзва (RG-148). */
+	odd: string[];
 }
 
 export async function readBackup(file: File): Promise<ParsedBackup> {
@@ -94,7 +98,11 @@ export async function readBackup(file: File): Promise<ParsedBackup> {
 	}
 	if (data?.format !== 'domovapp' || !Array.isArray(data.book?.entries)) throw new Error('Файлът не е архив на Domovapp.');
 	if (data.version > FORMAT_VERSION) throw new Error('Архивът е от по-нова версия на Domovapp. Обновете страницата.');
-	const book = replay(data.book.entries);
+	let book: Book | null = null;
+	for (const { op } of data.book.entries) {
+		if (badClosing(book, op)) throw new Error('Архивът е повреден: дяловете в приключен месец са невалидни.');
+		book = apply(book, op);
+	}
 	if (!book) throw new Error('Архивът е празен.');
 	return {
 		id: data.book.id,
@@ -106,6 +114,7 @@ export async function readBackup(file: File): Promise<ParsedBackup> {
 		payments: book.payments.length,
 		expenses: book.expenses.length,
 		files,
-		wanted: new Set(usedFiles(book).keys())
+		wanted: new Set(usedFiles(book).keys()),
+		odd: audit(data.book.entries)
 	};
 }

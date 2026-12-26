@@ -75,7 +75,7 @@ const KEEP = { others: 'от останалите', cash: 'от касата' };
 const SETTING: Partial<Record<keyof Settings, [string, (s: Settings) => string]>> = {
 	startMonth: ['Начало', (s) => monthLabel(s.startMonth)],
 	openingCash: ['Пари в касата в началото', (s) => formatEur(s.openingCash)],
-	fund: ['Фонд „Ремонт“', (s) => `${FUNDS[s.fund.method]}${s.fund.amount ? `, ${formatEur(s.fund.amount)}` : ''}${s.fund.opening ? `, събрани ${formatEur(s.fund.opening)}` : ''}`],
+	fund: ['Фонд „Ремонт“', (s) => `${FUNDS[s.fund.method]}${s.fund.floor ? ', не под законовия минимум' : ''}${s.fund.amount ? `, ${formatEur(s.fund.amount)}` : ''}${s.fund.opening ? `, събрани ${formatEur(s.fund.opening)}` : ''}`],
 	holders: ['У кого са парите', (s) => (s.holders?.length ? s.holders.map((h) => h.name).join(', ') : 'домоуправителя')],
 	annual: ['Годишна вноска', (s) => (s.annual ? `${formatEur(s.annual.occupied)} и ${formatEur(s.annual.empty)}` : 'няма')],
 	onSale: ['При продажба сметката', (s) => (s.onSale === 'reset' ? 'се нулира' : 'остава към имота')],

@@ -21,6 +21,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from screens import bring, catch, children, done, github, watch, CHECK, SIZES
+OWN = "window.own = (u, o = {}) => fetch(u, { ...o, headers: { 'x-domovapp-format': '99', ...o.headers } })"  # заявка като от приложението
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -107,6 +108,7 @@ try:
 
         def person(w=390, h=844, **k):
             page = browser.new_context(viewport={'width': w, 'height': h}, locale='bg-BG', timezone_id='Europe/Sofia', **k).new_page()
+            page.add_init_script(OWN)
             catch(page, errors)
             return page
 
@@ -140,8 +142,8 @@ try:
             SHOTS.mkdir(parents=True, exist_ok=True)
             a.pdf(path=SHOTS / 'belezhki.pdf', format='A4')
         ok('има бележка за всеки собственик', 1 < len(notes) <= 14 and all(re.fullmatch(r'[A-Z0-9]{4}-?[A-Z0-9]{4}', n['code']) for n in notes), notes[:2])
-        book = a.evaluate("async () => (await (await fetch('/api/books')).json())[0].id")
-        units = a.evaluate("async (id) => { const b = await (await fetch('/api/books/' + id)).json(); return Object.fromEntries((b.entries ?? b.book.entries).filter(e => e.op.t === 'put' && e.op.c === 'units').map(e => [e.op.r.number, e.op.r.id])); }", book)
+        book = a.evaluate("async () => (await (await own('/api/books')).json())[0].id")
+        units = a.evaluate("async (id) => { const b = await (await own('/api/books/' + id)).json(); return Object.fromEntries((b.entries ?? b.book.entries).filter(e => e.op.t === 'put' && e.op.c === 'units').map(e => [e.op.r.number, e.op.r.id])); }", book)
         by = {n: next(x['code'] for x in notes if i in x['units']) for n, i in units.items()}
 
         # Съсед с бележка: телефон и ПИН
@@ -169,7 +171,7 @@ try:
         shot(c, '3-moyata-smetka')
         seen = json.dumps(c.evaluate("async (id) => (await fetch('/api/home/' + id)).json()", book), ensure_ascii=False)
         ok('съседът не получава чужди имена и телефони', 'example.com' not in seen and 'phone' not in seen and len(re.findall('"contact"', seen)) <= 1, seen[:300])
-        ok('книгата на домоуправителя е затворена за него', c.evaluate("async (id) => (await fetch('/api/books/' + id)).status", book) in (403, 404))
+        ok('книгата на домоуправителя е затворена за него', c.evaluate("async (id) => (await own('/api/books/' + id)).status", book) in (403, 404))
         c.get_by_role('button', name='Входът').click()
         c.get_by_text('В касата на входа').wait_for()
         c.locator('article.rep').wait_for()
@@ -422,7 +424,7 @@ try:
         c.get_by_role('button', name='Изтрий профила ми').click()
         c.wait_for_url('**/login')
         ok('съседът сам изтрива профила си', c.evaluate("async () => (await fetch('/api/home')).status") == 401)
-        ok('гласът остава в книгата', a.evaluate("async (id) => JSON.stringify(await (await fetch('/api/books/' + id)).json()).includes('\"choice\":\"no\"')", book))
+        ok('гласът остава в книгата', a.evaluate("async (id) => JSON.stringify(await (await own('/api/books/' + id)).json()).includes('\"choice\":\"no\"')", book))
         ok('няма грешки в страницата', not errors, errors[:3])
         browser.close()
 except Exception as e:

@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-	import { barred, bigOwner, itemResult, lateBy, majority, pct, quorum, sharesOf } from '../core/assembly.ts';
+	import { barred, bigOwner, itemResult, lateBy, majority, pct, quorum, sharesOf, votable } from '../core/assembly.ts';
 	import { hourLater } from '../core/days.ts';
 	import { CHOICES } from '../core/polls.ts';
 	import type { AgendaItem, Assembly, Attend, Book, Choice } from '../core/types.ts';
@@ -99,7 +99,7 @@
 	{:else if doc === 'minutes'}
 		<h1>{p.minutes}</h1>
 		<p>{p.minutesLead(heldWhen(a), startAt, a.place, house)} {#if a.posted}{p.convened(p.conveners[a.by], dateBg(a.posted.date), a.posted.at)}{/if}</p>
-		<p>{p.stage[a.start ?? 'first']} {p.quorumHad(pc(pct(q.have, q.total)), a.present?.length ?? 0)}{s?.how === 'area' ? ` ${p.byArea}` : s?.how === 'scaled' ? ` ${p.byScale}` : ''}</p>
+		<p>{p.stage[a.start ?? 'first']} {(q.ok ? p.quorumHad : p.quorumLess)(pc(pct(q.have, q.total)), a.present?.length ?? 0)}{s?.how === 'area' ? ` ${p.byArea}` : s?.how === 'scaled' ? ` ${p.byScale}` : ''}</p>
 		<p>{p.led(a.chair || p.blankName)} {p.wrote(a.clerk || p.blankName)}</p>
 		<h2>{p.agenda}</h2>
 		{@render agenda(false)}
@@ -107,7 +107,8 @@
 			<section>
 				<h2>{m.item(n + 1)}. {i.title}</h2>
 				{#if i.said}<p class="txt"><strong>{p.said}:</strong> {i.said}</p>{/if}
-				{#if r}
+				{#if r && !r.voted && !votable(book, a, i)}<p>{p.noQuorum}</p>
+				{:else if r}
 					<p class="keep"><strong>{p.voted}:</strong></p>
 					<ul>{#each CHOICES as c (c)}<li>{m.choice[c].toLowerCase()}: {who(i, c)}</li>{/each}</ul>
 					{#if i.late && Object.keys(i.late).length}<p class="keep"><strong>{p.lateVoted(dateBg(lateBy(a)))}:</strong></p><ul>{#each CHOICES as c (c)}<li>{m.choice[c].toLowerCase()}: {who(i, c, true)}</li>{/each}</ul>{/if}

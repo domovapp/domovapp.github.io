@@ -15,6 +15,7 @@ import type { Book, OwnerChange } from '../src/lib/core/types.ts';
 import { attach, detach, extract, type People } from '../src/lib/store/people.ts';
 import { checkPassword, hashPassword, Limiter, MIN_PASSWORD, otpSecret, otpStep, otpUri, setupCode } from './auth.ts';
 import { newId, Store, type Role, type User } from './db.ts';
+import { audit, badClosing } from '../src/lib/core/audit.ts';
 import type { Outside } from './backup.ts';
 import { bills } from './bills.ts';
 import { FileOut, Files, TextOut } from './files.ts';
@@ -51,6 +52,8 @@ const INVITE_DAYS = 14;
 const COOKIE = 'dv';
 const COLLS = new Set(['buildings', 'entrances', 'units', 'categories', 'expenses', 'payments', 'transfers', 'incomes', 'ownerChanges', 'movements', 'posts', 'polls', 'votes', 'rulings', 'docs', 'issues', 'assemblies', 'handovers']);
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+/** Отварят се и с обикновена връзка, извън заявките на приложението. */
+const OPEN = new Set(['file', 'asevent']);
 const HEADERS = {
 	'X-Content-Type-Options': 'nosniff',
 	'Referrer-Policy': 'no-referrer',
@@ -169,7 +172,7 @@ export function createApp(o: Options) {
 	const secure = (req: IncomingMessage) => (o.url ? o.url.startsWith('https:') : !!o.proxy && req.headers['x-forwarded-proto'] === 'https');
 	const cookie = (c: Ctx, value: string, days: number) => c.res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days * 86400}${secure(c.req) ? '; Secure' : ''}`);
 	/** Съседите влизат рядко и виждат само своето, затова при тях входът се помни по-дълго. */
-	const days = (u: User) => (u.admin || store.managesAny(u.id) ? SESSION_DAYS : RESIDENT_DAYS);
+	const days = (u: User) => (u.admin || store.seesAny(u.id) ? SESSION_DAYS : RESIDENT_DAYS);
 	function enter(c: Ctx, user: User, dev?: string) {
 		cookie(c, store.addSession(user.id, days(user), String(c.req.headers['user-agent'] ?? ''), dev), days(user));
 		return me(user);
@@ -237,7 +240,11 @@ export function createApp(o: Options) {
 		});
 		const out = isObj(people) ? { entries: list, people: people as People } : extract(list);
 		try {
-			const book = replay(out.entries);
+			let book: Book | null = null;
+			for (const { op } of out.entries) {
+				if (badClosing(book, op)) throw new Error();
+				book = apply(book, op);
+			}
 			if (!book?.settings.name) throw new Error();
 			summarize(attach(book, out.people)!);
 			return { ...out, name: book.settings.name };
@@ -431,6 +438,9 @@ export function createApp(o: Options) {
 			});
 			cache.delete(id);
 			note(c, 'book', old ? say.log.replaced(h.name) : say.log.created(h.name, h.entries.length), id);
+			// Екранът ги е показал, преди да се отвори; тук остават и ако някой го е прескочил.
+			const odd = audit(h.entries);
+			if (odd.length) note(c, 'book', say.log.odd(odd.join(' | ').slice(0, 1500)), id);
 			return { id };
 		},
 		'GET books/:id': (c, id) => {
@@ -664,7 +674,7 @@ export function createApp(o: Options) {
 			const kind = str(c.body.kind, 20);
 			const book = str(c.body.book, 100);
 			// Съсед записва само отворени страници и грешки: не може да напълни лога или да пише в него като домоуправител.
-			const team = !!u.admin || store.managesAny(u.id);
+			const team = !!u.admin || store.seesAny(u.id);
 			const slow = team ? byTeamLog : byFolkLog;
 			if (slow.wait(u.id)) return {};
 			slow.fail(u.id);
@@ -781,7 +791,8 @@ export function createApp(o: Options) {
 			if (!run) throw new Fail(404, say.notFound);
 			if (req.method !== 'GET' && !sameOrigin(req)) throw new Fail(403, say.forbidden);
 			// Телефон със старо приложение не може да прочете книга в по-нов формат и би показал грешни суми (RG-115).
-			if (a === 'books' && Number(req.headers['x-domovapp-format'] || 11) < FORMAT_VERSION) throw new Fail(426, say.old);
+			// Файл и събитие за календара се отварят и с обикновена връзка, без този ред в заявката, и нямат суми.
+			if (a === 'books' && !(req.method === 'GET' && OPEN.has(sub)) && Number(req.headers['x-domovapp-format'] || 11) < FORMAT_VERSION) throw new Fail(426, say.old);
 			if (req.method !== 'GET' && a !== 'log') lastUse = Date.now();
 			const key = /(?:^|;\s*)dv=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';
 			const s = key ? store.session(key) : undefined;

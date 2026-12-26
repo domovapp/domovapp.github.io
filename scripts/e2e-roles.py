@@ -88,7 +88,7 @@ try:
 
         def api(g, method, path, body=None):
             return g.evaluate("""async ([m, u, b]) => {
-                const r = await fetch('/api/' + u, { method: m, ...(b ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) } : {}) });
+                const r = await fetch('/api/' + u, { method: m, headers: { 'x-domovapp-format': '99', ...(b ? { 'content-type': 'application/json' } : {}) }, ...(b ? { body: JSON.stringify(b) } : {}) });
                 return [r.status, await r.json().catch(() => null)];
             }""", [method, path, body])
 

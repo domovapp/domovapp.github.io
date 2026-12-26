@@ -8,13 +8,13 @@ import { MIN_WAGE } from './wage.ts';
 import { low, unitName } from './names.ts';
 
 /** Тегло на имот по правило (RG-04). 0 значи, че не участва. */
-export function weightOf(unit: Unit, method: Method): number {
+export function weightOf(unit: Unit, method: Method, noPets = false): number {
 	switch (method) {
 		case 'equal':
 			return 1;
 		case 'perResident':
 			if (unit.occupancy !== 'occupied') return 1;
-			return Math.max(1, unit.residents - unit.kidsUnder6 + unit.pets);
+			return Math.max(1, unit.residents - unit.kidsUnder6 + (noPets ? 0 : unit.pets));
 		case 'idealParts':
 			return unit.idealPart && unit.idealPart > 0 ? unit.idealPart : 0;
 		case 'none':
@@ -98,7 +98,7 @@ const exemptFromFund = (book: Book, month: Month): Unit[] => fundScope(book, mon
 
 /** Вноските за фонд „Ремонт“ за месец (RG-07). */
 export function fundCharges(book: Book, month: Month): Charge[] {
-	const { method, amount } = fundAt(book.settings, month);
+	const { method, amount, floor } = fundAt(book.settings, month);
 	const units = fundUnits(book, month);
 	const base = { month, source: 'fund' as const };
 	if (method === 'fixed' && amount > 0) {
@@ -113,7 +113,15 @@ export function fundCharges(book: Book, month: Month): Charge[] {
 		// Делът на освободените не се събира от другите, ако не те го поемат: фондът получава по-малко.
 		const all: Sharer[] = units.map((unit) => ({ unit, pays: true }));
 		if (sharesAt(book.settings, month).exempt === 'cash') all.push(...exemptFromFund(book, month).map((unit) => ({ unit, pays: false })));
-		return spread(amount, all, (u) => weightOf(u, 'idealParts'), base).filter((c) => c.unitId !== CASH_SHARE);
+		const out = spread(amount, all, (u) => weightOf(u, 'idealParts'), base).filter((c) => c.unitId !== CASH_SHARE);
+		if (!floor) return out;
+		// По идеални части, „но не по-малко от“ минимума: и имот без въведени части дължи поне него.
+		const min = legalMinimum(minWageFor(book, Number(month.slice(0, 4))));
+		const by = new Map(out.map((c) => [c.unitId, c]));
+		return units.map((u): Charge => {
+			const c = by.get(u.id) ?? { ...base, unitId: u.id, amount: 0, weight: 0, totalWeight: 0, base: amount };
+			return c.amount < min ? { ...c, amount: min, floor: true } : c;
+		}).filter((c) => c.amount > 0);
 	}
 	return [];
 }
@@ -131,7 +139,7 @@ export function chargesForMonth(book: Book, month: Month, withFund = true): Char
 		// Платеното от фонда вече е събрано с вноските за него — не се дели втори път (RG-49).
 		if (cat.method === 'none' || e.paid.from === 'fund') continue;
 		out.push(
-			...spread(e.amount, sharers(book, e, cat), (u) => weightOf(u, cat.method), {
+			...spread(e.amount, sharers(book, e, cat), (u) => weightOf(u, cat.method, cat.noPets), {
 				month,
 				source: 'expense',
 				expenseId: e.id,
@@ -533,9 +541,10 @@ export function checks(book: Book, month?: Month, today: Date = new Date()): Iss
 	const cats = new Map(book.categories.map((c) => [c.id, c]));
 	const names = (us: Unit[]) => (us.length > 8 ? `${us.slice(0, 8).map((u) => low(unitName(u))).join(', ')} и още ${us.length - 8}` : us.map((u) => low(unitName(u))).join(', '));
 	const now = month ?? monthOf(today);
-	if (fundAt(book.settings, now).method === 'idealParts') {
+	const fund = fundAt(book.settings, now);
+	if (fund.method === 'idealParts') {
 		const none = fundUnits(book, now).filter((u) => !u.idealPart);
-		if (none.length) issues.push({ text: `Фонд „Ремонт“ се дели по идеални части, а без въведени са ${names(none)}. Делът им се плаща от другите.`, missingParts: true });
+		if (none.length) issues.push({ text: `Фонд „Ремонт“ се дели по идеални части, а без въведени са ${names(none)}. ${fund.floor ? 'Дотогава плащат законовия минимум.' : 'Делът им се плаща от другите.'}`, missingParts: true });
 	}
 	for (const e of book.expenses.filter((x) => !month || x.month === month)) {
 		const current = cats.get(e.categoryId);

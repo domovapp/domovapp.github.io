@@ -4,6 +4,7 @@
  * а историята минава през запис като текст, както в браузъра и на сървъра.
  */
 import { describe, expect, it } from 'vitest';
+import { audit } from './audit.ts';
 import { dropOps, fixOps, unlock } from './fix.ts';
 import { accounts, cashByHolder, cashOnHand, cashOwners, chargesForMonth, chargesNow, fundIsSeparate, splitForOwner } from './ledger.ts';
 import { lastDayOf, monthRange } from './months.ts';
@@ -42,7 +43,7 @@ function exact(book: Book, e: Expense) {
 		if (cat.onlyKinds?.length && !cat.onlyKinds.includes(u.kind)) continue;
 		const out = !!u.excludedFrom?.includes(cat.id) || !!cat.exceptFloors?.includes(u.floor);
 		if ((out && to.excluded === 'others') || (u.exempt && to.exempt === 'others')) continue;
-		const people = u.occupancy === 'occupied' ? Math.max(1, u.residents - u.kidsUnder6 + u.pets) : 1;
+		const people = u.occupancy === 'occupied' ? Math.max(1, u.residents - u.kidsUnder6 + (cat.noPets ? 0 : u.pets)) : 1;
 		const weight = cat.method === 'equal' ? 1 : cat.method === 'idealParts' ? (u.idealPart ?? 0) : people;
 		if (!weight) continue;
 		sum += weight;
@@ -62,13 +63,13 @@ function simulate(seed: number) {
 	const method = pick(['off', 'fixed', 'idealParts', 'legalMin', 'off'] as const);
 	let book = null as unknown as Book;
 	const history: Entry[] = [];
-	const put = (op: Op): string | null => {
+	const put = (op: Op, by?: 'admin'): string | null => {
 		// Както при истински запис: операцията става текст и се чете обратно.
 		const safe = JSON.parse(JSON.stringify(portable(op))) as Op;
 		const err = check(book, safe, TODAY);
 		if (err) return err;
 		book = apply(book, safe);
-		history.push({ n: history.length + 1, at: AT, text: 'симулация', op: safe });
+		history.push({ n: history.length + 1, at: AT, text: 'симулация', op: safe, ...(by ? { by } : {}) });
 		return null;
 	};
 	const blocks = Array.from({ length: int(1, 2) }, (_, i) => ({ id: `b${i}`, name: `Блок ${i + 1}` }));
@@ -79,7 +80,7 @@ function simulate(seed: number) {
 			name: 'Измислен вход',
 			startMonth: start,
 			openingCash: int(-5000, 50000),
-			fund: method === 'off' ? { method, amount: 0 } : { method, amount: method === 'legalMin' ? 0 : int(100, 6000), collect: pick(['included', 'separate'] as const), opening: yes(0.4) ? int(1, 3000) : undefined, onlyKinds: yes(0.5) ? ['apartment'] : undefined },
+			fund: method === 'off' ? { method, amount: 0 } : { method, amount: method === 'legalMin' ? 0 : int(100, 6000), collect: pick(['included', 'separate'] as const), floor: (method === 'idealParts' && seed % 2 === 0) || undefined, opening: yes(0.4) ? int(1, 3000) : undefined, onlyKinds: yes(0.5) ? ['apartment'] : undefined },
 			minWage: { ...MIN_WAGE },
 			holders: cashier ? [{ id: 'main', name: 'Домоуправител' }, { id: 'k', name: 'Касиер' }] : undefined,
 			annual: { occupied: 7000, empty: 3500, dueMonth: 6 },
@@ -95,7 +96,7 @@ function simulate(seed: number) {
 			const residents = occupancy === 'empty' ? 0 : int(0, 5);
 			put({ t: 'put', c: 'units', r: { id: id('u'), entranceId: e.id, number: String(i), kind: pick(['apartment', 'apartment', 'apartment', 'shop', 'garage'] as const), floor: int(0, 5), idealPart: yes(0.9) ? int(1, 900) / 100 : undefined, residents, kidsUnder6: int(0, Math.min(2, residents)), pets: int(0, 2), occupancy, participates: yes(0.93), exempt: yes(0.06) ? { reason: 'проба' } : undefined, owner: yes(0.2) ? `w${int(1, 4)}` : undefined, opening: yes(0.4) ? int(-9000, 9000) : 0 } });
 		}
-	for (let i = 0; i < int(3, 6); i++) put({ t: 'put', c: 'categories', r: { id: `c${i}`, name: ['Ток', 'Асансьор', 'Почистване', 'Ремонт', 'Вода', 'Друго'][i], method: pick(['equal', 'perResident', 'idealParts', 'equal', 'none'] as const), onlyKinds: yes(0.4) ? pick([['apartment' as const], ['garage' as const], ['apartment' as const, 'shop' as const]]) : undefined, exceptFloors: yes(0.3) ? [int(0, 2)] : undefined } });
+	for (let i = 0; i < int(3, 6); i++) put({ t: 'put', c: 'categories', r: { id: `c${i}`, name: ['Ток', 'Асансьор', 'Почистване', 'Ремонт', 'Вода', 'Друго'][i], method: pick(['equal', 'perResident', 'idealParts', 'equal', 'none'] as const), onlyKinds: yes(0.4) ? pick([['apartment' as const], ['garage' as const], ['apartment' as const, 'shop' as const]]) : undefined, exceptFloors: yes(0.3) ? [int(0, 2)] : undefined, noPets: seed % 3 === i % 3 || undefined } });
 
 	const balances = () => JSON.stringify([...accounts(book, chargesNow(book, NOW), NOW).values()].map((a) => a.balance));
 	const since = (m: Month) => (m < firstOpenMonth(book) ? firstOpenMonth(book) : m);
@@ -128,7 +129,7 @@ function simulate(seed: number) {
 			if (typeof ops === 'string') return;
 			const [was, length, shut] = [book, history.length, book.closures.map((x) => x.month)];
 			for (const { op } of admin ? unlock(book, ops.map((op) => ({ op, text: '' })), AT, TODAY) : ops.map((op) => ({ op })))
-				if (put(op)) {
+				if (put(op, admin ? 'admin' : undefined)) {
 					book = was;
 					history.length = length;
 					return;
@@ -220,6 +221,8 @@ function simulate(seed: number) {
 		acts[pick(often)]();
 		if (k % 15 === 14) verify();
 	}
+	// Каквото програмата сама е записала, проверката на архива не го подозира (RG-148).
+	expect(audit(history).filter((x) => !x.includes('поправен от Администратора')), `архивът на сграда ${seed}`).toEqual([]);
 	return history.length;
 }
 

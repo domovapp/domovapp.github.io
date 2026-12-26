@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeOps } from '../src/lib/core/assembly.ts';
 import { addMonths, monthOf, todayIso } from '../src/lib/core/months.ts';
-import { replay, type Entry, type Op } from '../src/lib/core/ops.ts';
+import { FORMAT_VERSION, replay, type Entry, type Op } from '../src/lib/core/ops.ts';
 import { setupOps, toEntries } from '../src/lib/core/setup.ts';
 import { createApp } from './app.ts';
 import { Files } from './files.ts';
@@ -99,14 +99,14 @@ const realFetch = globalThis.fetch;
 function browser() {
 	let cookie = '';
 	const call = async (method: string, path: string, body?: unknown) => {
-		const r = await realFetch(`${base}/api/${path}`, { method, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(cookie ? { cookie } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+		const r = await realFetch(`${base}/api/${path}`, { method, headers: { 'x-domovapp-format': String(FORMAT_VERSION), ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(cookie ? { cookie } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
 		const set = r.headers.get('set-cookie');
 		if (set) cookie = set.split(';')[0].endsWith('=') ? '' : set.split(';')[0];
 		return { status: r.status, body: (await r.json()) as any };
 	};
 	/** Качване на файл и четене на файл — не са JSON. */
 	const up = async (path: string, bytes: Uint8Array, type = 'application/octet-stream') => {
-		const r = await realFetch(`${base}/api/${path}`, { method: 'POST', headers: { 'content-type': type, cookie }, body: new Uint8Array(bytes) });
+		const r = await realFetch(`${base}/api/${path}`, { method: 'POST', headers: { 'x-domovapp-format': String(FORMAT_VERSION), 'content-type': type, cookie }, body: new Uint8Array(bytes) });
 		return { status: r.status, body: (await r.json()) as any };
 	};
 	const file = async (path: string) => {
@@ -116,7 +116,7 @@ function browser() {
 	/** Обявява голямо тяло и праща само началото му: отговорът трябва да дойде, без сървърът да чака останалото. */
 	const early = (path: string, size: number, type = 'application/octet-stream') =>
 		new Promise<number>((ok, no) => {
-			const r = request(`${base}/api/${path}`, { method: 'POST', headers: { 'content-type': type, 'content-length': size, ...(cookie ? { cookie } : {}) } }, (x) => {
+			const r = request(`${base}/api/${path}`, { method: 'POST', headers: { 'x-domovapp-format': String(FORMAT_VERSION), 'content-type': type, 'content-length': size, ...(cookie ? { cookie } : {}) } }, (x) => {
 				ok(x.statusCode!);
 				r.destroy();
 			});
@@ -1126,5 +1126,24 @@ describe('независим преглед', () => {
 		for (let i = 0; i < 30; i++) await b.up('home/es-1/files?ext=jpg', JPG);
 		expect(await b.early('home/es-1/files?ext=jpg', 5_000_000)).toBe(429);
 		expect((await a.up('books/es-1/files?ext=pdf', PDF)).status).toBe(200);
+	});
+	it('контрольорът вижда всички, затова влиза само с парола: без връзка, без ПИН и за малко', async () => {
+		const a = await manager();
+		const link = (await a.post('books/es-1/members', { email: 'kontrol@example.com', name: 'Контрольор', role: 'auditor' })).body.link.split('#')[1];
+		const c = browser();
+		expect((await c.post('join', { token: link, password: 'трета дълга 3' })).status).toBe(200);
+		expect((await c.get('books/es-1')).body.role).toBe('auditor');
+		inbox = [];
+		const b = browser();
+		expect((await b.post('maillink', { email: 'kontrol@example.com' })).body).toEqual({});
+		await vi.waitFor(() => expect(inbox).toHaveLength(1));
+		expect(inbox[0].text).not.toContain('#v-');
+		const id = (await c.get('session')).body.user.id;
+		expect((await b.post('enter', { token: app.store.addEntry(id, 30, {}) })).status).toBe(403);
+		expect((await b.get('books/es-1')).status).toBe(401);
+		expect((await c.post('me/forget')).status).not.toBe(200);
+		// Щом вече не е контрольор и е само съсед, връзката пак работи.
+		const m = (await a.get('books/es-1/members')).body.find((x: { email: string }) => x.email === 'kontrol@example.com');
+		expect(m).toBeTruthy();
 	});
 });

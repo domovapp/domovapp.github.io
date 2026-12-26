@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { toEntries, setupOps } from '../src/lib/core/setup.ts';
 import { chargesForMonth } from '../src/lib/core/ledger.ts';
 import { addMonths, monthOf, todayIso } from '../src/lib/core/months.ts';
-import { replay, type Entry, type Op } from '../src/lib/core/ops.ts';
+import { FORMAT_VERSION, replay, type Entry, type Op } from '../src/lib/core/ops.ts';
 import { createApp } from './app.ts';
 import { otpAt, otpStep } from './auth.ts';
 import { backup, hasBackupToday, nightly } from './backup.ts';
@@ -40,7 +40,7 @@ afterEach(async () => {
 function browser() {
 	let cookie = '';
 	const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
-		const r = await fetch(base + path, { method, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(cookie ? { cookie } : {}), ...headers }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
+		const r = await fetch(base + path, { method, headers: { 'x-domovapp-format': String(FORMAT_VERSION), ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(cookie ? { cookie } : {}), ...headers }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
 		const set = r.headers.get('set-cookie');
 		if (set) cookie = set.split(';')[0].endsWith('=') ? '' : set.split(';')[0];
 		return { status: r.status, set, headers: r.headers, body: (await r.json()) as any };
@@ -366,6 +366,19 @@ describe('плащания по банка през сървъра (RG-67…RG-7
 });
 
 /** Намереното от независимия преглед на 25.12.2026 (RG-142…RG-147). */
+describe('подправен архив (RG-148)', () => {
+	it('разликата остава в лога, а невъзможни дялове не се приемат', async () => {
+		const a = await admin();
+		const list = history('Вход А');
+		const book = replay(list)!;
+		const month = book.settings.startMonth;
+		const close = (amount: number) => [...list, { n: list.length + 1, at: new Date().toISOString(), text: 'x', op: { t: 'close', month, at: new Date().toISOString(), charges: [{ unitId: book.units[0].id, month, source: 'expense', expenseId: 'няма', amount, weight: 1, totalWeight: 1, base: amount }] } }];
+		expect((await a.post('books', { id: 'es-1', entries: close(10.5) })).status).toBe(400);
+		expect((await a.post('books', { id: 'es-1', entries: close(9900) })).status).toBe(200);
+		expect(app.store.readLog('es-1').some((l) => l.text.includes('не се връзват') && l.text.includes('99,00 € вместо 0,00 €'))).toBe(true);
+	});
+});
+
 describe('архивът при проблем с диска', () => {
 	const PDF = Buffer.from('%PDF-1.4 проба');
 	it('липсващ NAS не спира основния архив; щом се върне, копието отива и там', async () => {

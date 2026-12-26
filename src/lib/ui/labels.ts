@@ -37,7 +37,7 @@ export const FUND: Record<FundMethod, string> = {
 	off: 'Без фонд „Ремонт“',
 	fixed: 'Фиксирана сума на имот на месец',
 	idealParts: 'Обща сума на месец, по идеални части',
-	legalMin: 'Законовият минимум: 1% от минималната заплата на имот'
+	legalMin: 'Законовият минимум: 1% от минималната заплата, еднакво за всеки имот'
 };
 
 export const COLLECT: Record<'included' | 'separate', string> = {
@@ -136,5 +136,5 @@ export function stateChanges(was: UnitState, now: UnitState, categories: Categor
 export const unitHistory = (u: Unit, categories: Category[]) =>
 	(u.past ?? []).map((p) => ({ month: p.before, text: stateChanges(p.was, unitAt(u, p.before), categories).join('; ') })).reverse();
 
-export const fundText = (f: Pick<FundSettings, 'method' | 'amount'>) => (f.method === 'fixed' ? `${formatEur(f.amount)} на имот на месец` : f.method === 'idealParts' ? `${formatEur(f.amount)} на месец по идеални части` : FUND[f.method]);
+export const fundText = (f: Pick<FundSettings, 'method' | 'amount' | 'floor'>) => (f.method === 'fixed' ? `${formatEur(f.amount)} на имот на месец` : f.method === 'idealParts' ? `${formatEur(f.amount)} на месец по идеални части${f.floor ? ', не под законовия минимум' : ''}` : FUND[f.method]);
 export const fundHistory = (s: Settings) => (s.fund.past ?? []).map((p) => `преди ${monthLabel(p.before)}: ${fundText(p.was)}, после: ${fundText(fundAt(s, p.before))}`);

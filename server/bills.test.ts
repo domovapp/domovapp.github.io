@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { monthOf, todayIso } from '../src/lib/core/months.ts';
-import { replay, type Entry, type Op } from '../src/lib/core/ops.ts';
+import { FORMAT_VERSION, replay, type Entry, type Op } from '../src/lib/core/ops.ts';
 import { setupOps, toEntries } from '../src/lib/core/setup.ts';
 import type { FileRef } from '../src/lib/core/types.ts';
 import { createApp } from './app.ts';
@@ -115,7 +115,7 @@ afterEach(async () => {
 function browser() {
 	let cookie = '';
 	const call = async (method: string, path: string, body?: unknown) => {
-		const r = await fetch(`${base}/api/${path}`, { method, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(cookie ? { cookie } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+		const r = await fetch(`${base}/api/${path}`, { method, headers: { 'x-domovapp-format': String(FORMAT_VERSION), ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(cookie ? { cookie } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
 		const set = r.headers.get('set-cookie');
 		if (set) cookie = set.split(';')[0];
 		return { status: r.status, body: (await r.json()) as any };

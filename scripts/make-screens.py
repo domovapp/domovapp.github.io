@@ -21,6 +21,7 @@ from pathlib import Path
 
 from PIL import Image
 from playwright.sync_api import sync_playwright
+OWN = "window.own = (u, o = {}) => fetch(u, { ...o, headers: { 'x-domovapp-format': '99', ...o.headers } })"  # заявка като от приложението
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'static/brand'
@@ -83,6 +84,7 @@ try:
         def tab(w, h, scale):
             ctx = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=scale, locale='bg-BG', timezone_id='Europe/Sofia')
             ctx.clock.set_fixed_time(NOW)
+            ctx.add_init_script(OWN)
             return ctx.new_page()
 
         def restore(a, base):
@@ -123,8 +125,8 @@ try:
         with a.expect_response(lambda r: r.url.endswith('/notes')) as got:
             a.get_by_role('button', name='Направи и отпечатай').click()
         notes = got.value.json()['notes']
-        book = a.evaluate("async () => (await (await fetch('/api/books')).json())[0].id")
-        units = a.evaluate("async (id) => { const b = await (await fetch('/api/books/' + id)).json(); return Object.fromEntries((b.entries ?? b.book.entries).filter(e => e.op.t === 'put' && e.op.c === 'units').map(e => [e.op.r.number, e.op.r.id])); }", book)
+        book = a.evaluate("async () => (await (await own('/api/books')).json())[0].id")
+        units = a.evaluate("async (id) => { const b = await (await own('/api/books/' + id)).json(); return Object.fromEntries((b.entries ?? b.book.entries).filter(e => e.op.t === 'put' && e.op.c === 'units').map(e => [e.op.r.number, e.op.r.id])); }", book)
         code = next(x['code'] for x in notes if units['3'] in x['units'])
         later = a.get_by_role('button', name='По-късно')
         a.goto(server + '/app/news')

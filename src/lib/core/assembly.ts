@@ -2,7 +2,7 @@
  * Общо събрание на собствениците (RG-90…RG-98): срокове, кворум, мнозинства и решения.
  * Правилата са тези, които важат на датата на събранието; старо събрание не се преизчислява по нов закон.
  */
-import { addDays, hoursBetween, isDate, isHoliday, isTime, nextWorkday } from './days.ts';
+import { addDays, hoursBetween, isDate, isDayOff, isTime, nextWorkday } from './days.ts';
 import { newId } from './id.ts';
 import type { Op } from './ops.ts';
 import { nextRuling } from './polls.ts';
@@ -17,6 +17,8 @@ export interface Majority {
 	over?: boolean;
 	/** Може и с декларация до 7 дни след събранието (чл. 17а, ал. 1). */
 	remote?: boolean;
+	/** Не иска кворум (чл. 15, ал. 1): мнозинството е от всички идеални части, а не от дошлите. */
+	free?: boolean;
 	law: string;
 }
 
@@ -27,14 +29,14 @@ const LAW: Array<{ from: string; rules: Record<ItemKind, Majority | null> }> = [
 		from: '2023-12-31',
 		rules: {
 			usual: { of: 'present', part: [50, 100], over: true, law: 'чл. 17, ал. 3' },
-			manager: { of: 'all', part: [50, 100], over: true, law: 'чл. 17, ал. 2, т. 7' },
+			manager: { of: 'all', part: [50, 100], over: true, free: true, law: 'чл. 17, ал. 2, т. 7' },
 			split: { of: 'all', part: [51, 100], law: 'чл. 17, ал. 2, т. 8' },
 			renovation: { of: 'all', part: [51, 100], remote: true, law: 'чл. 17, ал. 2, т. 5' },
 			devices: { of: 'all', part: [50, 100], over: true, remote: true, law: 'чл. 17, ал. 2, т. 6' },
-			useful: { of: 'all', part: [75, 100], remote: true, law: 'чл. 17, ал. 2, т. 3' },
-			forgive: { of: 'all', part: [75, 100], remote: true, law: 'чл. 17, ал. 2, т. 4' },
-			evict: { of: 'all', part: [75, 100], law: 'чл. 17, ал. 2, т. 2' },
-			build: { of: 'all', part: [100, 100], law: 'чл. 17, ал. 2, т. 1' },
+			useful: { of: 'all', part: [75, 100], remote: true, free: true, law: 'чл. 17, ал. 2, т. 3' },
+			forgive: { of: 'all', part: [75, 100], remote: true, free: true, law: 'чл. 17, ал. 2, т. 4' },
+			evict: { of: 'all', part: [75, 100], free: true, law: 'чл. 17, ал. 2, т. 2' },
+			build: { of: 'all', part: [100, 100], free: true, law: 'чл. 17, ал. 2, т. 1' },
 			parts: { of: 'units', part: [2, 3], law: 'чл. 17, ал. 6' },
 			talk: null
 		}
@@ -97,7 +99,7 @@ export function warnings(book: Book, a: Assembly, today: string): Warning[] {
 	const s = sharesNow(book);
 	if (!s.shares) out.push('missing');
 	else if (s.shares.how !== 'ideal') out.push(s.shares.how);
-	if (!a.urgent && isDate(a.on) && isHoliday(a.on)) out.push('holiday');
+	if (!a.urgent && isDate(a.on) && isDayOff(a.on)) out.push('holiday');
 	if (isDate(a.on) && isTime(a.at)) {
 		if (!a.urgent && (a.posted?.date ?? today) > postBy(a)) out.push('soon');
 		if (a.urgent && a.posted && hoursBetween(a.posted, { date: a.on, at: a.at }) < 24) out.push('urgentSoon');
@@ -128,6 +130,15 @@ export function quorum(book: Book, a: Assembly): Quorum {
 	const have = sum((a.present ?? []).map((p) => s.parts[p.unitId] ?? 0));
 	const need = bigOwner(book, s) ? 75 : a.start === 'next' ? 0 : a.start === 'hour' ? 26 : 51;
 	return { have, total: s.total, need, ok: have > 0 && have * 100 >= need * s.total };
+}
+
+/**
+ * Може ли да се гласува по точката с дошлите. Без кворум — само по въпросите, за които законът не го иска;
+ * при собственик с над 51 % и за тях трябват 75 % (чл. 15, ал. 4).
+ */
+export function votable(book: Book, a: Assembly, i: AgendaItem): boolean {
+	const q = quorum(book, a);
+	return q.ok || (q.have > 0 && q.need !== 75 && !!majority(i.kind, a.on)?.free);
 }
 
 /** Един човек представлява най-много трима собственици (чл. 14, ал. 4). Връща имотите, които са в повече. */
@@ -225,8 +236,9 @@ export function checkAssembly(book: Book, a: Assembly, was: Assembly | undefined
 	if (new Set(ids).size !== ids.length || !ids.every((id) => known(id) && (s.parts[id] ?? a.closed?.shares.parts[id]))) return 'Списъкът на присъстващите е невалиден.';
 	if (!present.every((p) => ['self', 'online', 'proxy'].includes(p.how) && (!p.byUnit || (known(p.byUnit) && !sameOwner(book, p.unitId).includes(p.byUnit))))) return 'Пълномощникът е невалиден.';
 	if (overProxied(book, present).length) return 'Един човек може да представлява най-много трима собственици.';
-	const voted = a.items.some((i) => i.votes && Object.keys(i.votes).length);
-	if ((voted || a.closed) && !quorum(book, a).ok) return 'Няма кворум. Събранието се отлага с един час, а после за следващия работен ден.';
+	const may = a.items.map((i) => votable(book, a, i));
+	const voted = a.items.some((i, n) => !may[n] && Object.keys(i.votes ?? {}).length + Object.keys(i.late ?? {}).length);
+	if (voted || (a.closed && !quorum(book, a).ok && !may.includes(true))) return 'Няма кворум. Събранието се отлага с един час, а после за следващия работен ден.';
 	for (const [n, i] of a.items.entries()) {
 		const r = majority(i.kind, a.on);
 		const off = barred(book, i);
@@ -235,7 +247,7 @@ export function checkAssembly(book: Book, a: Assembly, was: Assembly | undefined
 		if (!good(i.votes, (id) => ids.includes(id))) return `По точка ${n + 1} гласува имот, който не е на събранието.`;
 		if (Object.keys(i.late ?? {}).length && (!r?.remote || !a.remote)) return `По точка ${n + 1} не може да се гласува с декларация.`;
 		if (!good(i.late, (id) => !ids.includes(id))) return `По точка ${n + 1}: с декларация гласуват само имотите, които не са били на събранието.`;
-		if (a.closed && r && !Object.keys(i.votes ?? {}).length) return `По точка ${n + 1} няма гласове.`;
+		if (a.closed && r && may[n] && !Object.keys(i.votes ?? {}).length) return `По точка ${n + 1} няма гласове.`;
 	}
 	return null;
 }

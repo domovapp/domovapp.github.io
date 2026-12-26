@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '../texts/index.ts';
 	import { annualStatus, fundIsSeparate, type Account } from '../core/ledger.ts';
 	import { formatEur } from '../core/money.ts';
 	import { monthLabel, monthOf } from '../core/months.ts';
@@ -27,7 +28,7 @@
 			const m = out.get(c.month) ?? { total: 0, items: [] };
 			m.total += c.amount;
 			const name = c.source === 'fund' ? 'Фонд „Ремонт“' : (catName.get(c.categoryId ?? '') ?? 'Разход');
-			const how = c.totalWeight > 1 || c.weight !== 1 ? `${fmtW(c.weight)} от ${fmtW(c.totalWeight)} × ${formatEur(c.base)}` : '';
+			const how = c.floor ? t.law.floored : c.totalWeight > 1 || c.weight !== 1 ? `${fmtW(c.weight)} от ${fmtW(c.totalWeight)} × ${formatEur(c.base)}` : '';
 			m.items.push({ name, amount: c.amount, how });
 			out.set(c.month, m);
 		}

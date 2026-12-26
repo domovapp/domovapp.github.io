@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FORMAT_VERSION } from '../src/lib/core/ops.ts';
 import { setupOps, toEntries } from '../src/lib/core/setup.ts';
 import { createApp } from './app.ts';
 import { installerName } from './release.ts';
@@ -61,7 +62,7 @@ afterEach(async () => {
 function browser() {
 	let cookie = '';
 	const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
-		const r = await fetch(base + path, { method, headers: { 'content-type': 'application/json', cookie, ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+		const r = await fetch(base + path, { method, headers: { 'x-domovapp-format': String(FORMAT_VERSION), 'content-type': 'application/json', cookie, ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
 		const set = r.headers.get('set-cookie');
 		if (set) cookie = set.split(';')[0];
 		return { status: r.status, headers: r.headers, body: (await r.json()) as any };
@@ -226,5 +227,8 @@ describe('телефон със старо приложение (RG-115)', () =>
 		expect((await admin.get('session', old)).status).toBe(200);
 		expect((await admin.get('books/es-1', { 'x-domovapp-format': '99' })).status).toBe(200);
 		expect((await admin.get('books/es-1')).status).toBe(200);
+		// Документът се отваря с обикновена връзка: браузърът не казва формат, а отговорът не бива да е „обновете“ (RG-153).
+		for (const sub of ['file?f=nyama.pdf', 'asevent?id=nyama&u=nyama']) expect((await admin.get(`books/es-1/${sub}`, { 'x-domovapp-format': '' })).status, sub).not.toBe(426);
+		expect((await admin.get('books/es-1', { 'x-domovapp-format': '' })).status).toBe(426);
 	});
 });

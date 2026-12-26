@@ -349,7 +349,7 @@
 						{#each rules as c (c.id)}
 							<tr>
 								<td>{c.name}</td>
-								<td>{METHOD[c.method]}{#if c.past?.length}<br /><small class="muted">сменяно от {c.past.map((x) => monthLabel(x.before)).join(', ')}</small>{/if}</td>
+								<td>{METHOD[c.method]}{c.noPets ? `, ${t.law.noPets}` : ''}{#if c.past?.length}<br /><small class="muted">сменяно от {c.past.map((x) => monthLabel(x.before)).join(', ')}</small>{/if}</td>
 								<td class="muted">{who(c)}</td>
 								<td class="muted">{c.decision ?? ''}</td>
 								<td><button class="btn small act" onclick={() => (editing = c)}>Промени</button></td>

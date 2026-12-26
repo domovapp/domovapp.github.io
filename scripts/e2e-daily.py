@@ -14,6 +14,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from screens import CHECK, SIZES, bring, catch, children, watch
+OWN = "window.own = (u, o = {}) => fetch(u, { ...o, headers: { 'x-domovapp-format': '99', ...o.headers } })"  # заявка като от приложението
 
 ROOT = Path(__file__).resolve().parent.parent
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
@@ -55,6 +56,7 @@ try:
 
         def person(w=390, h=844):
             page = browser.new_context(viewport={'width': w, 'height': h}, locale='bg-BG', timezone_id='Europe/Sofia', accept_downloads=True).new_page()
+            page.add_init_script(OWN)
             catch(page, errors)
             return page
 
@@ -71,8 +73,8 @@ try:
         bring(a)
         a.wait_for_url('**/app')
         a.get_by_text('Във фонд „Ремонт“').wait_for()
-        book = a.evaluate("async () => (await (await fetch('/api/books')).json())[0].id")
-        raw = a.evaluate("async (id) => (await (await fetch('/api/books/' + id)).json())", book)
+        book = a.evaluate("async () => (await (await own('/api/books')).json())[0].id")
+        raw = a.evaluate("async (id) => (await (await own('/api/books/' + id)).json())", book)
         ops = [e['op'] for e in raw.get('entries') or raw['book']['entries']]
         # Апартамент с плащане, собственик само на него: така има и разписка.
         flats = [o['r'] for o in ops if o['t'] == 'put' and o['c'] == 'units' and o['r']['kind'] == 'apartment' and not o['r'].get('owner')]
@@ -99,7 +101,7 @@ try:
         name.blur()
         a.wait_for_timeout(500)
         shot(a, 'd1-telefoni')
-        text = a.evaluate("async (id) => JSON.stringify((await (await fetch('/api/books/' + id)).json()).entries ?? '')", book)
+        text = a.evaluate("async (id) => JSON.stringify((await (await own('/api/books/' + id)).json()).entries ?? '')", book)
         ok('телефоните и името не са в историята', '000 911' not in text and '000 555' not in text)
 
         # Документи: кои видове са за всички (RG-133)
@@ -145,13 +147,14 @@ try:
         shot(a, 'd3-obyava')
         # Браузърът без Viber чака отговор на своя въпрос и повече не приема натискания, затова е в отделен прозорец.
         w = a.context.new_page()
+        w.add_init_script(OWN)
         w.goto(URL + '/app/news')
         w.locator('article', has_text='Спират водата').get_by_role('button', name='Във Viber').click()
         ok('дългата обява се съкращава и целият текст е копиран', w.get_by_text('влизат до 200 знака').wait_for() is None)
         w.close()
 
         # Съседът: телефоните, как се плаща
-        code = a.evaluate("async ([id, u]) => (await (await fetch('/api/books/' + id + '/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ units: [u], temp: true }) })).json()).notes[0].code", [book, unit])
+        code = a.evaluate("async ([id, u]) => (await (await own('/api/books/' + id + '/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ units: [u], temp: true }) })).json()).notes[0].code", [book, unit])
         c = person()
         c.goto(f"{URL}/login#k-{code.replace('-', '')}")
         c.get_by_role('button', name='Да, това съм аз').click()
@@ -182,7 +185,7 @@ try:
         c.get_by_role('button', name='Отчети', exact=True).click()
         c.get_by_role('button', name=re.compile(r'^Отчет за 2026 г\.')).click()
         c.get_by_text('В касата в края').first.wait_for()
-        total = a.evaluate("async ([id, u]) => (await (await fetch('/api/books/' + id + '/asyear?u=' + u + '&y=2026')).json()).end.total", [book, unit])
+        total = a.evaluate("async ([id, u]) => (await (await own('/api/books/' + id + '/asyear?u=' + u + '&y=2026')).json()).end.total", [book, unit])
         ok('годишният отчет е със сбора на домоуправителя', f'{total / 100:.2f}'.replace('.', ',') in c.locator('.sum').first.inner_text().replace('\xa0', '').replace(' ', ''), c.locator('.sum').first.inner_text())
         shot(c, 'n3-godishen')
         c.get_by_role('button', name=re.compile(r'^Отчет за ноември 2026')).click()
@@ -236,10 +239,10 @@ try:
         a.wait_for_timeout(800)
         month = a.evaluate("() => new Date().toISOString().slice(0, 7)")
         a.evaluate("""async ([id, month]) => {
-          const b = await (await fetch('/api/books/' + id)).json();
+          const b = await (await own('/api/books/' + id)).json();
           const list = b.entries ?? b.book.entries;
           const cat = list.find(e => e.op.t === 'put' && e.op.c === 'categories' && !e.op.r.onlyUnits).op.r.id;
-          const r = await fetch('/api/books/' + id + '/ops', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rev: b.rev, n: list.length, items: [{ op: { t: 'put', c: 'expenses', r: { id: 'x-proba', month, categoryId: cat, amount: 500000, scope: { level: 'all' }, paid: { from: 'cash' } } }, text: 'Разход' }] }) });
+          const r = await own('/api/books/' + id + '/ops', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rev: b.rev, n: list.length, items: [{ op: { t: 'put', c: 'expenses', r: { id: 'x-proba', month, categoryId: cat, amount: 500000, scope: { level: 'all' }, paid: { from: 'cash' } } }, text: 'Разход' }] }) });
           const j = await r.json(); if (!r.ok || j.error) throw new Error(JSON.stringify(j));
         }""", [book, month])
         c.reload()

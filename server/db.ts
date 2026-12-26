@@ -464,6 +464,19 @@ export class Store {
 	}
 	readLog = (book: string, limit = 20_000) =>
 		this.all<LogRow>('SELECT * FROM (SELECT l.id, l.at, l.kind, l.text, l.book, l.admin, u.name who FROM log l LEFT JOIN users u ON u.id = l.user WHERE l.book IS NULL OR l.book = ? ORDER BY l.id DESC LIMIT ?) ORDER BY id', book, limit);
+	/**
+	 * Грешни опити за вход с имейла на човека, от адреси, от които той никога не е влизал, след последната смяна на паролата.
+	 * code — колко пъти вторият код е бил грешен, тоест паролата е била вярна.
+	 */
+	strangers(user: string, wrong: string[], code: string, changed: string[], from: string): { tries: number; code: number; last: string | null } {
+		const marks = (l: unknown[]) => l.map(() => '?').join(',');
+		const since = this.one<{ at: string | null }>(`SELECT max(at) at FROM log WHERE user = ? AND kind = 'role' AND text IN (${marks(changed)})`, user, ...changed)?.at;
+		const r = this.one<{ tries: number; code: number | null; last: string | null }>(
+			`SELECT count(*) tries, sum(text = ?) code, max(at) last FROM log WHERE kind = 'refused' AND at > ? AND text IN (${marks([...wrong, code])})
+			AND ip IS NOT NULL AND ip NOT IN (SELECT ip FROM log WHERE user = ? AND kind IN ('role', 'app') AND ip IS NOT NULL)`,
+			code, since && since > from ? since : from, ...wrong, code, user)!;
+		return { tries: r.tries, code: r.code ?? 0, last: r.last };
+	}
 	clearLog = () => this.run('DELETE FROM log');
 
 	/** Цяло копие на базата, докато тя работи. */

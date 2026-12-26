@@ -277,3 +277,10 @@ export function todo(a: Assembly, today: string): Todo | null {
 	if (p === 'held' || (p === 'posted' && today > a.on)) return { what: 'minutes', by: minutesBy(a) };
 	return p === 'draft' ? { what: 'post', by: postBy(a) } : { what: 'meet', by: a.on };
 }
+
+/** Събранията, по които има работа за домоуправителя до два дни: покана, протокол, съобщение. */
+export const pressing = (book: Book, today: string): Assembly[] =>
+	book.assemblies.filter((a) => {
+		const d = todo(a, today);
+		return !!d && d.what !== 'meet' && d.by <= addDays(today, 2);
+	});

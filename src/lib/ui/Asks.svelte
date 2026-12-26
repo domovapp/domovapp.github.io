@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { waitingFor } from '../store/waiting.svelte.ts';
 	import { onMount } from 'svelte';
 	import { monthOf } from '../core/months.ts';
 	import type { Ask } from '../core/resident.ts';
@@ -16,7 +17,10 @@
 	let list = $state.raw<Ask[]>([]);
 	let err = $state('');
 	let busy = $state(false);
-	onMount(() => void api<Ask[]>('GET', `${at}/asks`).then((l) => (list = l), () => undefined));
+	let loaded = $state(false);
+	// Значката в менюто намалява веднага, а не чак при следващата страница.
+	$effect(() => void (loaded && (waitingFor.asks = list.length)));
+	onMount(() => void api<Ask[]>('GET', `${at}/asks`).then((l) => ((list = l), (loaded = true)), () => undefined));
 	const rows = (a: Ask): Array<[string, string]> => {
 		const unit = book.units.find((u) => u.id === a.unit);
 		if (!unit) return [];

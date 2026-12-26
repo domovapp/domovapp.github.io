@@ -31,11 +31,13 @@
 	import MeetCard from '#lib/ui/MeetCard.svelte';
 	import Me, { type Info } from '#lib/ui/Me.svelte';
 	import MonthReport from '#lib/ui/MonthReport.svelte';
-	import { install, ownIcon } from '#lib/ui/install.svelte.ts';
+	import { iconBadge, install, ownIcon } from '#lib/ui/install.svelte.ts';
 	import InstallApp from '#lib/ui/InstallApp.svelte';
 	import PayInfo from '#lib/ui/PayInfo.svelte';
+	import Pin from '#lib/ui/Pin.svelte';
 	import PollResult from '#lib/ui/PollResult.svelte';
 	import { showTheme } from '#lib/ui/theme.ts';
+	import { see, unseen } from '#lib/ui/unseen.ts';
 
 	const h = t.home;
 	/** Знакът € не остава сам на нов ред. */
@@ -113,6 +115,19 @@
 	const urgent = $derived((v?.posts ?? []).filter((p) => p.urgent));
 	const waiting = $derived((v?.polls ?? []).filter((p) => p.state === 'open' && p.mine.some((m) => !m.choice)).length);
 
+	/** Нови обяви, събрания и документи от последното отваряне на раздела (RG-164). „Виж както съседа“ не пипа нищо. */
+	const ids = $derived({ news: [...(v?.posts ?? []).map((p) => p.id), ...(v?.assemblies ?? []).map((x) => x.a.id)], docs: (v?.docs ?? []).map((d) => d.id) });
+	let fresh = $state({ news: 0, docs: 0 });
+	$effect(() => {
+		if (!v || as) return;
+		for (const x of ['news', 'docs'] as const) if (tab === x) see(id, x, ids[x]);
+		fresh = { news: unseen(id, 'news', ids.news), docs: unseen(id, 'docs', ids.docs) };
+	});
+	/** Гласът чака и е работа, а новото е само за сведение: двете са едно число, но с думи се различават. */
+	const badge = (x: Tab) => (x === 'news' ? waiting + fresh.news : x === 'docs' ? fresh.docs : 0);
+	const badgeText = (x: Tab) => [x === 'news' && waiting && t.pin.votes(waiting), x !== 'account' && x !== 'house' && fresh[x] && t.pin.fresh(fresh[x])].filter(Boolean).join(', ');
+	$effect(() => void (as || iconBadge(badge('news') + badge('docs'))));
+
 	const today = todayIso();
 	const meeting = $derived((v?.assemblies ?? []).filter((x) => !x.held && !x.a.cancelled && x.a.on >= today).at(-1));
 	const now = monthOf(new Date());
@@ -184,7 +199,7 @@
 		{#each urgent as x (x.id)}<div class="alarm" role="alert"><strong>{n.urgentBadge}: {x.title}</strong>{#if x.text}<p class="txt">{x.text}</p>{/if}{@render event(x)}</div>{/each}
 		<nav aria-label="Domovapp">
 			{#each TABS as x (x)}
-				<button class={[tab === x && 'on']} aria-current={tab === x ? 'page' : undefined} onclick={() => go(x)}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={ICON[x]} /></svg><span>{h.tabs[x]}</span>{#if x === 'news' && waiting}<span class="count">{waiting}</span>{/if}</button>
+				<button class={[tab === x && 'on']} aria-current={tab === x ? 'page' : undefined} onclick={() => go(x)}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={ICON[x]} /></svg><span>{h.tabs[x]}</span>{#if badge(x)}<span class="count"><Pin n={badge(x)} text={badgeText(x)} /></span>{/if}</button>
 			{/each}
 		</nav>
 
@@ -399,13 +414,6 @@
 		position: absolute;
 		top: 2px;
 		left: calc(50% + 8px);
-		min-width: 1.5em;
-		padding: 0 5px;
-		border-radius: 999px;
-		background: var(--accent);
-		color: #13212b;
-		font-size: 0.75rem;
-		line-height: 1.5em;
 	}
 	.vote {
 		display: grid;

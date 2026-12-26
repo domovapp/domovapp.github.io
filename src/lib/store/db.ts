@@ -23,6 +23,8 @@ export interface StoredBook {
 	rev?: number;
 	/** Какъв е този човек за книгата — само в Domovapp Server. */
 	role?: BookRole;
+	/** В списъка на сървъра: колко неща чакат там този човек (RG-162). */
+	waits?: number;
 	/** Чака ли се новият домоуправител да приеме — само в Domovapp Server. */
 	passing?: Passing | null;
 }

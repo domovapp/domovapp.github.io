@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
+	import { todos, total, type Section } from '#lib/core/todos.ts';
 	import { archive } from '#lib/store/archive.svelte.ts';
 	import { downloadBackup } from '#lib/store/backup.ts';
 	import { store } from '#lib/store/book.svelte.ts';
@@ -10,10 +11,14 @@
 	import { log } from '#lib/store/log.ts';
 	import { ApiError, SERVER } from '#lib/store/remote.ts';
 	import { role } from '#lib/store/role.svelte.ts';
+	import { waitingFor } from '#lib/store/waiting.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import { showTheme } from '#lib/ui/theme.ts';
 	import Brand from '#lib/ui/Brand.svelte';
+	import { todayIso } from '#lib/ui/labels.ts';
+	import { iconBadge } from '#lib/ui/install.svelte.ts';
 	import { ALL, refused } from '#lib/ui/launch.ts';
+	import Pin from '#lib/ui/Pin.svelte';
 
 	let { children } = $props();
 
@@ -64,7 +69,17 @@
 	/** Разделът от „Още“, който е отворен, се вижда и отвън. */
 	const current = $derived(more.find((x) => active(x.href)));
 	let open = $state(false);
-	afterNavigate(() => (open = false));
+	const look = () => void (store.canEdit && waitingFor.load(store.rec?.id));
+	afterNavigate(() => {
+		open = false;
+		look();
+	});
+	$effect(look);
+	/** Колко неща чакат във всеки раздел (RG-162). Само за който може да ги свърши. */
+	const counts = $derived(store.book && store.canEdit ? todos(store.book, todayIso(), { asks: waitingFor.asks, bills: waitingFor.bills, handover: store.rec?.passing?.me === 'to' }) : null);
+	const todo = (href: string) => counts?.[href.slice(5) as Section] ?? 0;
+	$effect(() => iconBadge(counts ? total(counts) : 0));
+	const inMore = $derived(more.reduce((s, x) => s + todo(x.href), 0));
 	const active = (href: string) => {
 		const p = page.url.pathname.replace(/\/$/, '');
 		const h = resolve(href as '/app');
@@ -82,7 +97,10 @@
 	}
 </script>
 
+<svelte:document onvisibilitychange={() => document.hidden || look()} />
 <svelte:window onclickcapture={guard} onsubmitcapture={guard} onkeydown={(e) => e.key === 'Escape' && (open = false)} onclick={(e) => { if (open && !(e.target as Element).closest('.more')) open = false; }} />
+
+{#snippet pin(n?: number)}{#if n}<Pin {n} text={t.pin.waits(n)} />{/if}{/snippet}
 
 {#if store.loading}
 	<p class="wrap muted">Зареждане…</p>
@@ -93,12 +111,12 @@
 			<div class="where"><Brand sub={store.book.settings.name} /><a class="btn small" href="{resolve('/start')}{ALL}">{t.place.all}</a></div>
 			<nav aria-label="Раздели">
 				{#each main as x (x.href)}
-					<a href={resolve(x.href)} class={[active(x.href) && 'on']} aria-current={active(x.href) ? 'page' : undefined}>{x.label}</a>
+					<a href={resolve(x.href)} class={[active(x.href) && 'on']} aria-current={active(x.href) ? 'page' : undefined}>{x.label}{@render pin(todo(x.href))}</a>
 				{/each}
 				<div class="more">
-					<button class={[current && 'on']} aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)}>{current?.label ?? t.nav.more} <span aria-hidden="true">▾</span></button>
+					<button class={[current && 'on']} aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)}>{current?.label ?? t.nav.more}{@render pin(inMore)} <span aria-hidden="true">▾</span></button>
 					{#if open}
-						<div class="menu">{#each more as x (x.href)}<a href={resolve(x.href)} class={[active(x.href) && 'on']} aria-current={active(x.href) ? 'page' : undefined}>{x.label}</a>{/each}</div>
+						<div class="menu">{#each more as x (x.href)}<a href={resolve(x.href)} class={[active(x.href) && 'on']} aria-current={active(x.href) ? 'page' : undefined}>{x.label}{@render pin(todo(x.href))}</a>{/each}</div>
 					{/if}
 				</div>
 			</nav>

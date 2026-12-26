@@ -10,6 +10,7 @@ import { unlock } from '../src/lib/core/fix.ts';
 import { chargesForMonth, summarize } from '../src/lib/core/ledger.ts';
 import { todayIso } from '../src/lib/core/months.ts';
 import { unitLabels } from '../src/lib/core/names.ts';
+import { todos, total } from '../src/lib/core/todos.ts';
 import { apply, check, FORMAT_VERSION, replay, type Entry, type Op } from '../src/lib/core/ops.ts';
 import type { Book, OwnerChange } from '../src/lib/core/types.ts';
 import { attach, detach, extract, type People } from '../src/lib/store/people.ts';
@@ -410,7 +411,19 @@ export function createApp(o: Options) {
 		},
 
 		// ── Книги ──
-		'GET books': (c) => store.books(need(c)).map((b) => ({ ...b, role: b.role ?? 'manager' })),
+		'GET books': (c) => {
+			const u = need(c);
+			// Колко неща чакат във всяка сграда (RG-162). Контрольорът само гледа и не го чака нищо.
+			const waits = (id: string, role: string) => {
+				if (role === 'auditor') return 0;
+				try {
+					return total(todos(bookNow(id).book, todayIso(), { asks: store.waiting(id).length, bills: store.bills(id).length, handover: passView(id, u)?.me === 'to' }));
+				} catch {
+					return 0;
+				}
+			};
+			return store.books(u).map((b) => ({ ...b, role: b.role ?? 'manager', waits: waits(b.id, b.role ?? 'manager') }));
+		},
 		'POST books': (c) => {
 			const u = need(c);
 			if (!u.admin && !store.managesAny(u.id)) throw new Fail(403, say.forbidden);
@@ -448,6 +461,17 @@ export function createApp(o: Options) {
 			const row = store.book(id)!;
 			note(c, 'book', say.log.opened(row.name), id);
 			return { id, name: row.name, rev: row.rev, updatedAt: row.updated, people: JSON.parse(row.people), entries: store.entries(id), role, passing: passView(id, user) };
+		},
+		/** Колко неща чакат домоуправителя: за значките в менюто (RG-162). */
+		'GET books/:id/waiting': (c, id) => {
+			access(c, id);
+			return { asks: store.waiting(id).length, bills: store.bills(id).length };
+		},
+		/** Опити за вход в моя профил от място, от което аз не съм влизал (RG-163). */
+		'GET alerts': (c) => {
+			const u = need(c);
+			if (!u.email || !u.pass) return { tries: 0, code: 0, last: null };
+			return store.strangers(u.id, [say.log.failed(u.email), say.log.blocked(u.email)], say.log.otpFailed(u.email), [say.log.password, say.log.joined], new Date(Date.now() - 30 * 864e5).toISOString());
 		},
 		'GET books/:id/rev': (c, id) => {
 			access(c, id);

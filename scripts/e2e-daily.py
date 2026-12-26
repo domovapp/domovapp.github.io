@@ -6,6 +6,7 @@
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -207,6 +208,27 @@ try:
         ok('събитието идва от сървъра като календар', got == [200, 'text/calendar; charset=utf-8', True], got)
         shot(c, 'n5-novini')
 
+        # Значка за новото при съседа (RG-164): първия път нищо не е ново, после се вижда, докато се отвори разделът
+        c.get_by_role('button', name='Сметка', exact=True).click()
+        ok('няма значка за вече видяното', c.locator('nav .pin').count() == 0, c.locator('nav').inner_text())
+        a.goto(URL + '/app/news')
+        a.get_by_role('button', name='+ Обява').click()
+        a.get_by_label('Заглавие').fill('Сменена крушка на входа')
+        a.get_by_label('Текст').fill('Свети отново.')
+        a.get_by_role('button', name='Публикувай').click()
+        a.get_by_role('heading', name='Сменена крушка на входа').wait_for()
+        c.goto(URL + '/home')
+        news = c.get_by_role('button', name='Новини (едно ново)')
+        news.wait_for()
+        shot(c, 'n5-znachka')
+        news.click()
+        c.get_by_role('heading', name='Сменена крушка на входа').wait_for()
+        c.get_by_role('button', name='Новини', exact=True).wait_for()
+        c.reload()
+        c.get_by_role('button', name='Сметка', exact=True).wait_for()
+        c.wait_for_timeout(500)
+        ok('след отварянето значката я няма, и след презареждане', c.locator('nav .pin').count() == 0, c.locator('nav').inner_text())
+
         # Променени данни (RG-135)
         c.get_by_role('button', name='Сметка', exact=True).click()
         c.get_by_role('button', name='Има промяна').click()
@@ -219,15 +241,50 @@ try:
         form.get_by_role('button', name='Прати на домоуправителя').click()
         c.get_by_text('Чака домоуправителя').wait_for()
         a.goto(URL + '/app')
+        a.get_by_role('button', name='Още (чака').wait_for()
+        a.get_by_role('button', name='Още (чака').click()
+        ok('RG-162: значката е и до „Съседи“ в менюто', a.get_by_role('link', name='Съседи (чака едно нещо)').count() == 1, a.locator('header nav').inner_text())
+        shot(a, 'd4-znachka')
+        a.keyboard.press('Escape')
+        a.goto(URL + '/start?all')
+        a.locator('.books .pin').wait_for()
+        ok('и до името на сградата в „Всички сгради“', a.locator('.books .pin').inner_text().startswith('1'), a.locator('.books').inner_text())
+        shot(a, 'd4-sgradi')
+        a.goto(URL + '/app')
         a.get_by_text('Един съсед чака да одобрите').click()
         a.get_by_role('heading', name='Съсед иска промяна').wait_for()
         ok('домоуправителят вижда старото и новото', f'{was} → {int(was) + 1}' in a.locator('#iskania').inner_text() and '→ 0888 000 333' in a.locator('#iskania').inner_text(), a.locator('#iskania').inner_text())
         shot(a, 'd4-iskane')
         a.get_by_role('button', name='Одобри').click()
         a.locator('#iskania').wait_for(state='detached')
+        ok('и се маха, щом няма какво да чака', a.locator('header nav .pin').count() == 0, a.locator('header nav').inner_text())
         c.reload()
         c.get_by_text('Домоуправителят прие промяната').wait_for()
         ok('новият брой е при съседа', f'Живущи: {int(was) + 1}' in c.locator('body').inner_text())
+
+        # Чужди опити за вход (RG-163): редове в лога, все едно някой е пробвал от друг адрес
+        db = sqlite3.connect(Path(env['DATA_DIR']) / 'domovapp.db', timeout=10)
+        for minute in (10, 11, 12):
+            at = a.evaluate(f'() => new Date(Date.now() - {minute} * 60000).toISOString()')
+            db.execute("INSERT INTO log (at, kind, text, ip) VALUES (?, 'refused', 'Неуспешен вход с maria@example.com', '203.0.113.7')", (at,))
+        db.commit()
+        db.close()
+        a.goto(URL + '/app')
+        pin = a.get_by_role('button', name='Парола (3 грешни опита за вход от непознато място)')
+        pin.wait_for()
+        shot(a, 'd5-parola')
+        pin.click()
+        a.get_by_text('3 пъти някой е опитал да влезе').wait_for()
+        a.wait_for_timeout(300)
+        bad = a.evaluate(CHECK)
+        ok('RG-163: червената значка казва кога и колко пъти, и всичко се чете', not bad, bad)
+        shot(a, 'd5-parola-otvorena')
+        a.get_by_role('button', name='Аз бях').click()
+        a.get_by_role('button', name='Парола', exact=True).wait_for()
+        a.reload()
+        a.get_by_role('button', name='Парола', exact=True).wait_for()
+        a.wait_for_timeout(600)
+        ok('„Аз бях“ я маха и след презареждане', a.get_by_role('button', name='Парола (').count() == 0)
 
         # С банкова сметка „Плати“ излиза сам (RG-136)
         a.goto(URL + '/app/settings')

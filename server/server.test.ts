@@ -345,6 +345,33 @@ describe('втора защита (RG-66)', () => {
 	});
 });
 
+describe('чужди опити за вход (RG-163)', () => {
+	it('броят се само от непознат адрес и само след последната смяна на паролата', async () => {
+		const a = await admin();
+		const email = (await a.get('session')).body.user.email;
+		const alerts = async () => (await a.get('alerts')).body;
+		// Собствена грешка от същия компютър не е тревога.
+		await browser().post('login', { email, password: 'сбъркана парола' });
+		expect(await alerts()).toEqual({ tries: 0, code: 0, last: null });
+		const strange = (text: string, ip: string) => app.store.log('refused', text, { ip });
+		for (let i = 0; i < 4; i++) strange(`Неуспешен вход с ${email}`, '203.0.113.7');
+		strange('Неуспешен вход с drug@example.com', '203.0.113.7');
+		expect(await alerts()).toMatchObject({ tries: 4, code: 0 });
+		strange(`Грешен втори код за ${email}`, '203.0.113.7');
+		expect(await alerts()).toMatchObject({ tries: 5, code: 1 });
+		await new Promise((r) => setTimeout(r, 5));
+		expect((await a.post('password', { old: PASS, password: 'съвсем нова парола' })).status).toBe(200);
+		expect(await alerts()).toEqual({ tries: 0, code: 0, last: null });
+		expect((await browser().get('alerts')).status).toBe(401);
+	});
+	it('чакащите неща вижда само който има достъп до сградата', async () => {
+		const a = await admin();
+		await a.post('books', { id: 'es-1', entries: history('Вход А') });
+		expect((await a.get('books/es-1/waiting')).body).toEqual({ asks: 0, bills: 0 });
+		expect((await browser().get('books/es-1/waiting')).status).toBe(401);
+	});
+});
+
 describe('плащания по банка през сървъра (RG-67…RG-71)', () => {
 	it('движението и плащането от него се записват; името стои извън историята', async () => {
 		const a = await admin();

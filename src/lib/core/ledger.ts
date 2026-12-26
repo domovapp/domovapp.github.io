@@ -79,6 +79,12 @@ export function minWageFor(book: Book, year: number): Cents {
 	return years.length ? all[String(years[0])] : 0;
 }
 
+/** Фондът се смята по минималната заплата, а за тази година я няма. */
+export function wageMissing(book: Book, today: string): boolean {
+	const fund = fundAt(book.settings, monthOf(new Date(`${today}T12:00:00`)));
+	return (fund.method === 'legalMin' || (fund.method === 'idealParts' && !!fund.floor)) && !wages(book)[today.slice(0, 4)];
+}
+
 /** МРЗ по години: вградената таблица, допълнена с въведеното в настройките. */
 export function wages(book: Book): Record<string, Cents> {
 	return { ...MIN_WAGE, ...book.settings.minWage };

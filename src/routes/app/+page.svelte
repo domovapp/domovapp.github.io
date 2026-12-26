@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { annualSummary, checks, hasFund, unpaidExpenses, wages, type Status } from '#lib/core/ledger.ts';
+	import { annualSummary, checks, hasFund, unpaidExpenses, wageMissing, type Status } from '#lib/core/ledger.ts';
 	import { holdersOf } from '#lib/core/ops.ts';
 	import { usedFiles } from '#lib/core/files.ts';
 	import { flat, onFloors } from '#lib/core/floors.ts';
@@ -11,13 +11,14 @@
 	import { pollState } from '#lib/core/polls.ts';
 	import { t } from '#lib/texts/index.ts';
 	import { tableYears } from '#lib/core/table.ts';
-	import { fundAt } from '#lib/core/timeline.ts';
+	import { ending } from '#lib/core/todos.ts';
 	import { dateBg, entranceName, floorItems, todayIso, unitName } from '#lib/ui/labels.ts';
 	import { day } from '#lib/ui/meet.ts';
 	import { formatEur } from '#lib/core/money.ts';
 	import { store } from '#lib/store/book.svelte.ts';
 	import { fileKeys } from '#lib/store/files.ts';
 	import { api, SERVER } from '#lib/store/remote.ts';
+	import { waitingFor } from '#lib/store/waiting.svelte.ts';
 	import { session } from '#lib/store/session.svelte.ts';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
 	import Facade from '#lib/ui/Facade.svelte';
@@ -31,7 +32,7 @@
 	const s = $derived(store.sum!);
 	const issues = $derived(checks(book));
 	const year = new Date().getFullYear();
-	const wageMissing = $derived(fundAt(book.settings, monthOf(new Date())).method === 'legalMin' && !wages(book)[String(year)]);
+	const noWage = $derived(wageMissing(book, todayIso()));
 	let filter = $state<'all' | Status>('all');
 	let selected = $state<string | null>(null);
 	let entrance = $state<string>('all');
@@ -51,11 +52,8 @@
 	const annual = $derived(annualSummary(book, new Date().getFullYear(), todayIso()));
 	const unpaid = $derived(unpaidExpenses(book));
 	/** Съседи, които чакат одобрение на данните си (RG-135). */
-	let asks = $state(0);
-	onMount(() => {
-		if (SERVER && store.rec) api<unknown[]>('GET', `books/${encodeURIComponent(store.rec.id)}/asks`).then((l) => (asks = l.length), () => undefined);
-		if (SERVER && store.rec) api<{ list: unknown[] }>('GET', `books/${encodeURIComponent(store.rec.id)}/bills`).then((b) => (bills = b.list.length), () => undefined);
-	});
+	const asks = $derived(waitingFor.asks);
+	onMount(() => void waitingFor.load(store.rec?.id));
 	/** Файлове, които книгата иска, а ги няма: върнат архив без тях, друг браузър (RG-85, RG-154). */
 	let lost = $state(0);
 	onMount(() => {
@@ -68,10 +66,10 @@
 		if (SERVER && session.me?.admin) api<typeof outside>('GET', 'backup').then((x) => (outside = x), () => undefined);
 	});
 	/** Сметки от доставчици, дошли по пощата (RG-139). */
-	let bills = $state(0);
+	const bills = $derived(waitingFor.bills);
 	const fresh = $derived(book.issues.filter((i) => i.state === 'new').length);
 	/** Договор или застраховка, които изтичат до месец. */
-	const ending = $derived(book.docs.filter((d) => d.until && d.until >= todayIso() && d.until <= todayIso(new Date(Date.now() + 30 * 864e5))));
+	const ends = $derived(ending(book, todayIso()));
 	const polls = $derived(book.polls.filter((p) => pollState(p, todayIso()) === 'open').length);
 	/** Какво предстои по общите събрания, с последния ден. */
 	const meet = $derived(book.assemblies.flatMap((a) => {
@@ -99,12 +97,12 @@
 {#if asks}<p class="notice warn"><a href="{resolve('/app/neighbors')}#iskania">{t.folk.asksDash(asks)}</a></p>{/if}
 {#if outside.error}<p class="notice err" role="alert">{t.version.outside(dateBg(todayIso(new Date(outside.since ?? Date.now()))), outside.error)}</p>{/if}
 {#if bills}<p class="notice warn"><a href="{resolve('/app/expenses')}#poshta">{t.bills.dash(bills)}</a></p>{/if}
-{#each ending as d (d.id)}<p class="notice warn"><a href={resolve('/app/documents')}>{t.docs.ending(d.title, dateBg(d.until!))}</a></p>{/each}
+{#each ends as d (d.id)}<p class="notice warn"><a href={resolve('/app/documents')}>{t.docs.ending(d.title, dateBg(d.until!))}</a></p>{/each}
 {#each meet as x (x.id)}<p class={['notice', x.warn && 'warn']}><a href="{resolve('/app/assembly')}?id={x.id}">{x.text}</a></p>{/each}
 {#if polls}<p class="notice"><a href={resolve('/app/news')}>{t.news.dash(polls)}</a></p>{/if}
 {#if moves}<p class="notice"><a href={resolve('/app/bank')}>{t.pay.dash(moves)}</a></p>{/if}
 
-{#if wageMissing}
+{#if noWage}
 	<p class="notice warn">Няма минимална заплата за {year} г. и вноската за фонда е по старата. <a href={resolve('/app/settings')}>Въведете я в „Настройки“</a></p>
 {/if}
 

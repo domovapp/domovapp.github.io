@@ -497,7 +497,8 @@ describe('вход на съседа (RG-77)', () => {
 		expect(people[unit('3')]).toMatchObject({ phone: '0888 777 777', email: 'nov@example.com' });
 		expect(JSON.stringify(all)).not.toMatch(/777 777|nov@example/);
 		expect(all.at(-1).text).toContain('живущи → 4, животни → 1, нов контакт, по искане на съседа');
-		expect(JSON.stringify(app.store.db.prepare('SELECT * FROM asks').all())).not.toMatch(/777|nov@|Родих/);
+		// Само данните: случайният номер на имота понякога съдържа „777“.
+		expect(JSON.stringify(app.store.db.prepare('SELECT data FROM asks').all())).not.toMatch(/777|nov@|Родих/);
 	});
 	it('наемател не сменя контакта на собственика; отказът стига до съседа с причината (RG-135)', async () => {
 		const a = await manager(false);

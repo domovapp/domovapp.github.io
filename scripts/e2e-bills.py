@@ -186,6 +186,7 @@ try:
         ok('файлът се отваря', a.request.get(URL + first.get_by_role('link', name='PDF').get_attribute('href')).body() == PDF)
         shot(a, 'p2-predlozhenie')
         a.goto(URL + '/app')
+        a.get_by_role('link', name='Сметки (чака едно нещо)').wait_for()
         a.get_by_role('link', name='По пощата дойде сметка от доставчик').click()
         first.wait_for()
         ok('таблото води до сметката', a.url.endswith('/app/expenses#poshta'))
@@ -196,6 +197,7 @@ try:
         first.get_by_role('button', name='Запиши сметката').click()
         card.get_by_text('Записана: Поддръжка на асансьора').wait_for()
         ok('списъкът е празен', card.locator('article').count() == 0)
+        ok('RG-162: и значката до „Сметки“ я няма', a.locator('header nav .pin').count() == 0, a.locator('header nav').inner_text())
         a.get_by_role('heading', name=re.compile('Чака плащане')).wait_for()
         entries = a.evaluate("async (id) => (await (await own('/api/books/' + id)).json()).entries", book)[before:]
         x = next(e['op']['r'] for e in entries if e['op'].get('c') == 'expenses')

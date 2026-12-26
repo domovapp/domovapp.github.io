@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { waitingFor } from '../store/waiting.svelte.ts';
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { formatEur, parseEur } from '../core/money.ts';
@@ -60,6 +61,7 @@
 	const holders = $derived(holdersOf(book.settings));
 
 	let v = $state.raw<View | null>(null);
+	$effect(() => void (v && (waitingFor.bills = v.list.length)));
 	/** Докато няма какво да се проверява, картата стои най-долу и не пречи на месеца. */
 	let low = $state(true);
 	const find = () => requestAnimationFrame(() => document.getElementById('poshta')?.scrollIntoView({ block: 'start' }));

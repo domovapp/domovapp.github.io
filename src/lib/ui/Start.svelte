@@ -2,6 +2,8 @@
 	import { goto } from '$app/navigation';
 	import { asset, resolve } from '$app/paths';
 	import { onDestroy, onMount } from 'svelte';
+	import { replay } from '#lib/core/ops.ts';
+	import { todos, total } from '#lib/core/todos.ts';
 	import { readBackup, type ParsedBackup } from '#lib/store/backup.ts';
 	import { clearCurrentId, currentId, getBook, listBooks, saveBook, setCurrentId, type StoredBook } from '#lib/store/db.ts';
 	import { restoreFiles } from '#lib/store/files.ts';
@@ -10,11 +12,12 @@
 	import { session } from '#lib/store/session.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import Icon from '#lib/site/Icon.svelte';
+	import Pin from './Pin.svelte';
 	import Brand from '#lib/ui/Brand.svelte';
 	import Door from '#lib/ui/Door.svelte';
 	import InstallApp from '#lib/ui/InstallApp.svelte';
 	import { savedHouse } from '#lib/ui/door.ts';
-	import { dateBg } from '#lib/ui/labels.ts';
+	import { dateBg, todayIso } from '#lib/ui/labels.ts';
 	import { ALL, takeRefused, toOpen } from '#lib/ui/launch.ts';
 
 	let books = $state<StoredBook[]>([]);
@@ -46,7 +49,7 @@
 			}
 			// Последната вече я няма: следващия път не се търси.
 			if (currentId() && !list.some((b) => b.id === currentId())) clearCurrentId();
-			books = list;
+			books = SERVER ? list : list.map((b) => ({ ...b, waits: waits(b) }));
 		} catch (e) {
 			error = SERVER ? (e as Error).message : 'Браузърът не позволява запис на данни (напр. частен режим). Отворете страницата в нормален прозорец.';
 		}
@@ -54,6 +57,15 @@
 		ready = true;
 	});
 
+	/** Колко неща чакат в сградата (RG-162). Сървърът ги праща готови, а тук се смятат от записаното. */
+	function waits(b: StoredBook): number {
+		try {
+			const book = replay(b.entries);
+			return book ? total(todos(book, todayIso())) : 0;
+		} catch {
+			return 0;
+		}
+	}
 	function open(id: string) {
 		setCurrentId(id);
 		goto(resolve('/app'));
@@ -101,7 +113,7 @@
 			<ul class="books">
 				{#each books as b (b.id)}
 					<li class="card spread">
-						<span><strong>{b.name}</strong><br /><span class="muted small">Последна промяна: {dateBg(b.updatedAt)}</span></span>
+						<span><strong>{b.name}</strong>{#if b.waits}<Pin n={b.waits} text={t.pin.waits(b.waits)} />{/if}<br /><span class="muted small">Последна промяна: {dateBg(b.updatedAt)}</span></span>
 						<button class="btn primary" onclick={() => open(b.id)}>Отвори</button>
 					</li>
 				{/each}

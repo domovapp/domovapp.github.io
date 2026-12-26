@@ -7,6 +7,7 @@
 	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 	import CopyText from '#lib/ui/CopyText.svelte';
+	import { news } from '#lib/ui/news.svelte.ts';
 	import { applyUpdate, forceUpdate } from '#lib/ui/update.ts';
 	import { parts, type View } from '#lib/ui/version.ts';
 
@@ -32,7 +33,7 @@
 		try {
 			const x = await api<View>('GET', 'update');
 			gone = 0;
-			view = x;
+			view = news.view = x;
 			// Пред тази страница сървърът се смени: приложението минава на същата версия. Иначе опитва само веднъж.
 			if (x.version !== __VERSION__ && !x.busy) return void (watching ? applyUpdate() : forceUpdate());
 			watching = x.busy;
@@ -57,7 +58,7 @@
 	async function act(path: string, body = {}) {
 		err = '';
 		try {
-			view = { ...(await api<View>('POST', path, body)), admins: [] };
+			view = news.view = { ...(await api<View>('POST', path, body)), admins: [] };
 			return true;
 		} catch (e) {
 			err = (e as Error).message;

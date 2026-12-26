@@ -97,7 +97,7 @@ async function answer<T>(r: Response, path: string, reading = false): Promise<T>
 const seen = new Map<string, number>();
 
 export const remote = {
-	list: () => api<Array<{ id: string; name: string; updated: string; role: BookRole }>>('GET', 'books').then((l) => l.map((b): StoredBook => ({ id: b.id, name: b.name, updatedAt: b.updated, entries: [], role: b.role }))),
+	list: () => api<Array<{ id: string; name: string; updated: string; role: BookRole; waits?: number }>>('GET', 'books').then((l) => l.map((b): StoredBook => ({ id: b.id, name: b.name, updatedAt: b.updated, entries: [], role: b.role, waits: b.waits }))),
 	async get(id: string): Promise<StoredBook | undefined> {
 		try {
 			const b = await api<StoredBook>('GET', `books/${encodeURIComponent(id)}`);

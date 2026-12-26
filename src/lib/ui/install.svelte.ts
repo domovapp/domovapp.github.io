@@ -65,3 +65,9 @@ export const install = {
 		return (await e.prompt()).outcome === 'accepted';
 	}
 };
+
+/** Числото върху иконата на инсталираното приложение (RG-162). Където го няма или не е разрешено, не става нищо. */
+export function iconBadge(n: number): void {
+	const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+	void (n ? nav.setAppBadge?.(n) : nav.clearAppBadge?.())?.catch(() => undefined);
+}

@@ -99,6 +99,7 @@ try:
         # Иконата отваря направо сградата (RG-122)
         a.goto(URL + '/')
         a.wait_for_url('**/app')
+        a.get_by_role('link', name='Всички сгради').wait_for()
         ok('от началната страница се влиза направо в сградата', a.get_by_role('link', name='Всички сгради').count() == 1)
         a.get_by_role('link', name='Всички сгради').click()
         a.get_by_role('heading', name='Вашите етажни собствености').wait_for()

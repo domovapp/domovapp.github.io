@@ -12,6 +12,7 @@
 
 	const nav: Array<[Page, string, IconName]> = [
 		['/', site.nav.home, 'house-line'],
+		['/features', site.nav.can, 'list-checks'],
 		['/download', site.nav.download, 'download-simple'],
 		['/install', site.nav.install, 'app-window'],
 		['/setup', site.nav.setup, 'sliders-horizontal']
@@ -24,7 +25,7 @@
 			<a class="brand" href={resolve('/')}><img src={logo} alt="" width="40" height="40" /> Domovapp</a>
 			<nav aria-label={site.nav.label}>
 				{#each nav as [path, name, icon] (path)}
-					<a href={link(path)} aria-current={path === here ? 'page' : undefined}><Icon name={icon} size={20} tone="light" />{name}</a>
+					<a href={link(path)} aria-current={path === here ? 'page' : undefined} class={{ home: path === '/' }}><Icon name={icon} size={20} tone="light" />{name}</a>
 				{/each}
 			</nav>
 		</div>
@@ -43,6 +44,7 @@
 			<div>
 				<h2>{site.foot.start}</h2>
 				<ul>
+					<li><a href={resolve('/features')}>{site.nav.can}</a></li>
 					<li><a href={resolve('/download')}>{site.nav.download}</a></li>
 					<li><a href={resolve('/install')}>{site.nav.install}</a></li>
 					<li><a href={resolve('/setup')}>{site.nav.setup}</a></li>
@@ -178,6 +180,10 @@
 		.site nav a {
 			padding: 0 10px;
 			gap: 6px;
+		}
+		/* До началото води и логото. Така менюто остава на два реда. */
+		.site nav a.home {
+			display: none;
 		}
 	}
 </style>

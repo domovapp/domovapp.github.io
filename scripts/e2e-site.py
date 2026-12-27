@@ -61,7 +61,7 @@ with sync_playwright() as p:
 
     # Без JavaScript: това виждат търсачките
     ctx, a = tab(java_script_enabled=False)
-    for path, words in (('/', 'Домовата книга на входа'), ('/download', 'На какво ще работи?'), ('/install', 'Server с инсталатор'), ('/setup', 'Създайте сградата')):
+    for path, words in (('/', 'Домовата книга на входа'), ('/features', 'Дели точно, до цент'), ('/download', 'На какво ще работи?'), ('/install', 'Server с инсталатор'), ('/setup', 'Създайте сградата')):
         a.goto(URL + path)
         ok(f'{path} има съдържание и без JavaScript', words in a.inner_text('main'))
         head = a.evaluate("() => ({title: document.title, n: document.querySelectorAll('title').length, d: [...document.querySelectorAll('meta[name=description]')].map(m => m.content), c: document.querySelector('link[rel=canonical]')?.href, h1: document.querySelectorAll('h1').length})")
@@ -98,7 +98,8 @@ with sync_playwright() as p:
 
     # Изтегляне
     pick = a.locator('.hero').get_by_role('group', name='Система')
-    names = lambda: [re.sub(r'\s*(Готово|Подготвя се)$', '', x.replace('\n', ' ')) for x in a.locator('.result .name').all_inner_texts()]
+    names = lambda: [x.replace('\n', ' ') for x in a.locator('.way .name').all_inner_texts()]
+    whos = lambda: a.locator('.way .who').all_inner_texts()
     pick.get_by_role('button', name='NAS').click()
     ok('началото: бутонът казва избраната система', a.get_by_role('link', name='Вземи за NAS').count() == 1)
     ok('началото: под избора е само каквото е за нея', names() == ['Server с Docker'], names())
@@ -112,13 +113,19 @@ with sync_playwright() as p:
         return [getComputedStyle(b).color, bg]; }''')
     ok('имената на системите се четат върху фона', seen[0] != seen[1], seen)
     ok('версията е от package.json', f'версия е {VERSION} от' in a.inner_text('.hero'), a.inner_text('.hero'))
-    want = {'Windows': ['Personal в браузъра', 'Server за Windows', 'Server с Docker', 'Personal като програма'], 'Mac': ['Personal в браузъра', 'Server за Mac', 'Server с Docker', 'Personal като програма'], 'Linux': ['Server за Linux', 'Server с Docker', 'Personal в браузъра', 'Personal като програма'], 'NAS': ['Server с Docker'], 'Телефон': ['Personal на телефона', 'Моята сметка, за съседи']}
+    want = {'Windows': ['Personal в браузъра', 'Server за Windows'], 'Mac': ['Personal в браузъра', 'Server за Mac'], 'Linux': ['Personal в браузъра', 'Server за Linux'], 'NAS': ['Server с Docker'], 'Телефон': ['Personal на телефона', 'Моята сметка, за съседи']}
     for name, rows in want.items():
         a.get_by_role('group', name='Система').get_by_role('button', name=name).click()
         got = names()
         ok(f'{name}: само каквото е за него', got == rows, got)
+        first = {'NAS': ['За целия вход'], 'Телефон': ['Водя входа сам', 'Съсед съм']}.get(name, ['Само за мен', 'За целия вход'])
+        ok(f'{name}: първо пише за кого е', whos() == first, whos())
+        ok(f'{name}: Docker е на един ред под файла, без да се натрапва', a.locator('.way .foot', has_text='compose.yaml').count() == (1 if name in ('Windows', 'Mac', 'Linux') else 0))
     a.get_by_role('group', name='Система').get_by_role('button', name='Windows').click()
-    ok('това, което още го няма, няма бутон', a.locator('.result', has_text='Personal като програма').locator('a').count() == 0)
+    ok('това, което още го няма, няма бутон', a.locator('.way .foot', has_text='още се подготвя').locator('a').count() == 0 and a.locator('.way .foot', has_text='още се подготвя').count() == 1)
+    ok('разликата между трите варианта е на „Изтегляне“', [x.split()[0] for x in a.locator('.vars article h3').all_inner_texts()] == ['Personal', 'Server', 'Cloud'] and 'Предстои' in a.inner_text('.vars .cloud'), a.locator('.vars article h3').all_inner_texts())
+    old = a.locator('.log details')
+    ok('по-старите версии са свити, а се отварят', old.count() == 2 and not old.first.locator('ul').is_visible() and old.first.locator('summary').click() is None and old.first.locator('ul').is_visible(), old.count())
     for name in ('Празен шаблон', 'Попълнен пример', 'Обява за таблото'):
         href = a.locator('article', has_text=name).locator('a').get_attribute('href')
         size = a.evaluate('async u => { const r = await fetch(u); return r.ok ? (await r.arrayBuffer()).byteLength : 0; }', href)
@@ -126,11 +133,11 @@ with sync_playwright() as p:
 
     for name, file in (('Linux', 'Domovapp-Server-Linux-x64.deb'), ('Mac', 'Domovapp-Server-Mac.pkg'), ('Windows', 'Domovapp-Server-Setup.exe')):
         a.get_by_role('group', name='Система').get_by_role('button', name=name).click()
-        exe = a.locator('.result', has_text=f'Server за {name}')
+        exe = a.locator('.way', has_text=f'Server за {name}')
         ok(f'{name}: инсталаторът е от последното издание в GitHub', exe.get_by_role('link', name='Изтегли .').get_attribute('href').endswith(f'/releases/latest/download/{file}'))
 
     # Инсталиране
-    exe.get_by_role('link', name='Как се инсталира').click()
+    exe.locator('.act').get_by_role('link', name='Как се инсталира').click()
     a.wait_for_url('**/install#windows')
     a.get_by_role('heading', name='Server с инсталатор').wait_for()
     for name, word in (('Linux', 'sudo apt install'), ('Mac', 'Open Anyway'), ('Windows', 'Run anyway')):
@@ -156,15 +163,35 @@ with sync_playwright() as p:
 
     # Настройване
     a.goto(URL + '/setup')
-    ok('Server има 11 стъпки', a.locator('.step').count() == 11 and '11 стъпки' in a.inner_text('aside'))
+    ok('Server има 13 стъпки', a.locator('.step').count() == 13 and '13 стъпки' in a.inner_text('aside'))
     a.get_by_role('button', name='Personal').click()
-    ok('Personal има 7 стъпки, подредени от 1', a.locator('.step .no').all_inner_texts() == list('1234567') and '7 стъпки' in a.inner_text('aside'))
+    ok('Personal има 8 стъпки, подредени от 1', a.locator('.step .no').all_inner_texts() == list('12345678') and '8 стъпки' in a.inner_text('aside'))
     a.get_by_role('link', name='Приключете месеца').click()
     ok('списъкът води до стъпката', a.evaluate("location.hash") == '#close' and a.locator('#close').is_visible())
 
+    # Какво може
+    a.goto(URL + '/')
+    a.get_by_role('link', name='Всичко, което може Domovapp').click()
+    a.wait_for_url('**/features')
+    ok('„Какво може“ има пет части', a.locator('.part').count() == 5 and a.locator('.part li').count() > 30, a.locator('.part li').count())
+    ok('пише кое е само в Server', a.locator('#money li', has_text='Сметки от пощата').locator('.srv').count() == 1 and a.locator('#money li', has_text='Касата').first.locator('.srv').count() == 0)
+    a.get_by_role('link', name='За съседа').click()
+    ok('бутоните горе водят до частите', a.evaluate('location.hash') == '#folk' and a.locator('#folk h2').is_visible())
+    a.goto(URL + '/')
+    a.get_by_role('link', name='Внеси данни').click()
+    a.get_by_role('heading', name='Откъде идват данните ви?').wait_for()
+    ok('„Имате таблица?“ води до внасянето', a.url.endswith('/import'), a.url)
+
+    # С думата „Дължи“ сумата е без минус, и в програмата, и на сайта (RG-165)
+    a.goto(URL + '/demo')
+    a.locator('.facade .win.owes').first.click()
+    ok('демото: „Дължи“ е без минус и се казва веднъж', re.fullmatch(r'Дължи \d[\d\s]*,\d\d €', a.locator('.bal').inner_text().replace('\xa0', ' ')) is not None and a.locator('.acc .badge').count() == 0, a.locator('.acc').inner_text()[:200])
+    a.locator('.facade .win.paid').first.click()
+    ok('демото: платеното е „Платено напред“ или нула', re.match(r'(Платено напред )?\d', a.locator('.bal').inner_text()) is not None, a.locator('.bal').inner_text())
+
     # Всички вътрешни връзки и картинки
     links = set()
-    for path in ('/', '/download', '/install', '/setup'):
+    for path in ('/', '/features', '/download', '/install', '/setup'):
         a.goto(URL + path)
         links |= set(a.eval_on_selector_all('a[href]', f"l => l.map(x => x.href.split('#')[0]).filter(h => h.startsWith('{URL}'))"))
         for img in a.locator('main img').all():

@@ -20,6 +20,10 @@
 	const unit = $derived(unitAt(book.units.find((u) => u.id === unitId)!, monthOf(new Date())));
 	const annual = $derived(annualStatus(book, unit, new Date().getFullYear(), todayIso()));
 	const catName = $derived(new Map(book.categories.map((c) => [c.id, c.name])));
+	/** „Дължи 27,36 €“: думата вече казва накъде е, затова сумата е без минус (RG-165). */
+	const word = $derived(account.balance < 0 ? t.balance.owes : account.balance > 0 ? t.balance.ahead : '');
+	/** Значката остава, когато казва друго: освободен, обща сметка на собственика, нула. */
+	const said = $derived(!brief && account.status === (account.balance < 0 ? 'owes' : 'paid') && !!word);
 	const fmtW = (w: number) => (Number.isInteger(w) ? String(w) : w.toLocaleString('bg-BG', { maximumFractionDigits: 3 }));
 
 	const months = $derived.by(() => {
@@ -43,9 +47,9 @@
 <div class="acc">
 	<div class="spread">
 		<h2>{unitLabel(book, unit)}</h2>
-		<span class={['badge', account.status]}>{STATUS_SIGN[account.status]} {STATUS_TEXT[account.status]}</span>
+		{#if !said}<span class={['badge', account.status]}>{STATUS_SIGN[account.status]} {STATUS_TEXT[account.status]}</span>{/if}
 	</div>
-	{#if !brief}<p class={['bal', 'num', account.status]}>{formatEur(account.balance, { sign: true })}</p>{/if}
+	{#if !brief}<p class={['bal', 'num', account.status]}>{#if word}<span class="word">{word}</span>{' '}{/if}{formatEur(Math.abs(account.balance))}</p>{/if}
 	{#if others.length}<p class="muted small">Общ собственик с {others.map((u) => low(unitName(u))).join(', ')}. Статусът е според общата им сметка.</p>{/if}
 	{#if separate}<p class="small">Поддръжка: <strong class={['num', account.balance - account.fundBalance < 0 && 'due']}>{formatEur(account.balance - account.fundBalance, { sign: true })}</strong> · Фонд „Ремонт“: <strong class={['num', account.fundBalance < 0 && 'due']}>{formatEur(account.fundBalance, { sign: true })}</strong></p>{/if}
 	{#if unit.exempt}<p class="muted small">{unit.exempt.reason}. Не плаща вноски. Делът му {sharesAt(book.settings, monthOf(new Date())).exempt === 'cash' ? 'остава за касата' : 'се поема от останалите'}.</p>{/if}
@@ -105,6 +109,10 @@
 		font-size: 2.25rem;
 		font-weight: 700;
 		letter-spacing: -1px;
+	}
+	.word {
+		font-size: 1.375rem;
+		letter-spacing: -0.2px;
 	}
 	.bal.owes {
 		color: var(--due);

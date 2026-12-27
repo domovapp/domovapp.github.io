@@ -84,7 +84,7 @@ export function statementText(book: Book, month: string, s: Statement): string {
 		...s.bills.filter((b) => b.shares.size).map((b) => `  ${b.name}: ${formatEur(share(b))} от ${formatEur(b.total)}`),
 		...(fund ? [`  Фонд „Ремонт“: ${formatEur(fund)}`] : []),
 		...(s.moved ? [`Остава на бившия собственик: ${formatEur(s.moved, { sign: true })}`] : []),
-		`Сметка към ${dateBg(lastDayOf(month))}: ${formatEur(s.closing, { sign: true })}${s.closing < 0 ? ' (дължите)' : s.closing > 0 ? ' (платено напред)' : ''}`,
+		`Сметка към ${dateBg(lastDayOf(month))}: ${s.closing < 0 ? `${t.balance.youOwe} ` : s.closing > 0 ? `${t.balance.youAhead} ` : ''}${formatEur(Math.abs(s.closing))}`,
 		...payLines(book, s.units)
 	].join('\n');
 }

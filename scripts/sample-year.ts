@@ -8,8 +8,8 @@
 import { accounts, chargesForMonth, summarize } from '../src/lib/core/ledger.ts';
 import { cents } from '../src/lib/core/money.ts';
 import { apply, check, FORMAT_VERSION, type Entry, type Op } from '../src/lib/core/ops.ts';
-import { DEFAULT_CATEGORIES, MIN_WAGE, setupOps } from '../src/lib/core/setup.ts';
-import type { Book, Choice } from '../src/lib/core/types.ts';
+import { DEFAULT_CATEGORIES, MIN_WAGE, newUnit, setupOps } from '../src/lib/core/setup.ts';
+import type { Book, Choice, UnitKind } from '../src/lib/core/types.ts';
 
 const NAME = 'бл. 12, вх. А (пример)';
 const TODAY = '2026-12-23';
@@ -58,6 +58,9 @@ for (const x of setup) {
 	run(op, x.text, '2026-01-02');
 }
 const b = () => book!;
+// Под земята: гаражите и мазетата не участват в общите сметки.
+for (const [kind, floor, numbers] of [['garage', 0, ['Г1', 'Г2', 'Г3']], ['storage', -1, ['М1', 'М2', 'М3', 'М4', 'М5']]] as Array<[UnitKind, number, string[]]>)
+	for (const no of numbers) run({ t: 'put', c: 'units', r: { ...newUnit(b().entrances[0].id, no, floor, kind), id: next('u'), residents: 0, participates: false } }, `Имот ${no}`, '2026-01-02');
 const cat = (name: string) => b().categories.find((c) => c.name === name)!.id;
 const unit = (no: number) => b().units.find((u) => u.number === String(no))!.id;
 
@@ -96,13 +99,16 @@ for (let m = 1; m <= 12; m++) {
 const vote = (pollId: string, n: number, choice: Choice, date: string, paper = false) =>
 	run({ t: 'put', c: 'votes', r: { id: `${pollId}|${unit(n)}`, pollId, unitId: unit(n), choice, date, ...(paper ? { paper } : {}) } }, `Глас, имот ${n}`, date);
 const camera = next('q');
-run({ t: 'put', c: 'polls', r: { id: camera, date: '2026-12-18', until: '2026-12-28', title: 'Да сложим ли камера на входа?', text: 'Една камера над входната врата, без звук. Записът се пази седем дни.', amount: cents(180) } }, 'Допитване', '2026-12-18');
+run({ t: 'put', c: 'polls', r: { id: camera, date: '2026-12-18', until: '2027-01-10', title: 'Да сложим ли камера на входа?', text: 'Една камера над входната врата, без звук. Записът се пази седем дни.', amount: cents(180) } }, 'Допитване', '2026-12-18');
 for (const [n, c, paper] of [[1, 'yes'], [2, 'yes'], [4, 'yes'], [5, 'no'], [6, 'yes'], [7, 'yes', true], [9, 'abstain'], [10, 'yes'], [12, 'yes'], [13, 'no', true]] as Array<[number, Choice, boolean?]>) vote(camera, n, c, '2026-12-20', paper);
-run({ t: 'put', c: 'posts', r: { id: next('n'), date: '2026-12-21', title: 'Асансьорът се проверява на 29 декември', text: 'Между 9 и 12 часа няма да работи.', until: '2026-12-29' } }, 'Обява', '2026-12-21');
+run({ t: 'put', c: 'posts', r: { id: next('n'), date: '2026-12-21', title: 'Асансьорът се проверява на 8 януари', text: 'Между 9 и 12 часа няма да работи.', until: '2027-01-08' } }, 'Обява', '2026-12-21');
 run({ t: 'put', c: 'rulings', r: { id: next('r'), no: 1, date: '2026-02-26', kind: 'assembly', title: 'Нов домофон за всички апартаменти', text: 'Избрана е офертата за 214 €.' } }, 'Решение № 1', '2026-02-26');
 run({ t: 'put', c: 'rulings', r: { id: next('r'), no: 2, date: '2026-09-04', kind: 'assembly', title: 'Поправка на входната врата', text: 'Плаща се по идеални части.' } }, 'Решение № 2', '2026-09-04');
 const lamp = next('s');
 run({ t: 'put', c: 'issues', r: { id: lamp, date: '2026-12-21', title: 'Лампата на третия етаж не свети', unitId: unit(9), files: [], state: 'work', shared: true, steps: [{ date: '2026-12-22', state: 'work', text: 'Поръчана е нова.' }] } }, 'Сигнал', '2026-12-21');
+const bulb = next('s');
+run({ t: 'put', c: 'issues', r: { id: bulb, date: '2026-12-22', title: 'Входната врата не се затваря докрай', unitId: unit(5), files: [], state: 'new', steps: [] } }, 'Сигнал', '2026-12-22');
+run({ t: 'put', c: 'docs', r: { id: next('d'), date: '2026-01-15', kind: 'contract', title: 'Договор за поддръжка на асансьора', files: [], until: '2027-01-15', shared: true } }, 'Документ', '2026-01-15');
 
 const s = summarize(b());
 const seen = b().units.map((u) => `${u.number}:${(s.accounts.get(u.id)!.balance / 100).toFixed(2)}`).join(' ');

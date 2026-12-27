@@ -32,6 +32,7 @@
 	});
 
 	const HOUSE: Step[] = [
+		{ id: 'have', icon: 'table', x: s.have },
 		{ id: 'house', icon: 'buildings', x: s.house },
 		{ id: 'split', icon: 'percent', x: s.split },
 		{ id: 'sums', icon: 'coins', x: s.sums }
@@ -41,6 +42,7 @@
 		{ id: 'second', icon: 'shield-check', x: s.second },
 		{ id: 'address', icon: 'globe-simple', x: s.address },
 		{ id: 'mail', icon: 'envelope-open', x: s.mail },
+		{ id: 'sees', icon: 'eye-slash', x: s.sees },
 		{ id: 'invite', icon: 'qr-code', x: s.invite, photo: true }
 	];
 	const MONTH: Step[] = [

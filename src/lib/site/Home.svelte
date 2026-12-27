@@ -74,12 +74,6 @@
 		license: 'https://www.gnu.org/licenses/agpl-3.0.html',
 		offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }
 	}).replace(/</g, '\\u003c');
-	const w = h.which;
-	const variants = [
-		{ id: 'personal', name: 'Personal', x: w.personal, icons: ['folder-open', 'users-three', 'browser', 'hand-coins'], art: 'brand/spot-personal.svg' },
-		{ id: 'server', name: 'Server', x: w.server, icons: ['hard-drives', 'device-mobile', 'plug', 'hand-coins'], art: 'brand/spot-server.svg' },
-		{ id: 'cloud', name: 'Cloud', x: w.cloud, icons: ['cloud', 'device-mobile', 'browser', 'wallet'], art: 'brand/spot-cloud.svg' }
-	] as const;
 	const life = [
 		{ icon: 'qr-code', x: h.life.note, img: 'brand/photo-note.webp' },
 		{ icon: 'camera', x: h.life.lamp, img: 'brand/photo-lamp.webp' },
@@ -167,40 +161,21 @@
 
 	<section class="in gap two">
 		<div class="old">
-			<img src={asset('brand/photo-ledger.webp')} alt={h.book.ledger} width="1248" height="832" loading="lazy" />
-			<img class="over" src={asset('brand/photo-phone.webp')} alt={h.book.phone} width="895" height="1120" loading="lazy" />
+			<img src={asset('brand/photo-ledger.webp')} alt={h.have.ledger} width="1248" height="832" loading="lazy" />
+			<div class="over"><img src={asset('brand/screen-check.webp')} alt={h.have.screen} width="1920" height="1200" loading="lazy" /></div>
 		</div>
 		<div class="txt">
-			<h2 class="head">{h.book.title}</h2>
-			<p class="lead soft">{h.book.lead}</p>
-			<div class="list">
-				<Feature icon="calculator" text={h.book.split} />
-				<Feature icon="list-checks" text={h.book.keep} />
-				<Feature icon="archive" text={h.book.archive} />
+			<h2 class="head">{h.have.title}</h2>
+			<p class="lead soft">{h.have.lead}</p>
+			<ol class="path">
+				{#each h.have.steps as x, i (x[0])}
+					<li><span class="nr small" aria-hidden="true">{i + 1}</span><div><h3>{x[0]}</h3><p class="soft">{x[1]}</p></div></li>
+				{/each}
+			</ol>
+			<div class="after">
+				<a class="go" href={resolve('/import')}><Icon name="arrow-right" size={22} tone="light" />{h.have.go}</a>
+				<a class="plain" href={asset('shablon/domovapp-shablon.xlsx')} download>{h.have.sheet}</a>
 			</div>
-		</div>
-	</section>
-
-	<section class="in gap">
-		<h2 class="head">{w.title}</h2>
-		<p class="lead soft">{w.lead}</p>
-		<div class="vars">
-			{#each variants as v (v.id)}
-				<article class={v.id}>
-					<img src={asset(v.art)} alt="" width="280" height="170" loading="lazy" />
-					<div class="who"><h3>{v.name}</h3><p class="soft">{v.x.who}</p></div>
-					{#each [[w.data, v.x.data], [w.neighbors, v.x.neighbors], [w.need, v.x.need], [w.price, v.x.price]] as [k, val], i (k)}
-						<div class="fact"><Icon name={v.icons[i]} /><p><span class="soft">{k}</span><br />{val}</p></div>
-					{/each}
-					<div class="act">
-						{#if v.id === 'cloud'}
-							<span class="soon"><Icon name="calendar-check" />{v.x.go}</span>
-						{:else}
-							<a class={['go', { 'soft-line': v.id === 'server' }]} href={resolve('/download')}><Icon name={v.id === 'server' ? 'download-simple' : 'arrow-right'} size={22} tone={v.id === 'server' ? 'deep' : 'light'} />{v.x.go}</a>
-						{/if}
-					</div>
-				</article>
-			{/each}
 		</div>
 	</section>
 
@@ -208,18 +183,21 @@
 		<div class="in">
 			<h2 class="head">{h.manager.title}</h2>
 			<div class="four">
+				<Feature icon="calculator" text={h.manager.split} white />
 				<Feature icon="vault" text={h.manager.cash} white />
 				<Feature icon="warning" text={h.manager.debts} white />
 				<Feature icon="chart-bar" text={h.manager.report} white />
 				<Feature icon="bank" text={h.manager.bank} white />
+				<Feature icon="bell" text={h.manager.todo} white />
 			</div>
+			<p class="after"><a class="go soft-line" href={link('/features')}><Icon name="list-checks" size={22} tone="deep" />{h.manager.all}</a></p>
 		</div>
 	</section>
 
 	<section class="in gap two flip">
 		<div class="neighbor">
 			<img src={asset('brand/photo-voting.webp')} alt={h.neighbor.photo} width="1300" height="867" loading="lazy" />
-			<div class="phone"><img src={asset('brand/screen-poll.webp')} alt={h.neighbor.screen} width="390" height="844" loading="lazy" /></div>
+			<div class="phone"><img src={asset('brand/screen-phone-2.webp')} alt={h.neighbor.screen} width="780" height="1688" loading="lazy" /></div>
 		</div>
 		<div class="txt">
 			<h2 class="head">{h.neighbor.title}</h2>
@@ -230,7 +208,7 @@
 				<Feature icon="bell" text={h.neighbor.news} />
 				<Feature icon="eye-slash" text={h.neighbor.others} />
 			</div>
-			<p class="soft only">{h.neighbor.only}</p>
+			<p class="soft only">{h.neighbor.only} <a href="{link('/features')}#folk">{h.neighbor.all}</a></p>
 		</div>
 	</section>
 
@@ -494,7 +472,7 @@
 		flex: 1.25 1 440px;
 		min-width: 0;
 		position: relative;
-		padding-bottom: 5%;
+		padding-bottom: 17%;
 	}
 	.old img {
 		display: block;
@@ -504,95 +482,54 @@
 		object-fit: cover;
 		border-radius: 20px;
 	}
+	/* Тетрадката отдолу, а проверените данни върху нея. */
 	.old .over {
 		position: absolute;
 		right: 0;
 		bottom: 0;
-		width: 36%;
-		aspect-ratio: 4 / 5;
-		border: 6px solid var(--bg);
-	}
-
-	.vars {
-		display: grid;
-		margin-top: 30px;
-		border: 1px solid var(--edge);
-		border-radius: 24px;
-		background: #fff;
+		width: 74%;
+		border: 1px solid var(--ink);
+		border-radius: 12px;
+		background: var(--bg);
 		overflow: hidden;
 	}
-	article {
-		padding: 28px;
-	}
-	article + article {
-		border-top: 1px solid var(--edge);
-	}
-	article.personal {
-		background: var(--tone-tint);
-	}
-	article > img {
-		display: block;
+	.old .over img {
 		width: 100%;
-		max-width: 260px;
-		height: auto;
-		margin: 0 auto 12px;
+		aspect-ratio: 1920 / 1000;
+		object-position: 0 0;
+		border-radius: 0;
 	}
-	.who {
-		padding-bottom: 16px;
+	.path {
+		list-style: none;
+		display: grid;
+		gap: 18px;
+		margin: 26px 0 0;
+		padding: 0;
 	}
-	.who h3 {
-		margin: 0;
-		font-size: 1.6875rem;
-		line-height: 1.2;
-		letter-spacing: -0.01em;
-	}
-	.who p {
-		margin: 2px 0 0;
-	}
-	.fact {
+	.path li {
 		display: flex;
-		gap: 12px;
-		padding: 12px 0;
-		border-top: 1px solid var(--line);
-		font-weight: 500;
+		gap: 16px;
 	}
-	.personal .fact {
-		border-color: #bfdfe0;
+	.path h3 {
+		margin: 4px 0 2px;
+		font-size: 1.1875rem;
+		line-height: 1.3;
 	}
-	.fact p {
+	.path p {
 		margin: 0;
-		min-width: 0;
 	}
-	.fact .soft {
-		font-size: 0.9375rem;
-		font-weight: 400;
-	}
-	.act {
-		align-self: end;
-		padding-top: 16px;
-	}
-	.soon {
+	.after {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 10px;
-		min-height: 54px;
-		font-weight: 600;
-		color: var(--soft);
+		gap: 8px 24px;
+		margin: 28px 0 0;
 	}
-	@media (min-width: 900px) {
-		.vars {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-			grid-template-rows: repeat(7, auto);
-		}
-		article {
-			display: grid;
-			grid-row: 1 / -1;
-			grid-template-rows: subgrid;
-		}
-		article + article {
-			border-top: 0;
-			border-left: 1px solid var(--edge);
-		}
+	.plain {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		font-weight: 600;
 	}
 
 	.manager {
@@ -605,7 +542,7 @@
 	}
 	.four {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
 		gap: 26px 36px;
 		margin: 32px 0 0;
 	}
@@ -726,6 +663,11 @@
 		line-height: 1;
 		font-weight: 800;
 	}
+	.nr.small {
+		width: 38px;
+		height: 38px;
+		font-size: 1.125rem;
+	}
 	.steps {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
@@ -802,6 +744,53 @@
 		.neighbor,
 		.txt {
 			flex-basis: 100%;
+		}
+	}
+	/* На телефон: снимката е до текста, а не над него. Страницата се чете с няколко движения на пръста. */
+	@media (max-width: 640px) {
+		.life {
+			gap: 22px;
+		}
+		figure {
+			display: flex;
+			align-items: flex-start;
+			gap: 16px;
+		}
+		figure img {
+			flex: none;
+			width: 34%;
+			aspect-ratio: 1;
+			border-radius: 14px;
+		}
+		figcaption h3 {
+			margin-top: 0;
+		}
+		.steps {
+			gap: 12px;
+		}
+		.steps a {
+			padding: 16px;
+			gap: 14px;
+		}
+		.manager {
+			margin-top: 68px;
+			padding: 52px 0;
+		}
+		/* Само имената: подробностите са в „Какво може“, връзката е отдолу. */
+		.four {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 18px 12px;
+			margin-top: 22px;
+		}
+		.four :global(.feature) {
+			align-items: center;
+			gap: 12px;
+		}
+		.four :global(p) {
+			display: none;
+		}
+		.free {
+			margin-top: 68px;
 		}
 	}
 </style>

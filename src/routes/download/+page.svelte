@@ -6,6 +6,7 @@
 	import type { IconName } from '#lib/site/icons.ts';
 	import { REPO, SETUP, SUMS, YAML } from '#lib/site/pages.ts';
 	import Systems from '#lib/site/Systems.svelte';
+	import Variants from '#lib/site/Variants.svelte';
 	import { mySystem, SYSTEMS, type System } from '#lib/site/system.ts';
 	import { site } from '#lib/texts/index.ts';
 	import type { PageProps } from './$types';
@@ -36,6 +37,10 @@
 	] as const);
 </script>
 
+{#snippet changes(list: string[])}
+	{#if list.length > 1}<ul>{#each list as c (c)}<li>{c}</li>{/each}</ul>{:else}<p>{list[0]}</p>{/if}
+{/snippet}
+
 <Frame here="/download">
 	<section class="hero">
 		<div class="in cols">
@@ -50,6 +55,12 @@
 
 	<section class="in results" aria-live="polite">
 		<Get {system} />
+	</section>
+
+	<section class="in gap">
+		<h2 class="head">{d.which.title}</h2>
+		<p class="lead soft">{d.which.lead}</p>
+		<Variants />
 	</section>
 
 	<section class="in gap">
@@ -98,8 +109,15 @@
 			<ol>
 				{#each data.releases as r, i (r.version)}
 					<li class={{ last: i === 0 }}>
-						<h3>{r.version} <span class="soft">{r.date}{i === 0 ? `, ${d.versions.last}` : ''}</span></h3>
-						{#if r.changes.length > 1}<ul>{#each r.changes as c (c)}<li>{c}</li>{/each}</ul>{:else}<p>{r.changes[0]}</p>{/if}
+						{#if i === 0}
+							<h3>{r.version} <span class="soft">{r.date}, {d.versions.last}</span></h3>
+							{@render changes(r.changes)}
+						{:else}
+							<details>
+								<summary><h3>{r.version} <span class="soft">{r.date}</span></h3></summary>
+								{@render changes(r.changes)}
+							</details>
+						{/if}
 					</li>
 				{/each}
 			</ol>
@@ -308,6 +326,27 @@
 	}
 	.about p {
 		margin: 0;
+	}
+	summary {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		cursor: pointer;
+		list-style: none;
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	summary::after {
+		content: '+';
+		color: var(--primary);
+		font-size: 1.375rem;
+		font-weight: 600;
+		line-height: 1;
+	}
+	details[open] summary::after {
+		content: '−';
 	}
 	.log {
 		flex: 2 1 480px;

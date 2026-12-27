@@ -21,7 +21,7 @@ from threading import Thread
 
 from playwright.sync_api import sync_playwright
 
-from screens import CHECK, catch
+from screens import CHECK, catch, entered, face, profile
 
 ROOT = Path(__file__).resolve().parent.parent
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
@@ -164,7 +164,7 @@ try:
             g.get_by_label('Имейл').fill(mail)
             g.get_by_label('Парола', exact=True).fill(PASS)
             g.get_by_role('button', name='Влез', exact=True).click()
-            g.get_by_role('button', name='Изход').wait_for()
+            entered(g)
 
         def edition_of(g):
             """Коя версия на приложението е отворена: пише я самата страница."""
@@ -198,7 +198,7 @@ try:
         tech.get_by_label('Имейл').fill('tech@example.com')
         tech.get_by_label('Нова парола').fill(PASS)
         tech.get_by_role('button', name='Създай профила').click()
-        tech.get_by_role('button', name='Изход').wait_for()
+        entered(tech)
         tech.goto(URL + '/new')
         tech.get_by_label('Име (как я наричате)').fill('Липа 5')
         tech.get_by_label('До номер').fill('6')
@@ -210,7 +210,7 @@ try:
         man.goto(URL + link)
         man.get_by_label('парола').fill(PASS)
         man.locator('form button.primary').click()
-        man.get_by_role('button', name='Изход').wait_for()
+        entered(man)
 
         # Три отворени приложения: таблет, на който се пише сметка; телефон, който само гледа; и телефон без запазено приложение.
         idle = phone()
@@ -232,38 +232,50 @@ try:
         # ── Излиза нова версия ──
         ok('без нова версия няма съобщение', tech.get_by_text('Излезе Domovapp').count() == 0)
         release['version'] = '98.1.0'
-        tech.goto(URL + '/version')
-        tech.get_by_role('button', name='Провери сега').click()
+        # Никой не натиска „Провери“: стига да се отвори Domovapp (RG-167). Сървърът пита най-много веднъж на 15 секунди.
+        time.sleep(15)
+        tech.goto(URL + '/start')
+        tech.get_by_text('Излезе Domovapp 98.1.0').wait_for()
+        ok('RG-167: отварянето само намира новата версия, без „Провери“', tech.get_by_role('link', name='Виж и обнови').count() == 1 and tech.get_by_role('button', name=re.compile('Провери')).count() == 0)
+        ok('и нищо не се обновява, преди човекът да реши', not (upd / 'obnovi').exists())
+        shot(tech, '1-saobshtenie')
+        tech.get_by_role('link', name='Виж и обнови').click()
         tech.get_by_role('heading', name='Има нова версия: 98.1.0').wait_for()
+        tech.get_by_text('Проверява се сама при всяко отваряне.').wait_for()
         ok('какво е новото е текст, а не код', tech.get_by_text('<b>не е html</b>').count() == 1 and tech.locator('li strong', has_text='Нещо ново:').count() == 1 and tech.get_by_text('старо').count() == 0)
         shot(tech, '1-nova-versia')
-        ok('RG-162: значката до „Версия“ идва веднага', tech.get_by_role('link', name='Версия (излезе 98.1.0)').count() == 1, tech.locator('.bar').inner_text())
+        ok('RG-162: значката до „Версия“ идва веднага', 'излезе 98.1.0' in profile(tech).inner_text(), profile(tech).inner_text())
         tech.goto(URL + '/start')
-        tech.get_by_role('link', name='Версия (излезе 98.1.0)').wait_for()
-        tech.get_by_role('link', name='На телефона (телефоните още не стигат до този сървър)').click()
+        tech.locator('.me .dot').wait_for()
+        ok('на кръгчето пише колко неща чакат', tech.locator('.me .dot').inner_text() == '3', tech.locator('.me').inner_text())
+        tech.get_by_role('button', name='По-късно').click()
+        ok('„По-късно“ маха съобщението, а значката остава', tech.get_by_text('Излезе Domovapp').count() == 0 and 'излезе 98.1.0' in profile(tech).inner_text())
+        ok('пише защо чака „На телефона“', 'телефоните още не стигат до този сървър' in profile(tech).inner_text())
+        profile(tech, 'На телефона').click()
         tech.get_by_role('heading', name='Domovapp на телефона').wait_for()
         tech.goto(URL + '/start')
-        tech.get_by_role('link', name='Версия (излезе 98.1.0)').wait_for()
-        ok('RG-162: прочетеното за телефона не стои повече', tech.get_by_role('link', name='На телефона', exact=True).count() == 1, tech.locator('.bar').inner_text())
+        tech.locator('.me .dot').wait_for()
+        ok('RG-162: прочетеното за телефона не стои повече', 'телефоните още' not in profile(tech).inner_text() and tech.locator('.me .dot').inner_text() == '2', tech.locator('.me').inner_text())
         shot(tech, '1-znachki')
         tech.goto(URL + '/version')
         tech.get_by_role('heading', name='Има нова версия: 98.1.0').wait_for()
         idle.goto(URL + '/start')
-        idle.get_by_text('Включете втора защита').wait_for()
+        idle.get_by_text('Излезе Domovapp 98.1.0').wait_for()
         idle.wait_for_timeout(500)
-        ok('на телефона се показва по едно съобщение', idle.get_by_text('Излезе Domovapp').count() == 0)
-        idle.get_by_role('button', name='По-късно').click()
-        idle.get_by_text('Излезе Domovapp 98.1.0.').wait_for()
+        ok('на телефона се показва по едно съобщение, първо за версията', idle.get_by_text('Включете втора защита').count() == 0)
         shot(idle, '2-upravitel-telefon')
         idle.get_by_role('link', name='Какво е новото').click()
         idle.get_by_text('Обновява Администраторът: Техник Измислен.').wait_for()
         ok('управителят я вижда, но няма бутон', idle.get_by_role('button', name=re.compile('Обнови')).count() == 0)
         later = lambda: idle.get_by_role('button', name='По-късно').click()
         idle.goto(URL + '/start')
-        idle.get_by_role('button', name='Втора защита (още не е включена)').wait_for()
-        idle.wait_for_timeout(500)
+        idle.get_by_text('Включете втора защита').wait_for()
+        later()
+        idle.reload()
+        entered(idle)
+        idle.wait_for_timeout(800)
         ok('„По-късно“ се помни: от поканата за втора защита остава само значката (RG-162)', idle.get_by_text('Включете втора защита').count() == 0)
-        ok('прочетената версия не се повтаря на който не може да обнови', idle.get_by_text('Излезе Domovapp').count() == 0 and idle.get_by_role('link', name='Версия', exact=True).count() == 1)
+        ok('прочетената версия не се повтаря на който не може да обнови', idle.get_by_text('Излезе Domovapp').count() == 0 and 'излезе' not in profile(idle).inner_text() and 'още не е включена' in profile(idle).inner_text(), profile(idle).inner_text())
         open_book(idle)
 
         tech.get_by_role('button', name='Обнови до 98.1.0').click()
@@ -293,7 +305,7 @@ try:
         state('done', NOW, '98.1.0')
         tech.get_by_text('Готово: версия 98.1.0.').wait_for(timeout=40000)
         ok('страницата на техника сама мина на новата версия', edition_of(tech) == '98.1.0', edition_of(tech))
-        ok('и той е още вътре', tech.get_by_role('button', name='Изход').count() == 1)
+        ok('и той е още вътре', face(tech).count() == 1)
         shot(tech, '6-gotovo')
 
         # ── Телефонът с недописаната сметка ──
@@ -306,11 +318,11 @@ try:
         shot(man, '7-telefon-sabshtenie')
         banner(man).get_by_role('button').click()
         until(man, '98.1.0')
-        man.get_by_role('button', name='Изход').wait_for()
+        entered(man)
         ok('с едно натискане телефонът е на новата версия', banner(man).count() == 0)
 
         # ── Телефонът, който беше в джоба ──
-        idle.get_by_role('button', name='Изход').wait_for()
+        entered(idle)
         ok('щом сървърът тръгна, телефонът сам се отвори там, където беше', idle.url.endswith('/app'), idle.url)
         idle.goto(URL + '/start')
         back(idle)
@@ -321,7 +333,7 @@ try:
         catch(idle, errors)
         for _ in range(3):
             idle.goto(URL + '/start')
-            idle.get_by_role('button', name='Изход').wait_for()
+            entered(idle)
             if edition_of(idle) == '98.1.0':
                 break
             idle.wait_for_timeout(1500)
@@ -374,7 +386,7 @@ try:
         stuck.evaluate('ServiceWorker.prototype.postMessage = () => {}')
         banner(stuck).get_by_role('button').click()
         until(stuck, '99.0.1')
-        stuck.get_by_role('button', name='Изход').wait_for()
+        entered(stuck)
         ok('„Обнови“ стига докрай и когато браузърът бави смяната', stuck.evaluate('navigator.serviceWorker.getRegistration().then((r) => !!r)'))
         halt()
         serve(C)
@@ -416,7 +428,7 @@ try:
         tech.goto(URL + '/version')
         ok('и техникът е на 99.0.0', edition_of(tech) == '99.0.0', edition_of(tech))
         time.sleep(15)
-        tech.get_by_role('button', name='Провери сега').click()
+        tech.reload()
         tech.get_by_role('button', name='Обнови до 99.1.0').click()
         tech.get_by_role('heading', name=re.compile('Започвам')).wait_for()
         state('back', '99.0.0', '99.1.0')

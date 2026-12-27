@@ -131,6 +131,10 @@ dd.num {
 a {
 	color: var(--primary);
 }
+/* Горният ред: логото отляво, бутонът и кръгчето отдясно. */
+.top > .btn {
+	margin-left: auto;
+}
 h1.title {
 	margin: 0;
 	font-size: 1.625rem;

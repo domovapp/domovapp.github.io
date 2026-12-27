@@ -14,7 +14,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import CHECK, SIZES, bring, catch, children, watch
+from screens import CHECK, CONTRAST, SIZES, bring, catch, children, entered, face, profile, watch
 OWN = "window.own = (u, o = {}) => fetch(u, { ...o, headers: { 'x-domovapp-format': '99', ...o.headers } })"  # заявка като от приложението
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -68,7 +68,7 @@ try:
         a.get_by_label('Имейл').fill('maria@example.com')
         a.get_by_label('Нова парола').fill(PASS)
         a.get_by_role('button', name='Създай профила').click()
-        a.get_by_role('button', name='Изход').wait_for()
+        entered(a)
         a.goto(URL + '/import/excel')
         a.locator('input[type=file]').set_input_files(ROOT / 'static/shablon/domovapp-primer-popalnen.xlsx')
         bring(a)
@@ -270,21 +270,57 @@ try:
         db.commit()
         db.close()
         a.goto(URL + '/app')
-        pin = a.get_by_role('button', name='Парола (3 грешни опита за вход от непознато място)')
-        pin.wait_for()
+        a.get_by_role('button', name=re.compile(r'^Профил: .*\(ча')).wait_for()
+        ok('RG-163: на кръгчето свети червена удивителна', a.locator('.me .dot.bad').inner_text() == '!', a.locator('.me').inner_text())
+        profile(a)
         shot(a, 'd5-parola')
-        pin.click()
+        ok('в менюто пише до „Парола“ какво е', profile(a, '(3 грешни опита за вход от непознато място)').count() == 1, profile(a).inner_text())
+        profile(a, 'Парола').click()
         a.get_by_text('3 пъти някой е опитал да влезе').wait_for()
         a.wait_for_timeout(300)
         bad = a.evaluate(CHECK)
         ok('RG-163: червената значка казва кога и колко пъти, и всичко се чете', not bad, bad)
         shot(a, 'd5-parola-otvorena')
         a.get_by_role('button', name='Аз бях').click()
-        a.get_by_role('button', name='Парола', exact=True).wait_for()
+        a.get_by_role('button', name='Затвори').click()
+        a.locator('dialog').wait_for(state='detached')
         a.reload()
-        a.get_by_role('button', name='Парола', exact=True).wait_for()
+        entered(a)
         a.wait_for_timeout(600)
-        ok('„Аз бях“ я маха и след презареждане', a.get_by_role('button', name='Парола (').count() == 0)
+        ok('„Аз бях“ я маха и след презареждане', a.locator('.me .dot.bad').count() == 0 and '(3 грешни' not in profile(a).inner_text(), profile(a).inner_text())
+        a.keyboard.press('Escape')
+        a.locator('.sheet').wait_for(state='detached')
+        ok('Esc затваря менюто и връща на кръгчето', a.evaluate("document.activeElement?.classList.contains('face')"))
+        # Отвореното меню на всички размери и двете менюта едно до друго (RG-166)
+        for name, (w, h, scale) in SIZES.items():
+            a.set_viewport_size({'width': w, 'height': h})
+            a.goto(URL + '/app')
+            entered(a)
+            a.evaluate(f"document.documentElement.style.fontSize = '{scale}%'")
+            profile(a)
+            a.wait_for_timeout(250)
+            box = a.locator('.sheet').bounding_box()
+            bad = a.evaluate(CHECK)
+            ok(f'{name}: менюто се побира', not bad and box['x'] >= 0 and box['x'] + box['width'] <= w + 1 and box['y'] + box['height'] <= h + 1, (box, bad))
+            if name in ('iPhone', 'компютър'):
+                bad = a.evaluate(CONTRAST)
+                ok(f'{name}: в менюто всичко се чете', not bad, bad)
+                shot(a, f'd6-menu-{w}')
+            if w <= 640:
+                a.mouse.click(w / 2, 6)  # потъмненото отгоре
+                a.locator('.sheet').wait_for(state='detached')
+            elif w < 1080:
+                a.keyboard.press('Escape')  # на таблет менюто застава над реда с „Още“
+            before = a.locator('nav').bounding_box()
+            a.get_by_role('button', name=re.compile('^Още')).click()
+            a.locator('.menu').wait_for()
+            ok(f'{name}: горният ред не мърда, когато се отвори „Още“', a.locator('nav').bounding_box() == before, (before, a.locator('nav').bounding_box()))
+            ok(f'{name}: отворено е само едното меню', a.locator('.sheet').count() == 0)
+            a.wait_for_timeout(200)
+            box = a.locator('.menu').bounding_box()
+            ok(f'{name}: „Още“ се побира', box['x'] >= 0 and box['x'] + box['width'] <= w + 1 and (w > 640 or box['y'] + box['height'] <= h + 1), box)
+            if name in ('iPhone', 'компютър'):
+                shot(a, f'd6-oshte-{w}')
 
         # С банкова сметка „Плати“ излиза сам (RG-136)
         a.goto(URL + '/app/settings')

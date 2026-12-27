@@ -12,6 +12,7 @@
 	import { session } from '#lib/store/session.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import Icon from '#lib/site/Icon.svelte';
+	import Avatar from './Avatar.svelte';
 	import Pin from './Pin.svelte';
 	import Brand from '#lib/ui/Brand.svelte';
 	import Door from '#lib/ui/Door.svelte';
@@ -103,7 +104,7 @@
 {/snippet}
 
 <div class="wrap">
-	<header class="spread top"><Brand sub="Домова книга за всеки вход" />{#if !SERVER}<a class="btn" href={resolve('/demo')}>Виж демо</a>{/if}</header>
+	<header class="spread top"><Brand sub="Домова книга за всеки вход" />{#if !SERVER}<a class="btn" href={resolve('/demo')}>Виж демо</a>{/if}<Avatar /></header>
 
 	{#if !ready}<p class="muted">{t.login.loading}</p>{/if}
 	{#if ready && books.length}

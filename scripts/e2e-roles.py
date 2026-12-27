@@ -20,7 +20,7 @@ from threading import Thread
 
 from playwright.sync_api import sync_playwright
 
-from screens import bring, catch
+from screens import bring, catch, entered, face
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = Path(sys.argv[1]).resolve()
@@ -97,7 +97,7 @@ try:
             g.goto(link if link.startswith('http') else URL + link)
             g.get_by_label('парола').fill(password)
             g.locator('form button.primary').click()
-            g.get_by_role('button', name='Изход').wait_for()
+            entered(g)
 
         def invite(email, name, role, **k):
             g = person()
@@ -120,7 +120,7 @@ try:
         tech.get_by_label('Имейл').fill('tech@example.com')
         tech.get_by_label('Нова парола').fill(PASS)
         tech.get_by_role('button', name='Създай профила').click()
-        tech.get_by_role('button', name='Изход').wait_for()
+        entered(tech)
         go(tech, '/new')
         tech.get_by_label('Име (как я наричате)').fill('Липа 5')
         tech.get_by_label('До номер').fill('11')
@@ -299,7 +299,7 @@ try:
         two.get_by_label('Имейл').fill('upravitel@example.com')
         two.get_by_label('Парола').fill(PASS)
         two.get_by_role('button', name='Влез', exact=True).click()
-        two.get_by_role('button', name='Изход').wait_for()
+        entered(two)
         open_book(two, 'Липа 5')
         go(two, '/app/units')
         go(man, '/app/units')
@@ -341,7 +341,7 @@ try:
         go(boyan, '/home')
         boyan.locator('.sum').wait_for()
         go(man, '/app')
-        ok('след рестарт всички са още вътре', man.get_by_role('button', name='Изход').count() == 1)
+        ok('след рестарт всички са още вътре', face(man).count() == 1)
 
         # ── Архив, изтриване, връщане; нова парола ──
         open_book(tech, 'бл. 7')

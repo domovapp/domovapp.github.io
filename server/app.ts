@@ -572,6 +572,13 @@ export function createApp(o: Options) {
 			return v;
 		},
 		'POST update/:id': async (c, id) => {
+			// Отворено приложение: пита за нова версия и за управителя, който не може да я сложи (RG-167).
+			if (id === 'open') {
+				const u = need(c);
+				if (!updates || !(u.admin || store.managesAny(u.id))) throw new Fail(404, say.notFound);
+				await updates.ask();
+				return { ...updates.view(), admins: u.admin ? [] : store.adminNames() };
+			}
 			needAdmin(c);
 			if (!updates) throw new Fail(404, say.notFound);
 			if (id === 'check') await updates.ask();
@@ -817,7 +824,7 @@ export function createApp(o: Options) {
 			// Телефон със старо приложение не може да прочете книга в по-нов формат и би показал грешни суми (RG-115).
 			// Файл и събитие за календара се отварят и с обикновена връзка, без този ред в заявката, и нямат суми.
 			if (a === 'books' && !(req.method === 'GET' && OPEN.has(sub)) && Number(req.headers['x-domovapp-format'] || 11) < FORMAT_VERSION) throw new Fail(426, say.old);
-			if (req.method !== 'GET' && a !== 'log') lastUse = Date.now();
+			if (req.method !== 'GET' && a !== 'log' && !(a === 'update' && id === 'open')) lastUse = Date.now();
 			const key = /(?:^|;\s*)dv=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';
 			const s = key ? store.session(key) : undefined;
 			const ip = (o.proxy && String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)?.trim()) || req.socket.remoteAddress || '';

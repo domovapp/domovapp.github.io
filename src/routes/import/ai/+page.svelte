@@ -5,6 +5,7 @@
 	import { readFile, readText } from '#lib/import/read.ts';
 	import type { Sheet } from '#lib/import/xlsx.ts';
 	import Brand from '#lib/ui/Brand.svelte';
+	import Avatar from '#lib/ui/Avatar.svelte';
 	import CopyText from '#lib/ui/CopyText.svelte';
 	import DropZone from '#lib/ui/DropZone.svelte';
 	import ImportReview from '#lib/ui/ImportReview.svelte';
@@ -60,7 +61,7 @@
 <svelte:head><title>С помощта на AI — Domovapp</title></svelte:head>
 
 <div class={['wrap', !review && 'narrow']}>
-	<header class="spread top"><Brand /><a class="btn" href={resolve('/import')}>Назад</a></header>
+	<header class="spread top"><Brand /><a class="btn" href={resolve('/import')}>Назад</a><Avatar /></header>
 	{#if review}
 		<div class="stack">
 			<p class="notice warn">AI греши в цифри, особено от ръкопис. Сравнете касата, броя на имотите и няколко сметки с вашите записки, преди да продължите.</p>

@@ -21,7 +21,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import bring, catch
+from screens import bring, catch, entered, profile
 OWN = "window.own = (u, o = {}) => fetch(u, { ...o, headers: { 'x-domovapp-format': '99', ...o.headers } })"  # заявка като от приложението
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -78,8 +78,9 @@ try:
         a.get_by_label('Код от сървъра').fill(code.lower())
         a.get_by_label('Нова парола').fill(PASS)
         a.get_by_role('button', name='Създай профила').click()
-        a.get_by_role('button', name='Изход').wait_for()
-        ok('Администраторът е вътре', a.get_by_text('Техник Примеров').count() == 1 and a.get_by_text('вашия браузър').count() == 0)
+        entered(a)
+        ok('Администраторът е вътре', profile(a).get_by_text('Техник Примеров').count() == 1 and a.get_by_text('вашия браузър').count() == 0)
+        a.keyboard.press('Escape')
 
         a.goto(URL + '/import/excel')
         a.locator('input[type=file]').set_input_files(EXAMPLE)
@@ -205,13 +206,17 @@ try:
         b.get_by_label('Кодът, който показва').fill(code(key))
         b.get_by_role('button', name='Включи защитата').click()
         b.get_by_text('Втората защита е включена').wait_for()
-        spare = b.locator('form ~ *, .card li').all_inner_texts()
+        spare = b.locator('dialog li').all_inner_texts()
         spare = [x for x in spare if re.fullmatch(r'[A-Z2-9]{4}-[A-Z2-9]{4}', x)]
         ok('дава осем резервни кода', len(spare) == 8, spare)
         shot(b, '8-rezervni-kodove')
+        for _ in range(3):
+            b.keyboard.press('Escape')
+            b.wait_for_timeout(100)
+        ok('Esc не скрива кодовете, които се виждат само веднъж', b.locator('dialog li').first.is_visible() and b.get_by_role('button', name='Затвори').count() == 0)
         b.get_by_role('button', name='Записах ги').click()
         ok('подканата изчезва', b.get_by_text('Включете втора защита').count() == 0)
-        b.get_by_role('button', name='Изход').click()
+        profile(b, 'Изход').click()
         b.get_by_role('button', name='Домоуправител').click()
         b.get_by_label('Имейл').fill('maria@example.com')
         b.get_by_label('Парола', exact=True).fill(PASS)
@@ -284,7 +289,7 @@ try:
         ok('Администраторът на сървъра остава, защото не е предаден', a.locator('li', has_text='nov@example.com').count() == 1)
 
         a.goto(URL + '/start')
-        a.get_by_role('button', name='Изход').click()
+        profile(a, 'Изход').click()
         a.wait_for_url('**/login')
         ok('след изход данните ги няма', a.evaluate("async () => (await own('/api/books')).status") == 401)
 

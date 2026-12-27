@@ -5,7 +5,7 @@ export const ICONS = [
 	'copy', 'desktop', 'device-mobile', 'download-simple', 'elevator', 'envelope-open', 'eye-slash', 'file-code', 'file-text', 'folder-open', 'garage',
 	'gavel', 'globe-simple', 'hand-coins', 'handshake', 'hard-drives', 'house-line', 'key', 'laptop', 'lightbulb', 'list-checks', 'lock-key', 'map-pin',
 	'megaphone', 'palette', 'pencil-simple-line', 'percent', 'phone-call', 'play-circle', 'plug', 'push-pin', 'qr-code', 'receipt', 'scroll',
-	'shield-check', 'sliders-horizontal', 'sparkle', 'table', 'terminal-window', 'user-circle', 'user-switch', 'users', 'users-three', 'vault',
+	'shield-check', 'sign-out', 'sliders-horizontal', 'sparkle', 'table', 'terminal-window', 'user-circle', 'user-switch', 'users', 'users-three', 'vault',
 	'wallet', 'warning', 'wifi-slash', 'wrench'
 ] as const;
 export type IconName = (typeof ICONS)[number];

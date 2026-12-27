@@ -15,7 +15,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import CHECK, SIZES, catch, children, watch
+from screens import CHECK, SIZES, catch, children, entered, watch
 OWN = "window.own = (u, o = {}) => fetch(u, { ...o, headers: { 'x-domovapp-format': '99', ...o.headers } })"  # заявка като от приложението
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -76,9 +76,9 @@ try:
         a.get_by_label('Имейл').fill('maria@example.com')
         a.get_by_label('Нова парола').fill(PASS)
         a.get_by_role('button', name='Създай профила').click()
-        a.get_by_role('button', name='Изход').wait_for()
+        entered(a)
         a.goto(URL + '/new')
-        a.get_by_label('Име', exact=False).first.fill('Вход Измислен')
+        a.get_by_label('Име (как я наричате)').fill('Вход Измислен')
         ok('отначало съседите не виждат кой дължи', a.get_by_label('Не, всеки вижда само своята сметка').is_checked())
         a.get_by_label('Да, само номерата').check()
         call = a.get_by_label('Телефон, на който съседите')

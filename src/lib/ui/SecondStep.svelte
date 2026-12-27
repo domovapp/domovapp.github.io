@@ -6,7 +6,7 @@
 	import Qr from './Qr.svelte';
 
 	/** Втора защита (RG-66): парола → QR → код → резервни кодове. */
-	let { onclose }: { onclose: () => void } = $props();
+	let { onclose, codesOut = $bindable(false) }: { onclose: () => void; /** Резервните кодове са на екрана: виждат се само веднъж. */ codesOut?: boolean } = $props();
 	const s = t.second;
 	let password = $state('');
 	let otp = $state('');
@@ -31,6 +31,7 @@
 		go(async () => {
 			const r = await api<{ user: Me; codes: string[] }>('POST', 'otp/on', { otp });
 			codes = r.codes;
+			codesOut = true;
 			key = null;
 			otp = '';
 			session.take(r);
@@ -49,15 +50,14 @@
 </script>
 
 {#if codes.length}
-	<div class="card stack box">
-		<h2>{s.done}</h2>
+	<div class="stack">
+		<h3>{s.done}</h3>
 		<p>{s.codesLead}</p>
 		<ul class="num">{#each codes as c (c)}<li>{c}</li>{/each}</ul>
 		<div class="row"><CopyText text={codes.join('\n')} label={s.copyCodes} /><button class="btn primary" onclick={onclose}>{s.saved}</button></div>
 	</div>
 {:else}
-	<form class="card stack box" onsubmit={submit}>
-		<h2>{s.title}</h2>
+	<form class="stack" onsubmit={submit}>
 		{#if session.me?.second}
 			<p class="muted small">{s.offLead}</p>
 			<div class="fields">
@@ -73,19 +73,14 @@
 			<label class="field narrow">{t.login.password}<input type="password" bind:value={password} autocomplete="current-password" required /></label>
 		{/if}
 		{#if err}<p class="notice err" role="alert">{err}</p>{/if}
-		<div class="row"><button class="btn small primary" disabled={busy}>{session.me?.second ? s.off : key ? s.on : s.next}</button><button type="button" class="btn small" onclick={onclose}>{t.user.cancel}</button></div>
+		<div class="row"><button class="btn primary" disabled={busy}>{session.me?.second ? s.off : key ? s.on : s.next}</button><button type="button" class="btn" onclick={onclose}>{t.user.cancel}</button></div>
 	</form>
 {/if}
 
 <style>
-	h2 {
+	h3 {
 		margin: 0;
 		font-size: 1.125rem;
-	}
-	.box {
-		width: calc(100% - 40px);
-		max-width: 1140px;
-		margin: 10px auto 0;
 	}
 	.narrow {
 		max-width: 260px;

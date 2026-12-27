@@ -12,6 +12,7 @@
 	import { SERVER } from '#lib/store/remote.ts';
 	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
+	import Avatar from '#lib/ui/Avatar.svelte';
 	import KindPicker from '#lib/ui/KindPicker.svelte';
 	import SharesPicker from '#lib/ui/SharesPicker.svelte';
 	import Facade from '#lib/ui/Facade.svelte';
@@ -162,7 +163,7 @@
 <svelte:head><title>Нова етажна собственост — Domovapp</title></svelte:head>
 
 <div class="wrap narrow">
-	<header class="spread top"><Brand /><a class="btn" href="{resolve('/start')}{ALL}">Отказ</a></header>
+	<header class="spread top"><Brand /><a class="btn" href="{resolve('/start')}{ALL}">Отказ</a><Avatar /></header>
 	<h1 class="title">Нова етажна собственост</h1>
 	<p class="muted">Попълнете основното. Всичко може да се промени и по-късно. {t.place.stay} Имате данни в Excel или друго приложение? <a href={resolve('/import')}>Внесете ги</a></p>
 

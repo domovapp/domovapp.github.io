@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
+	import Avatar from '#lib/ui/Avatar.svelte';
 	import { ALL } from '#lib/ui/launch.ts';
 
 	/** Дошъл е от отворена сграда: данните се предлагат за нея. */
@@ -13,7 +14,7 @@
 <svelte:head><title>Внасяне на данни — Domovapp</title></svelte:head>
 
 <div class="wrap narrow">
-	<header class="spread top"><Brand /><a class="btn" href={into ? resolve('/app') : resolve('/start') + ALL}>Отказ</a></header>
+	<header class="spread top"><Brand /><a class="btn" href={into ? resolve('/app') : resolve('/start') + ALL}>Отказ</a><Avatar /></header>
 	<h1 class="title">Откъде идват данните ви?</h1>
 	<p class="muted">Навсякъде първо виждате проверка и преглед. Нищо не се записва, преди да потвърдите. {t.place.nothingLeaves}</p>
 

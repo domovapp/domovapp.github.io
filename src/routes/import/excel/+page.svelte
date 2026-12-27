@@ -4,6 +4,7 @@
 	import { readTemplate } from '#lib/import/ai.ts';
 	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
+	import Avatar from '#lib/ui/Avatar.svelte';
 	import DropZone from '#lib/ui/DropZone.svelte';
 	import ImportReview from '#lib/ui/ImportReview.svelte';
 	import { Review } from '#lib/ui/review/state.svelte.ts';
@@ -37,7 +38,7 @@
 <svelte:head><title>Excel шаблон — Domovapp</title></svelte:head>
 
 <div class={['wrap', !review && 'narrow']}>
-	<header class="spread top"><Brand /><a class="btn" href={resolve('/import')}>Назад</a></header>
+	<header class="spread top"><Brand /><a class="btn" href={resolve('/import')}>Назад</a><Avatar /></header>
 	{#if review}
 		{#if review.example}<p class="notice example">Това е примерът с измислени данни. Може да го внесете, за да разгледате приложението, и после да го изтриете от „Настройки“.</p>{/if}
 		{#key review}<ImportReview r={review} onclose={() => (review = null)} />{/key}

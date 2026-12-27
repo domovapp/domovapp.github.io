@@ -15,7 +15,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import CHECK, catch, children, watch
+from screens import CHECK, catch, children, entered, profile, watch
 OWN = "window.own = (u, o = {}) => fetch(u, { ...o, headers: { 'x-domovapp-format': '99', ...o.headers } })"  # заявка като от приложението
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -71,7 +71,7 @@ try:
         a.get_by_label('Имейл').fill('admin@example.com')
         a.get_by_label('Нова парола').fill(PASS)
         a.get_by_role('button', name='Създай профила').click()
-        a.get_by_role('button', name='Изход').wait_for()
+        entered(a)
 
         def bring(first):
             """От празния първи екран до готовата сграда. Връща сборовете и крайната сметка на всеки имот, както ги показва проверката."""
@@ -196,7 +196,7 @@ try:
 
         # Недовършен преглед не остава за следващия на този компютър
         a.goto(URL + '/start?all')
-        a.get_by_role('button', name='Изход').click()
+        profile(a, 'Изход').click()
         a.wait_for_url('**/login')
         ok('след изход от прегледа не остава нищо', a.evaluate("Object.keys(sessionStorage).filter(k => k.startsWith('domovapp-vnasyane')).length") == 0)
         ok('няма грешки в страниците', not errors, errors)

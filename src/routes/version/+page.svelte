@@ -6,6 +6,7 @@
 	import { session } from '#lib/store/session.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
+	import Avatar from '#lib/ui/Avatar.svelte';
 	import CopyText from '#lib/ui/CopyText.svelte';
 	import { news } from '#lib/ui/news.svelte.ts';
 	import { applyUpdate, forceUpdate } from '#lib/ui/update.ts';
@@ -16,7 +17,8 @@
 	const DOCKER = 'docker compose pull\ndocker compose up -d';
 	let view = $state.raw<View | null>(null);
 	let err = $state('');
-	let checking = $state(false);
+	/** Отварянето на страницата само пита за нова версия (RG-167). */
+	let checking = $state(true);
 	/** Обновяването е почнало пред тази страница; от кога сървърът не отговаря. */
 	let watching = $state(false);
 	let gone = $state(0);
@@ -47,7 +49,7 @@
 
 	onMount(() => {
 		if (!SERVER) return void goto(resolve('/start'));
-		void look();
+		void look().then(opened);
 		const timer = setInterval(() => {
 			now = Date.now();
 			if (busy && !document.hidden) void look();
@@ -65,6 +67,11 @@
 			return false;
 		}
 	}
+	async function opened() {
+		const x = await api<View>('POST', 'update/open').catch(() => null);
+		if (x && !busy) view = news.view = x;
+		checking = false;
+	}
 	async function check() {
 		checking = true;
 		await act('update/check');
@@ -79,7 +86,7 @@
 <svelte:head><title>{v.title} — Domovapp</title></svelte:head>
 
 <div class="wrap narrow">
-	<header class="spread top"><Brand /><a class="btn" href={resolve('/start')}>{v.back}</a></header>
+	<header class="spread top"><Brand /><a class="btn" href={resolve('/start')}>{v.back}</a><Avatar /></header>
 	<h1 class="title">{v.title}</h1>
 	{#if err}<p class="notice err" role="alert">{err}</p>{/if}
 	{#if view}
@@ -116,8 +123,8 @@
 						{:else if admin}<p>{v.code}</p>
 						{:else}<p>{v.admin(view.admins.join(', '))}</p>{/if}
 					{/if}
-					<p class="muted small">{view.offline ? v.offline : view.checked ? v.checked(when(view.checked)) : v.never}
-						{#if admin}<button class="btn small" disabled={checking} onclick={check}>{checking ? v.checking : v.check}</button>{/if}</p>
+					<p class="muted small" role="status">{#if checking}{v.checking}{:else}{view.offline ? v.offline : `${view.checked ? v.checked(when(view.checked)) : v.never} ${v.self}`}
+						{#if admin && view.offline}<button class="btn small" onclick={check}>{v.check}</button>{/if}{/if}</p>
 				</section>
 			{/if}
 			{#if view.next?.notes.length}

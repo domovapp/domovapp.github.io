@@ -14,7 +14,10 @@
 	import { waitingFor } from '#lib/store/waiting.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import { showTheme } from '#lib/ui/theme.ts';
+	import Icon from '#lib/site/Icon.svelte';
+	import type { IconName } from '#lib/site/icons.ts';
 	import Brand from '#lib/ui/Brand.svelte';
+	import Avatar from '#lib/ui/Avatar.svelte';
 	import { todayIso } from '#lib/ui/labels.ts';
 	import { iconBadge } from '#lib/ui/install.svelte.ts';
 	import { ALL, refused } from '#lib/ui/launch.ts';
@@ -55,16 +58,16 @@
 		{ href: '/app/news', label: t.news.tab }
 	] as const;
 	const rest = [
-		{ href: '/app/bank', label: t.pay.tab },
-		{ href: '/app/assembly', label: t.meet.tab },
-		{ href: '/app/documents', label: t.docs.tab },
-		{ href: '/app/issues', label: t.issues.tab },
-		{ href: '/app/neighbors', label: t.folk.tab },
-		{ href: '/app/report', label: 'Отчети' },
-		{ href: '/app/table', label: 'Таблица' },
-		{ href: '/app/history', label: 'История' },
-		{ href: '/app/settings', label: 'Настройки' }
-	] as const;
+		{ href: '/app/bank', label: t.pay.tab, icon: 'bank' },
+		{ href: '/app/assembly', label: t.meet.tab, icon: 'gavel' },
+		{ href: '/app/documents', label: t.docs.tab, icon: 'folder-open' },
+		{ href: '/app/issues', label: t.issues.tab, icon: 'wrench' },
+		{ href: '/app/neighbors', label: t.folk.tab, icon: 'users-three' },
+		{ href: '/app/report', label: 'Отчети', icon: 'chart-bar' },
+		{ href: '/app/table', label: 'Таблица', icon: 'table' },
+		{ href: '/app/history', label: 'История', icon: 'clock-counter-clockwise' },
+		{ href: '/app/settings', label: 'Настройки', icon: 'sliders-horizontal' }
+	] as const satisfies ReadonlyArray<{ href: string; label: string; icon: IconName }>;
 	const more = $derived(rest.filter((x) => (x.href !== '/app/bank' || store.book?.settings.pay?.on) && (x.href !== '/app/neighbors' || SERVER)));
 	/** Разделът от „Още“, който е отворен, се вижда и отвън. */
 	const current = $derived(more.find((x) => active(x.href)));
@@ -108,18 +111,20 @@
 	<div class={['wrap', !store.canEdit && 'ro']}>
 		<a class="skip" href="#sadarzhanie">{t.nav.skip}</a>
 		<header class="spread top">
-			<div class="where"><Brand sub={store.book.settings.name} /><a class="btn small" href="{resolve('/start')}{ALL}">{t.place.all}</a></div>
+			<div class="where"><Brand sub={store.book.settings.name} /><a class="btn small all" href="{resolve('/start')}{ALL}" title={t.place.all}><Icon name="buildings" size={22} /><span>{t.place.all}</span></a></div>
 			<nav aria-label="Раздели">
 				{#each main as x (x.href)}
 					<a href={resolve(x.href)} class={[active(x.href) && 'on']} aria-current={active(x.href) ? 'page' : undefined}>{x.label}{@render pin(todo(x.href))}</a>
 				{/each}
 				<div class="more">
-					<button class={[current && 'on']} aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)}>{current?.label ?? t.nav.more}{@render pin(inMore)} <span aria-hidden="true">▾</span></button>
+					<button class={['tab', current && 'on']} aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)}>{current?.label ?? t.nav.more}{@render pin(inMore)} <span aria-hidden="true">▾</span></button>
 					{#if open}
-						<div class="menu">{#each more as x (x.href)}<a href={resolve(x.href)} class={[active(x.href) && 'on']} aria-current={active(x.href) ? 'page' : undefined}>{x.label}{@render pin(todo(x.href))}</a>{/each}</div>
+						<button class="veil" aria-hidden="true" tabindex="-1" onclick={() => (open = false)}></button>
+						<div class="menu">{#each more as x (x.href)}<a href={resolve(x.href)} class={[active(x.href) && 'on']} aria-current={active(x.href) ? 'page' : undefined}><Icon name={x.icon} size={26} />{x.label}{@render pin(todo(x.href))}</a>{/each}</div>
 					{/if}
 				</div>
 			</nav>
+			<Avatar />
 		</header>
 		{#if store.rec?.role === 'auditor'}<p class="notice bk">{t.sync.readOnly}</p>{/if}
 		{#if store.rec?.passing?.me === 'to'}<div class="notice warn spread bk"><strong>{t.hand.banner}</strong><a class="btn small primary" href="{resolve('/app/settings')}#predavane">{t.hand.bannerGo}</a></div>{/if}
@@ -165,80 +170,165 @@
 		outline: none;
 	}
 	.top {
+		gap: 12px 16px;
 		margin-bottom: 18px;
 	}
 	.where {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
 		gap: 8px 16px;
+		min-width: 0;
+	}
+	.all {
+		flex: none;
+		min-height: 40px;
+		padding: 6px 14px;
 	}
 	nav {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px;
+		gap: 2px;
+		margin-left: auto;
+		padding: 5px;
+		border-radius: 999px;
 		background: #fff;
-		border: 1px solid var(--line);
-		border-radius: 999px;
-		padding: 4px;
+		box-shadow: 0 1px 2px rgb(19 33 43 / 0.06), 0 6px 20px rgb(19 33 43 / 0.07);
 	}
-	nav a {
-		padding: 7px 14px;
+	nav a,
+	.tab {
+		display: inline-flex;
+		align-items: center;
+		min-height: 40px;
+		padding: 6px 15px;
+		border: 0;
 		border-radius: 999px;
+		background: none;
 		color: var(--ink);
+		font-size: 0.9375rem;
+		font-weight: 600;
 		text-decoration: none;
-		font-size: 0.875rem;
-		font-weight: 500;
+		cursor: pointer;
+	}
+	nav a:hover,
+	.tab:hover {
+		background: var(--tone-tint);
 	}
 	nav a.on,
-	.more button.on {
+	.tab.on {
 		background: var(--primary);
 		color: #fff;
 	}
 	.more {
 		position: relative;
 	}
-	.more button {
-		padding: 7px 14px;
-		border: 0;
-		border-radius: 999px;
-		background: none;
-		font-size: 0.875rem;
-		font-weight: 500;
-		cursor: pointer;
+	.tab {
+		gap: 4px;
 	}
+	/* Същото като менюто зад кръгчето: едри редове с икона. */
 	.menu {
 		position: absolute;
-		z-index: 15;
-		top: calc(100% + 8px);
+		z-index: 25;
+		top: calc(100% + 12px);
 		right: 0;
 		display: grid;
 		gap: 2px;
-		min-width: 180px;
+		width: min(280px, calc(100vw - 40px));
+		max-height: calc(100dvh - 120px);
+		overflow: auto;
 		padding: 8px;
 		border: 1px solid var(--line);
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-lg);
 		background: #fff;
-		box-shadow: 0 12px 32px rgb(19 33 43 / 0.16);
+		box-shadow: 0 18px 48px rgb(19 33 43 / 0.2);
 	}
 	.menu a {
-		padding: 10px 14px;
+		gap: 14px;
+		min-height: 48px;
+		padding: 8px 14px;
+		border-radius: var(--radius-md);
+		font-size: 1rem;
+	}
+	.menu a :global(.pin) {
+		margin-left: auto;
+	}
+	.menu a.on {
+		--i-line: #fff;
+		--i-tone: var(--tone-line);
 	}
 	.bk {
 		margin-bottom: 16px;
 	}
-	@media (max-width: 700px) {
+	/* На телефон менюто идва отдолу, където е палецът, а останалото потъмнява. */
+	.veil {
+		display: none;
+	}
+	@media (max-width: 640px) {
+		.veil {
+			position: fixed;
+			z-index: 24;
+			inset: 0;
+			display: block;
+			padding: 0;
+			border: 0;
+			border-radius: 0;
+			background: rgb(19 33 43 / 0.45);
+		}
+		.menu {
+			position: fixed;
+			inset: auto 0 0;
+			width: auto;
+			max-height: 86dvh;
+			padding: 14px 14px max(14px, env(safe-area-inset-bottom));
+			border: 0;
+			border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+			transform-origin: 50% 100%;
+		}
+	}
+	/* Менюто е на свой ред под логото и кръгчето. */
+	@media (max-width: 1080px) {
 		.where {
-			width: 100%;
+			flex: 1;
+			justify-content: space-between;
 		}
 		nav {
-			border-radius: var(--radius-md);
+			order: 3;
 			width: 100%;
+			margin-left: 0;
+			border-radius: 26px;
+		}
+	}
+	@media (max-width: 640px) {
+		nav {
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			border-radius: var(--radius-lg);
 		}
 		nav a,
-		.more button {
-			padding: 8px 10px;
+		.tab {
+			justify-content: center;
+			width: 100%;
+			min-height: 44px;
+			padding: 6px 4px;
+			border-radius: var(--radius-md);
+		}
+		.menu a {
+			justify-content: flex-start;
+			min-height: 50px;
+			padding: 8px 14px;
+			font-size: 1.0625rem;
+		}
+		.all {
+			width: 46px;
+			height: 46px;
+			padding: 0;
+			border-radius: 50%;
+		}
+		.all span {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
 		}
 	}
 </style>

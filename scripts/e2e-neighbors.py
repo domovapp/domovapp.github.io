@@ -20,7 +20,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from screens import bring, catch, children, done, github, watch, CHECK, CONTRAST, SIZES
+from screens import CHECK, CONTRAST, SIZES, bring, catch, children, done, entered, github, watch
 OWN = "window.own = (u, o = {}) => fetch(u, { ...o, headers: { 'x-domovapp-format': '99', ...o.headers } })"  # заявка като от приложението
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
@@ -120,7 +120,7 @@ try:
         a.get_by_label('Имейл').fill('maria@example.com')
         a.get_by_label('Нова парола').fill(PASS)
         a.get_by_role('button', name='Създай профила').click()
-        a.get_by_role('button', name='Изход').wait_for()
+        entered(a)
         a.goto(URL + '/import/excel')
         a.locator('input[type=file]').set_input_files(ROOT / 'static/shablon/domovapp-primer-popalnen.xlsx')
         bring(a)

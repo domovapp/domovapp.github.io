@@ -27,3 +27,9 @@ export const entranceFull = (e: Pick<Entrance, 'name'> | undefined): string => e
 export const unitDoc = (book: Pick<Book, 'entrances'>, u: Unit): string => `${unitFull(u)}${book.entrances.length > 1 ? ` (${entranceFull(book.entrances.find((e) => e.id === u.entranceId))})` : ''}`;
 /** Няколко имота по средата на изречение: „ап. 5, гараж Г1“. */
 export const unitLabels = (book: Book, ids: string[]): string => ids.map((id) => book.units.find((u) => u.id === id)).filter((u) => !!u).map((u) => low(unitLabel(book, u))).join(', ');
+
+/** „МП“ за „Мария Петрова“: за кръгчето горе вдясно. От имейл или едно име — една буква. */
+export const initials = (name: string): string => {
+	const w = name.split(/[\s-]+/).map((x) => /\p{L}/u.exec(x)?.[0] ?? '').filter(Boolean);
+	return ((w[0] ?? '') + (w.length > 1 ? w[w.length - 1] : '')).toUpperCase() || '·';
+};

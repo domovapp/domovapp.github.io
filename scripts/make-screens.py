@@ -24,6 +24,9 @@ from pathlib import Path
 from openpyxl import load_workbook
 from PIL import Image
 from playwright.sync_api import sync_playwright
+
+from screens import entered
+
 OWN = "window.own = (u, o = {}) => fetch(u, { ...o, headers: { 'x-domovapp-format': '99', ...o.headers } })"  # заявка като от приложението
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -152,7 +155,7 @@ try:
         a.get_by_role('button', name='Още').click()
         a.locator('.menu').wait_for()
         a.set_viewport_size({'width': 1200, 'height': 750})
-        save(a, 'pins', {'x': 620, 'y': 0, 'width': 580, 'height': 470})
+        save(a, 'pins', {'x': 604, 'y': 0, 'width': 580, 'height': 470})
 
         # Проверката при внасяне: попълненият пример с два сбъркани реда
         a = tab(1200, 750, 1.6)
@@ -169,7 +172,7 @@ try:
         a.get_by_label('Имейл').fill('maria@example.com')
         a.get_by_label('Нова парола').fill(PASS)
         a.get_by_role('button', name='Създай профила').click()
-        a.get_by_role('button', name='Изход').wait_for()
+        entered(a)
         # Втората защита вече е включена, както е редно: без код, защото входът вече е станал.
         with sqlite3.connect(TMP / 'data/domovapp.db', timeout=10) as db:
             db.execute("UPDATE users SET otp = 'JBSWY3DPEHPK3PXP'")

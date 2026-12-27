@@ -1,5 +1,5 @@
 /**
- * Нова версия (RG-112). Сървърът пита веднъж на ден и казва на този, който управлява. Сам не може да инсталира: оставя бележка,
+ * Нова версия (RG-112). Сървърът пита веднъж на ден и щом някой, който управлява, отвори Domovapp (RG-167), и казва на този, който управлява. Сам не може да инсталира: оставя бележка,
  * а частта с права (server/host.ts) я намира. Тя слага само последното издание на Domovapp, каквото и да пише в бележката.
  */
 import { spawnSync } from 'node:child_process';
@@ -53,6 +53,7 @@ export function createUpdates(o: Options) {
 	let checked: string | null = null;
 	let offline = false;
 	let tried = 0;
+	let running: Promise<void> | null = null;
 
 	const next = () => (last && newer(last.version, o.version) && (o.way !== 'installed' || last.files[installerName() ?? '']) ? last : null);
 	const read = (): State | null => {
@@ -64,7 +65,9 @@ export function createUpdates(o: Options) {
 	};
 	const auto = () => o.way === 'installed' && !!o.store.setting<boolean>('updateAuto');
 
-	async function check(): Promise<void> {
+	/** Двама, които питат едновременно, чакат един и същ отговор. */
+	const check = (): Promise<void> => (running ??= fetchLast().finally(() => (running = null)));
+	async function fetchLast(): Promise<void> {
 		if (o.url === null) return;
 		tried = now();
 		try {
@@ -118,9 +121,9 @@ export function createUpdates(o: Options) {
 		check,
 		view,
 		begin,
-		/** Натиснато „Провери“: най-много веднъж на 15 секунди. */
+		/** Отворено приложение или „Опитай пак“: най-много веднъж на 15 секунди. */
 		async ask() {
-			if (now() - tried > 15_000) await check();
+			if (running || now() - tried > 15_000) await check();
 		},
 		setAuto: (on: boolean) => o.store.set('updateAuto', on),
 		/** На половин час. lastUse: кога някой последно е записал нещо. Връща версията, ако е пуснато само. */

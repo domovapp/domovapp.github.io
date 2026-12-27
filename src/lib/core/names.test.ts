@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { demoBook } from '../sample/demo.ts';
-import { cap, entranceFull, entranceName, low, unitDoc, unitFull, unitLabel, unitLabels, unitName } from './names.ts';
+import { cap, entranceFull, entranceName, initials, low, unitDoc, unitFull, unitLabel, unitLabels, unitName } from './names.ts';
 import type { UnitKind } from './types.ts';
 
 describe('как се наричат имотите и входовете', () => {
@@ -11,6 +11,9 @@ describe('как се наричат имотите и входовете', () =
 		expect(name('shop', 'М2')).toBe('Магазин М2');
 		expect(name('other', '9')).toBe('Имот 9');
 		expect(name('parking', '4')).toBe('Паркинг 4');
+	});
+	it('инициалите са от първото и последното име', () => {
+		expect(['Мария Петрова', 'иван иванов стоянов', 'Техник', 'ani@example.com', '', '  7 '].map(initials)).toEqual(['МП', 'ИС', 'Т', 'A', '·', '·']);
 	});
 	it('думата не се повтаря, ако вече е в номера', () => {
 		expect(name('apartment', 'ап. 5')).toBe('Ап. 5');

@@ -12,6 +12,7 @@
 	import type { Cell, Sheet } from '#lib/import/xlsx.ts';
 	import { t } from '#lib/texts/index.ts';
 	import Brand from '#lib/ui/Brand.svelte';
+	import Avatar from '#lib/ui/Avatar.svelte';
 	import CopyText from '#lib/ui/CopyText.svelte';
 	import DropZone from '#lib/ui/DropZone.svelte';
 	import ImportReview from '#lib/ui/ImportReview.svelte';
@@ -159,7 +160,7 @@
 <svelte:head><title>Данни от друго приложение — Domovapp</title></svelte:head>
 
 <div class={['wrap', !review && 'narrow']}>
-	<header class="spread top"><Brand /><a class="btn" href={resolve('/import')}>Назад</a></header>
+	<header class="spread top"><Brand /><a class="btn" href={resolve('/import')}>Назад</a><Avatar /></header>
 	{#if review}
 		{#key review}<ImportReview r={review} close={tables.length ? t.review.tables : undefined} onclose={() => ((before = tables.length ? review : null), (review = null))} />{/key}
 	{:else}

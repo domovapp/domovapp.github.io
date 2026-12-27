@@ -140,6 +140,20 @@ describe('кой вижда новата версия и кой я пуска (R
 		await Promise.all([1, 2, 3, 4].map(() => admin.post('update/check')));
 		expect(asked).toBe(1);
 	});
+	it('отвореното приложение пита само, и за управителя, а съседът — не (RG-167)', async () => {
+		const p = await people();
+		const seen = await Promise.all([p.admin.post('update/open'), p.manager.post('update/open')]);
+		// Двамата чакат един и същ отговор: никой не получава старото.
+		expect(asked).toBe(1);
+		expect(seen.map((x) => x.body.next?.version)).toEqual(['0.15.0', '0.15.0']);
+		expect(seen[1].body.admins).toHaveLength(1);
+		expect(seen[0].body.busy).toBe(false);
+		await p.admin.post('update/open');
+		expect(asked).toBe(1);
+		expect((await p.auditor.post('update/open')).status).toBe(404);
+		expect((await browser().post('update/open')).status).toBe(401);
+		expect(existsSync(wish())).toBe(false);
+	});
 });
 
 describe('какво става, докато се обновява (RG-113)', () => {

@@ -1,4 +1,6 @@
 """Общо за проверките на екрани: размерите и какво не бива да се случва на екрана."""
+import re
+
 SIZES = {
     'малък телефон': (320, 568, 100),
     'iPhone': (390, 844, 100),
@@ -53,6 +55,26 @@ CONTRAST = """() => {
   }
   return [...bad.values()].slice(0, 6);
 }"""
+
+
+def entered(page):
+    """Човекът е вътре: вижда се кръгчето му горе вдясно, а при съседа — „Изход“."""
+    page.get_by_role('button', name=re.compile(r'^(Профил: |Изход$)')).first.wait_for()
+
+
+def face(page):
+    """Кръгчето с инициалите горе вдясно (RG-166)."""
+    return page.get_by_role('button', name=re.compile('^Профил: '))
+
+
+def profile(page, name=None, exact=True):
+    """Отваря менюто зад кръгчето. С име връща реда от него."""
+    entered(page)
+    sheet = page.get_by_role('group', name='Моят профил')
+    if not sheet.count():
+        face(page).click()
+        sheet.wait_for()
+    return sheet.locator('a, button').filter(has=page.get_by_text(name, exact=exact)) if name else sheet
 
 
 def catch(page, errors):

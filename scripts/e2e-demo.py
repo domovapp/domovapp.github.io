@@ -31,6 +31,9 @@ KEPT = """async () => {
 }"""
 
 
+PATHS = ('/app/units', '/app/expenses', '/app/payments', '/app/news', '/app/assembly', '/app/bank', '/app/documents', '/app/issues', '/app/report', '/app/table', '/app/history', '/app/settings')
+
+
 def ok(name, cond, info=''):
     print(('✓ ' if cond else '✗ ') + name, '' if cond else info, flush=True)
     if not cond:
@@ -75,7 +78,7 @@ with sync_playwright() as p:
     shot(a, 'tablo', full_page=True)
     win(a, '8').click()
     ok('„Дължи“ е без минус и се казва веднъж', re.fullmatch(r'Дължи \d[\d\s]*,\d\d €', a.locator('.bal').first.inner_text().replace('\xa0', ' ')) is not None, a.locator('.bal').first.inner_text())
-    for path in ('/app/units', '/app/expenses', '/app/payments', '/app/news', '/app/assembly', '/app/bank', '/app/documents', '/app/issues', '/app/report', '/app/table', '/app/history', '/app/settings'):
+    for path in PATHS:
         a.goto(URL + path)
         a.locator('main .title, main h1').first.wait_for()
         a.wait_for_timeout(150)
@@ -198,6 +201,15 @@ with sync_playwright() as p:
                 bad = a.evaluate(CONTRAST)
                 ok(f'{name} {w}: {path} се чете', not bad, bad)
             shot(a, f'{w}-{font}{path.replace("/", "_").replace("?", "-")}')
+        # Пълната сграда на телефон: собственик с няколко имота, значки в менюто, много редове
+        for path in (*PATHS, '/app/report?unit=udemo12', '/app/unit?id=udemo12', '/app/table?v=units') if w < 640 else ():
+            a.goto(URL + path)
+            a.wait_for_load_state('networkidle')
+            if font != 100:
+                a.add_style_tag(content=f':root {{ font-size: {font}% }}')
+            a.wait_for_timeout(120)
+            bad = a.evaluate(CHECK)
+            ok(f'{name} {w}: демото, {path}', not bad, bad)
     a.set_viewport_size({'width': 390, 'height': 844})
     a.goto(URL + '/demo/neighbor')
     a.frame_locator('iframe').locator('.sum').wait_for()

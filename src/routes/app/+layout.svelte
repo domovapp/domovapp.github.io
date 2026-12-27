@@ -302,19 +302,34 @@
 			border-radius: 26px;
 		}
 	}
+	@media (max-width: 350px) {
+		nav a,
+		.tab {
+			font-size: 0.8125rem;
+		}
+	}
 	@media (max-width: 640px) {
 		nav {
 			display: grid;
-			grid-template-columns: repeat(3, 1fr);
+			/* Три в ред, а при едър шрифт — два: имената на разделите не се режат. */
+			grid-template-columns: repeat(auto-fit, minmax(max(5.4rem, 30%), 1fr));
 			border-radius: var(--radius-lg);
 		}
 		nav a,
 		.tab {
 			justify-content: center;
 			width: 100%;
+			position: relative;
 			min-height: 44px;
 			padding: 6px 4px;
 			border-radius: var(--radius-md);
+		}
+		/* Значката е в ъгъла на раздела, за да не измества името му. */
+		nav > a :global(.pin),
+		.tab :global(.pin) {
+			position: absolute;
+			top: 1px;
+			right: 3px;
 		}
 		.menu a {
 			justify-content: flex-start;

@@ -51,6 +51,8 @@
 	/** Управителят гледа екрана на съседа (RG-130): същите данни, но без бутони, които пишат. */
 	const as = page.url.searchParams.get('as') ?? '';
 	const path = (rest = '', q = '') => (as ? `books/${encodeURIComponent(as)}/as${rest}?u=${encodeURIComponent(page.url.searchParams.get('u') ?? '')}${q && `&${q}`}` : `home/${encodeURIComponent(id)}${rest && `/${rest}`}${q && `?${q}`}`);
+	/** Демото (RG-168): същият екран в рамка на телефон, с измислен вход в паметта. */
+	const demo = !SERVER && page.url.searchParams.has('demo');
 	let tab = $state<Tab>(TABS.find((x) => x === asked) ?? 'account');
 	let books = $state.raw<Array<{ id: string; name: string }>>([]);
 	let id = $state('');
@@ -70,7 +72,7 @@
 		report = null;
 		v = await api<ResidentView>('GET', path());
 		showTheme(v.book.settings.theme);
-		if (as) return;
+		if (as || demo) return;
 		try {
 			localStorage.setItem(KEY, id);
 		} catch {
@@ -78,7 +80,7 @@
 		}
 	}
 	onMount(() => {
-		if (!SERVER) return;
+		if (!SERVER && !demo) return;
 		guard(async () => {
 			if (as) {
 				info = { email: null, phone: null, mail: false, push: '', mailWorks: false, noticed: true };
@@ -88,7 +90,7 @@
 			books = r.books;
 			info = r;
 			if (!books.length) return;
-			const last = localStorage.getItem(KEY);
+			const last = demo ? null : localStorage.getItem(KEY);
 			await show(books.find((b) => b.id === last)?.id ?? books[0].id);
 		});
 		// Връщане в приложението (или от известие) показва новото.
@@ -119,14 +121,14 @@
 	const ids = $derived({ news: [...(v?.posts ?? []).map((p) => p.id), ...(v?.assemblies ?? []).map((x) => x.a.id)], docs: (v?.docs ?? []).map((d) => d.id) });
 	let fresh = $state({ news: 0, docs: 0 });
 	$effect(() => {
-		if (!v || as) return;
+		if (!v || as || demo) return;
 		for (const x of ['news', 'docs'] as const) if (tab === x) see(id, x, ids[x]);
 		fresh = { news: unseen(id, 'news', ids.news), docs: unseen(id, 'docs', ids.docs) };
 	});
 	/** Гласът чака и е работа, а новото е само за сведение: двете са едно число, но с думи се различават. */
 	const badge = (x: Tab) => (x === 'news' ? waiting + fresh.news : x === 'docs' ? fresh.docs : 0);
 	const badgeText = (x: Tab) => [x === 'news' && waiting && t.pin.votes(waiting), x !== 'account' && x !== 'house' && fresh[x] && t.pin.fresh(fresh[x])].filter(Boolean).join(', ');
-	$effect(() => void (as || iconBadge(badge('news') + badge('docs'))));
+	$effect(() => void (as || demo || iconBadge(badge('news') + badge('docs'))));
 
 	const today = todayIso();
 	const meeting = $derived((v?.assemblies ?? []).filter((x) => !x.held && !x.a.cancelled && x.a.on >= today).at(-1));
@@ -169,11 +171,11 @@
 
 <svelte:head><title>{h.tabs[tab]} — Domovapp</title></svelte:head>
 
-{#snippet event(x: Post)}{#if x.when}<p><strong>{n.on(dateBg(x.when), x.at)}</strong></p>{#if x.when >= today}<CalendarAdd event={{ uid: x.id, title: `${x.title} (${v!.book.settings.name})`, day: x.when, at: x.at, text: x.text }} href="/api/{path('event', `p=${encodeURIComponent(x.id)}`)}" />{/if}{/if}{/snippet}
+{#snippet event(x: Post)}{#if x.when}<p><strong>{n.on(dateBg(x.when), x.at)}</strong></p>{#if x.when >= today}<CalendarAdd event={{ uid: x.id, title: `${x.title} (${v!.book.settings.name})`, day: x.when, at: x.at, text: x.text }} href={demo ? undefined : `/api/${path('event', `p=${encodeURIComponent(x.id)}`)}`} />{/if}{/if}{/snippet}
 
 <main class="wrap narrow stack">
 	<header class="spread">
-		<Brand sub={v?.book.settings.name ?? ''} />
+		<Brand sub={v?.book.settings.name ?? ''} href={demo ? `${resolve('/home')}${page.url.search}` : undefined} />
 		{#if SERVER && session.me && !as}
 			<div class="row">
 				{#if session.me.manages}<a class="btn small" href={resolve('/start')}>{h.manage}</a>{/if}
@@ -182,7 +184,7 @@
 			</div>
 		{/if}
 	</header>
-	{#if !SERVER}<p class="notice">{h.only}</p>{/if}
+	{#if !SERVER && !demo}<p class="notice">{h.only}</p>{/if}
 	{#if as}<div class="notice spread watch" role="status"><span>{h.asSeen(units.map((u) => unitLabel(v!.book, u)).join(', '))}</span><button class="btn small" onclick={toBook}>{h.asBack}</button></div>{/if}
 	{#if err}<p class="notice err" role="alert">{err}</p>{/if}
 
@@ -213,7 +215,7 @@
 			<Phones phones={v.book.settings.phones ?? []} />
 			{#if meeting}<button class="notice ask" onclick={() => go('news')}>{t.meet.title}: {when(meeting.a)}</button>{/if}
 			{#if waiting}<button class="notice ask" onclick={() => go('news')}>{n.dash(waiting)}. {h.voteNow}</button>{/if}
-			{#if !as}<InstallApp />{/if}
+			{#if !as && !demo}<InstallApp />{/if}
 			{#if calm.length}
 				<section class="card stack">
 					<h2>{h.news}</h2>
@@ -246,7 +248,7 @@
 		{:else if tab === 'docs'}
 			<Archive {v} {id} root={as ? 'books' : 'home'} {today} {month} {year} />
 		{:else}
-			{#each v.assemblies as x (x.a.id)}<MeetCard v={x} book={v.book} {today} />{#if !x.held && !x.a.cancelled && x.a.on >= today}<CalendarAdd event={{ uid: x.a.id, title: `${t.meet.title} (${v.book.settings.name})`, day: x.a.on, at: x.a.at, minutes: 90, place: x.a.place }} href="/api/{path('event', `a=${encodeURIComponent(x.a.id)}`)}" />{/if}{/each}
+			{#each v.assemblies as x (x.a.id)}<MeetCard v={x} book={v.book} {today} />{#if !x.held && !x.a.cancelled && x.a.on >= today}<CalendarAdd event={{ uid: x.a.id, title: `${t.meet.title} (${v.book.settings.name})`, day: x.a.on, at: x.a.at, minutes: 90, place: x.a.place }} href={demo ? undefined : `/api/${path('event', `a=${encodeURIComponent(x.a.id)}`)}`} />{/if}{/each}
 			{#each v.polls as x (x.poll.id)}
 				<article class="card stack">
 					<div class="spread"><h2>{x.poll.title}</h2><span class={['badge', x.state !== 'open' && 'grey']}>{n.state[x.state]}{x.state === 'open' ? ` ${n.openUntil(dateBg(x.poll.until))}` : ''}</span></div>

@@ -157,6 +157,19 @@ try:
         a.set_viewport_size({'width': 1200, 'height': 750})
         save(a, 'pins', {'x': 604, 'y': 0, 'width': 580, 'height': 470})
 
+        # Входът от демото: таблото на таблет и съседът на телефон (RG-168)
+        a = tab(1180, 853, 1.39)
+        a.goto(personal + '/app?demo')
+        a.locator('.facade').wait_for()
+        a.add_style_tag(content='.bar, .notice { display: none !important }')
+        a.locator('.facade .win.owes').first.click()
+        a.evaluate('scrollTo(0, 0)')
+        save(a, 'tablet')
+        a = tab(390, 826, 2)
+        a.goto(personal + '/home?demo=12')
+        a.locator('.sum').wait_for()
+        save(a, 'demo-phone')
+
         # Проверката при внасяне: попълненият пример с два сбъркани реда
         a = tab(1200, 750, 1.6)
         a.goto(personal + '/import/excel')
@@ -196,7 +209,8 @@ try:
         part(a, 'poll', a.locator('article.poll').first)
 
         # Server: съседът от имот 3, на телефон
-        c = tab(390, 844, 2)
+        # Колкото е екранът в рамката на сайта (Device.svelte), без лентата с часа.
+        c = tab(390, 826, 2)
         c.goto(f"{server}/login#k-{code.replace('-', '')}")
         c.get_by_role('button', name='Да, това съм аз').click()
         c.locator('.sum').wait_for()

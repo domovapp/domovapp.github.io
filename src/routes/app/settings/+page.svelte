@@ -195,6 +195,7 @@
 	<h1 class="title">Настройки</h1>
 	{#if err}<p class="notice err">{err}</p>{:else if msg}<p class="notice">{msg}</p>{/if}
 
+	{#if store.demo}<section class="card stack"><h2>Архив</h2><p class="muted">{t.demo.backup}</p></section>{:else}
 	<section class="card stack">
 		<h2>Архив</h2>
 		<p class="muted">{t.place.backup}</p>
@@ -221,6 +222,7 @@
 			<p class="muted small">За всеки ден остава по един файл. Старите не се трият сами.</p>
 		{/if}
 	</section>
+	{/if}
 
 	{#if SERVER && store.rec}{#key store.rec.passing?.id}<Members book={store.rec.id} canEdit={store.rec.role !== 'auditor'} />{/key}{/if}
 
@@ -276,11 +278,11 @@
 		<Structure {book} run={(items) => store.run(items)} />
 	</section>
 
-	<section class="card stack act">
+	{#if !store.demo}<section class="card stack act">
 		<h2>{t.into.card}</h2>
 		<p class="muted small">{t.into.cardText}</p>
 		<div><a class="btn" href="{resolve('/import')}?into=1">{t.into.link}</a></div>
-	</section>
+	</section>{/if}
 
 	<form class="card stack" onsubmit={saveMoney} inert={!store.canEdit}>
 		<h2>Пари и вноски</h2>
@@ -331,7 +333,7 @@
 
 	<Handover {book} />
 
-	{#if !SERVER || session.me?.admin}
+	{#if !store.demo && (!SERVER || session.me?.admin)}
 	<section class="card stack">
 		<h2>Изтриване</h2>
 		<p class="muted small">{t.place.remove}</p>

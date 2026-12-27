@@ -61,7 +61,7 @@ with sync_playwright() as p:
 
     # Без JavaScript: това виждат търсачките
     ctx, a = tab(java_script_enabled=False)
-    for path, words in (('/', 'Домовата книга на входа'), ('/features', 'Дели точно, до цент'), ('/download', 'На какво ще работи?'), ('/install', 'Server с инсталатор'), ('/setup', 'Създайте сградата')):
+    for path, words in (('/', 'Домовата книга на входа'), ('/features', 'Дели точно, до цент'), ('/demo', 'Запишете плащане'), ('/download', 'На какво ще работи?'), ('/install', 'Server с инсталатор'), ('/setup', 'Създайте сградата')):
         a.goto(URL + path)
         ok(f'{path} има съдържание и без JavaScript', words in a.inner_text('main'))
         head = a.evaluate("() => ({title: document.title, n: document.querySelectorAll('title').length, d: [...document.querySelectorAll('meta[name=description]')].map(m => m.content), c: document.querySelector('link[rel=canonical]')?.href, h1: document.querySelectorAll('h1').length})")
@@ -84,21 +84,21 @@ with sync_playwright() as p:
     # Екраните на програмата, по един за всяка система
     looks = a.locator('section', has=a.locator('.stage'))
     seen = set()
-    for name, frame, n in (('Windows', '.window.Windows', 1), ('Mac', '.window.Mac', 1), ('Linux', '.window.Linux', 1), ('NAS', '.window.NAS', 1), ('Телефон', '.phones', 3)):
+    for name, frame, n in (('Windows', '.window.Windows', 1), ('Mac', '.window.Mac', 1), ('Linux', '.window.Linux', 1), ('NAS', '.window.NAS', 1), ('Телефон, таблет', '.phones', 3)):
         looks.get_by_role('button', name=name, exact=True).click()
-        pics = looks.locator(f'{frame} .view img, {frame} .phone img')
+        pics = looks.locator(f'{frame} img:not([alt=""])')
         pics.first.scroll_into_view_if_needed()
-        a.wait_for_function("() => [...document.querySelectorAll('.stage .view img, .stage .phone img')].every(i => i.complete && i.naturalWidth > 0)")
+        a.wait_for_function("() => [...document.querySelectorAll('.stage img')].every(i => i.complete && i.naturalWidth > 0)")
         seen |= {pics.nth(k).get_attribute('src') for k in range(pics.count())}
         ok(f'{name} има свой екран', pics.count() == n and all(pics.nth(k).get_attribute('alt') for k in range(n)), pics.count())
     ok('екраните са различни', len(seen) == 7, seen)
 
-    ok('човек без книга не вижда лентата „На това устройство“', a.get_by_text('На това устройство').count() == 0)
+    ok('човек без книга не вижда лентата „На това устройство“', a.get_by_text('На това устройство: „').count() == 0)
     ok('сайтът не прави база на устройството', ENGINE != 'chromium' or a.evaluate("indexedDB.databases().then(d => d.length)") == 0, a.evaluate("indexedDB.databases().then(d => d.map(x => x.name))"))
 
     # Изтегляне
     pick = a.locator('.hero').get_by_role('group', name='Система')
-    names = lambda: [x.replace('\n', ' ') for x in a.locator('.way .name').all_inner_texts()]
+    names = lambda: [x.rstrip('.') for x in a.locator('.way > p.soft > strong').all_inner_texts()]
     whos = lambda: a.locator('.way .who').all_inner_texts()
     pick.get_by_role('button', name='NAS').click()
     ok('началото: бутонът казва избраната система', a.get_by_role('link', name='Вземи за NAS').count() == 1)
@@ -113,13 +113,14 @@ with sync_playwright() as p:
         return [getComputedStyle(b).color, bg]; }''')
     ok('имената на системите се четат върху фона', seen[0] != seen[1], seen)
     ok('версията е от package.json', f'версия е {VERSION} от' in a.inner_text('.hero'), a.inner_text('.hero'))
-    want = {'Windows': ['Personal в браузъра', 'Server за Windows'], 'Mac': ['Personal в браузъра', 'Server за Mac'], 'Linux': ['Personal в браузъра', 'Server за Linux'], 'NAS': ['Server с Docker'], 'Телефон': ['Personal на телефона', 'Моята сметка, за съседи']}
+    want = {'Windows': ['Personal в браузъра', 'Server за Windows'], 'Mac': ['Personal в браузъра', 'Server за Mac'], 'Linux': ['Personal в браузъра', 'Server за Linux'], 'NAS': ['Server с Docker'], 'Телефон, таблет': ['Personal на телефона', 'Моята сметка, за съседи']}
     for name, rows in want.items():
         a.get_by_role('group', name='Система').get_by_role('button', name=name).click()
         got = names()
         ok(f'{name}: само каквото е за него', got == rows, got)
-        first = {'NAS': ['За целия вход'], 'Телефон': ['Водя входа сам', 'Съсед съм']}.get(name, ['Само за мен', 'За целия вход'])
-        ok(f'{name}: първо пише за кого е', whos() == first, whos())
+        first = {'NAS': ['Целият вход онлайн'], 'Телефон, таблет': ['Един телефон', 'Съсед съм']}.get(name, ['Един компютър', 'Целият вход онлайн'])
+        ok(f'{name}: първо пише какво получава човек', whos() == first, whos())
+        ok(f'{name}: под името пише с едно изречение кой го ползва', a.locator('.way .name').count() == len(rows) and all(a.locator('.way .name').all_inner_texts()))
         ok(f'{name}: Docker е на един ред под файла, без да се натрапва', a.locator('.way .foot', has_text='compose.yaml').count() == (1 if name in ('Windows', 'Mac', 'Linux') else 0))
     a.get_by_role('group', name='Система').get_by_role('button', name='Windows').click()
     ok('това, което още го няма, няма бутон', a.locator('.way .foot', has_text='още се подготвя').locator('a').count() == 0 and a.locator('.way .foot', has_text='още се подготвя').count() == 1)
@@ -183,7 +184,7 @@ with sync_playwright() as p:
     ok('„Имате таблица?“ води до внасянето', a.url.endswith('/import'), a.url)
 
     # С думата „Дължи“ сумата е без минус, и в програмата, и на сайта (RG-165)
-    a.goto(URL + '/demo')
+    a.goto(URL + '/app?demo')
     a.locator('.facade .win.owes').first.click()
     ok('демото: „Дължи“ е без минус и се казва веднъж', re.fullmatch(r'Дължи \d[\d\s]*,\d\d €', a.locator('.bal').inner_text().replace('\xa0', ' ')) is not None and a.locator('.acc .badge').count() == 0, a.locator('.acc').inner_text()[:200])
     a.locator('.facade .win.paid').first.click()
@@ -191,7 +192,7 @@ with sync_playwright() as p:
 
     # Всички вътрешни връзки и картинки
     links = set()
-    for path in ('/', '/features', '/download', '/install', '/setup'):
+    for path in ('/', '/features', '/demo', '/download', '/install', '/setup'):
         a.goto(URL + path)
         links |= set(a.eval_on_selector_all('a[href]', f"l => l.map(x => x.href.split('#')[0]).filter(h => h.startsWith('{URL}'))"))
         for img in a.locator('main img').all():
@@ -261,10 +262,11 @@ with sync_playwright() as p:
     a.wait_for_function("async () => (await caches.keys()).join() === 'domovapp-nova2'", timeout=10000)
     ok('когато е отворен само сайтът, новата версия поема сама', True)
     a.evaluate('window.__same = 1')
-    a.locator('a[href$="/demo"]').first.click()
-    a.wait_for_url('**/demo')
+    a.locator('a[href$="/start"]').first.click()
+    a.wait_for_url('**/start')
     ok('от сайта в приложението се минава с ново зареждане', a.evaluate('window.__same === undefined'))
     a.evaluate('window.__same = 1')
+    a.get_by_role('button', name='Създай сграда').click()
     a.locator('a[href$="/new"]').first.click()
     a.wait_for_url('**/new')
     ok('вътре в приложението няма ново зареждане', a.evaluate('window.__same === 1'))

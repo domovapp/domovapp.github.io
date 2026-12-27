@@ -5,9 +5,10 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { extOf, usedFiles } from '../core/files.ts';
 import { audit, badClosing } from '../core/audit.ts';
-import { apply, FORMAT_VERSION, replay, type Entry } from '../core/ops.ts';
+import { apply, FORMAT_VERSION, newId, replay, type Entry } from '../core/ops.ts';
 import type { Book } from '../core/types.ts';
 import type { StoredBook } from './db.ts';
+import { DEMO } from './demo.ts';
 import { fileBlob } from './files.ts';
 import { log } from './log.ts';
 import { extract, type People } from './people.ts';
@@ -31,7 +32,8 @@ export function backupText(rec: StoredBook, withPeople = true): string {
 		format: 'domovapp',
 		version: FORMAT_VERSION,
 		exportedAt: new Date().toISOString(),
-		book: { id: rec.id, name: rec.name, entries: rec.entries.map(({ who: _, ...e }) => e), people: withPeople ? rec.people : {} }
+		// Архив от демото се отваря като обикновена книга, със свой номер.
+		book: { id: rec.id === DEMO ? newId('es') : rec.id, name: rec.name, entries: rec.entries.map(({ who: _, ...e }) => e), people: withPeople ? rec.people : {} }
 	};
 	return JSON.stringify(data, null, 1);
 }

@@ -6,6 +6,7 @@ import { apply, check, portable, replay, type Entry, type Op } from '../core/ops
 import type { Book } from '../core/types.ts';
 import { archive } from './archive.svelte.ts';
 import { dropUnused } from './files.ts';
+import { DEMO } from './demo.ts';
 import { log } from './log.ts';
 import { attach, detach, extract } from './people.ts';
 import { ApiError, remote, SERVER } from './remote.ts';
@@ -23,6 +24,8 @@ class BookStore {
 	sum = $derived(this.book ? summarize(this.book) : null);
 	/** Контрольорът само гледа: действията не му се показват, а сървърът и без това ги отказва (RG-109). */
 	canEdit = $derived(this.rec?.role !== 'auditor');
+	/** Измисленият вход: нищо от него не се пази (RG-168). */
+	demo = $derived(this.rec?.id === DEMO);
 
 	async load(id: string | null): Promise<boolean> {
 		this.loading = true;
@@ -126,7 +129,7 @@ class BookStore {
 	/** Нужно ли е напомняне за архив (EF-12). */
 	needsBackup = $derived.by(() => {
 		const r = this.rec;
-		if (SERVER || !r || r.entries.length <= 1 || archive.state === 'on') return false;
+		if (SERVER || !r || this.demo || r.entries.length <= 1 || archive.state === 'on') return false;
 		if (!r.lastBackup) return true;
 		const old = Date.now() - new Date(r.lastBackup).getTime() > 7 * 864e5;
 		return old && (r.backupEntries ?? 0) < r.entries.length;

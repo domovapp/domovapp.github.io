@@ -14,11 +14,11 @@ const BASE = new URL(self.registration.scope).pathname;
 const at = (path: string) => BASE + path.replace(/^\.?\//, '');
 
 /** Големите файлове за сайта (снимки, обява за печат) не са нужни без интернет. */
-const heavy = /brand\/(photo-|screen-|obyava|og\.|social|readme)|sitemap\.xml$|\.nojekyll$/;
+const heavy = /demo\/.*\.pdf$|brand\/(photo-|screen-|obyava|og\.|social|readme)|sitemap\.xml$|\.nojekyll$/;
 const FILES = new Set([...immutable, ...assets, ...prerendered].map((f) => at(f.path)).filter((p) => !heavy.test(p)));
 
 /** Страниците на сайта се взимат от мрежата, за да са винаги последните. Без интернет — от запазеното. На сървъра няма сайт. */
-const SITE = new Set(__SERVER__ ? [] : ['', 'download', 'install', 'setup'].map(at));
+const SITE = new Set(__SERVER__ ? [] : ['', 'features', 'demo', 'download', 'install', 'setup'].map(at));
 async function fresh(request: Request, path: string): Promise<Response> {
 	const saved = await (await caches.open(CACHE)).match(path);
 	if (!saved) return fetch(request);

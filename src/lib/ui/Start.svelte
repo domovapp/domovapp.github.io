@@ -6,6 +6,7 @@
 	import { todos, total } from '#lib/core/todos.ts';
 	import { readBackup, type ParsedBackup } from '#lib/store/backup.ts';
 	import { clearCurrentId, currentId, getBook, listBooks, saveBook, setCurrentId, type StoredBook } from '#lib/store/db.ts';
+	import { markDemo } from '#lib/store/demo.ts';
 	import { restoreFiles } from '#lib/store/files.ts';
 	import { log } from '#lib/store/log.ts';
 	import { SERVER } from '#lib/store/remote.ts';
@@ -37,6 +38,8 @@
 	const joins = $derived(!SERVER && ready && (choice === 'join' || (!!house && !choice)));
 
 	onMount(async () => {
+		// Тук са истинските сгради: демото свършва.
+		markDemo(false);
 		if (!SERVER) house = savedHouse();
 		try {
 			const list = (await listBooks()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

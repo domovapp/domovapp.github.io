@@ -6,6 +6,7 @@
 import { explain } from '../core/log.ts';
 import type { Entry } from '../core/ops.ts';
 import { currentId } from './db.ts';
+import { inDemo } from './demo.ts';
 import { api, SERVER } from './remote.ts';
 import { role } from './role.svelte.ts';
 import { session } from './session.svelte.ts';
@@ -56,6 +57,8 @@ export function log(kind: LogKind, text: string): void {
 		if (session.me && kind !== 'book' && kind !== 'refused') api('POST', 'log', { kind, text, book: currentId() ?? '', admin: role.admin }).catch(() => undefined);
 		return;
 	}
+	// Пробите в демото не остават никъде (RG-168).
+	if (inDemo()) return;
 	try {
 		const e: LogEvent = { at: new Date().toISOString(), kind, text: text.slice(0, 2000), book: currentId() ?? undefined, ...(role.admin ? { by: 'admin' as const } : {}) };
 		tx('readwrite', (s) => s.add(e)).catch(() => undefined);
@@ -66,7 +69,7 @@ export function log(kind: LogKind, text: string): void {
 
 /** Маха най-старите действия над LOG_KEEP. Вика се веднъж при отваряне. */
 export async function trimLog(): Promise<void> {
-	if (SERVER) return;
+	if (SERVER || inDemo()) return;
 	const keys = await tx('readonly', (s) => s.getAllKeys()).catch(() => []);
 	if (keys.length > LOG_KEEP) await tx('readwrite', (s) => s.delete(IDBKeyRange.upperBound(keys[keys.length - LOG_KEEP - 1])) as IDBRequest).catch(() => undefined);
 }
@@ -81,6 +84,7 @@ export async function clearLog(): Promise<void> {
 /** Действията за тази книга и общите за приложението. */
 export async function readLog(book: string): Promise<LogEvent[]> {
 	if (SERVER) return (await api<Array<{ at: string; kind: LogKind; text: string; who: string | null; admin: number }>>('GET', `books/${encodeURIComponent(book)}/log`)).map((e) => ({ at: e.at, kind: e.kind, text: e.text, who: e.who ?? '—', ...(e.admin ? { by: 'admin' as const } : {}) }));
+	if (inDemo()) return [];
 	const all = (await tx('readonly', (s) => s.getAll() as IDBRequest<LogEvent[]>).catch(() => [])) as LogEvent[];
 	return all.filter((e) => !e.book || e.book === book);
 }

@@ -4,6 +4,7 @@
  * В Domovapp Server същите функции питат сървъра (remote.ts).
  */
 import type { Entry } from '../core/ops.ts';
+import { demo, DEMO, inDemo, markDemo, restartDemo } from './demo.ts';
 import { inStore, openDb } from './idb.ts';
 import type { People } from './people.ts';
 import { remote, SERVER, type BookRole, type Passing } from './remote.ts';
@@ -47,7 +48,7 @@ export async function savedNames(): Promise<string[]> {
 	return (await listBooks()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((b) => b.name);
 }
 export const listBooks = () => SERVER ? remote.list() : tx<StoredBook[]>('readonly', (s) => s.getAll() as IDBRequest<StoredBook[]>);
-export const getBook = (id: string) => SERVER ? remote.get(id) : tx<StoredBook | undefined>('readonly', (s) => s.get(id) as IDBRequest<StoredBook | undefined>);
+export const getBook = (id: string): Promise<StoredBook | undefined> => SERVER ? remote.get(id) : id === DEMO ? demo().then((d) => d.rec) : tx<StoredBook | undefined>('readonly', (s) => s.get(id) as IDBRequest<StoredBook | undefined>);
 
 /**
  * Записва книгата. expected е номерът на версията, върху която е направена промяната:
@@ -58,6 +59,11 @@ export async function saveBook(b: StoredBook, expected?: number): Promise<Stored
 	if (SERVER) {
 		await remote.create(b, true);
 		return b;
+	}
+	if (b.id === DEMO) {
+		const d = await demo();
+		if (expected !== undefined && (d.rec.rev ?? 0) !== expected) throw new ConflictError();
+		return (d.rec = { ...plain(b), rev: (d.rec.rev ?? 0) + 1 });
 	}
 	const db = await open();
 	const saved = await new Promise<StoredBook>((resolve, reject) => {
@@ -102,7 +108,7 @@ export function onOtherTab(fn: (id: string) => void): () => void {
 	c.onmessage = (e) => fn(e.data as string);
 	return () => c.close();
 }
-export const deleteBook = (id: string): Promise<unknown> => SERVER ? remote.remove(id) : tx('readwrite', (s) => s.delete(id));
+export const deleteBook = (id: string): Promise<unknown> => SERVER ? remote.remove(id) : id === DEMO ? restartDemo() : tx('readwrite', (s) => s.delete(id));
 
 /** Обикновено копие, без прокси обекти — за запис в IndexedDB. */
 function plain<T>(v: T): T {
@@ -121,6 +127,9 @@ export async function isPersisted(): Promise<boolean> {
 }
 
 const CURRENT = 'domovapp.current';
-export const currentId = () => localStorage.getItem(CURRENT);
-export const setCurrentId = (id: string) => localStorage.setItem(CURRENT, id);
-export const clearCurrentId = () => localStorage.removeItem(CURRENT);
+export const currentId = () => (inDemo() ? DEMO : localStorage.getItem(CURRENT));
+export function setCurrentId(id: string): void {
+	markDemo(id === DEMO);
+	if (id !== DEMO) localStorage.setItem(CURRENT, id);
+}
+export const clearCurrentId = () => (inDemo() ? markDemo(false) : localStorage.removeItem(CURRENT));

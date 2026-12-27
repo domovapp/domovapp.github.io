@@ -5,6 +5,7 @@
 import { extOf, fileKey, IMAGES, matches, MAX_FILE, TYPES, usedFiles } from '../core/files.ts';
 import type { Book, FileRef } from '../core/types.ts';
 import { t } from '../texts/index.ts';
+import { DEMO } from './demo.ts';
 import { inStore, openDb } from './idb.ts';
 import { api, ApiError, SERVER, upload } from './remote.ts';
 
@@ -15,6 +16,16 @@ type Row = { key: string; blob: Blob };
 const tx = <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>) => inStore(() => openDb(DB, (db) => void db.createObjectStore(STORE, { keyPath: 'key' })), STORE, mode, fn);
 const at = (book: string, key: string) => `${book}/${key}`;
 const range = (book: string) => IDBKeyRange.bound(`${book}/`, `${book}/\uffff`);
+/** Къде са файловете на книгата: в базата на браузъра, а на демото — в паметта (RG-168). */
+const place = async (book: string) =>
+	!SERVER && book === DEMO
+		? (await import('../sample/neighbor.ts')).demoFiles
+		: {
+				get: (key: string) => tx<Row | undefined>('readonly', (s) => s.get(at(book, key))).then((r) => r?.blob),
+				put: (key: string, blob: Blob) => tx('readwrite', (s) => s.put({ key: at(book, key), blob } satisfies Row)),
+				keys: async () => (await tx('readonly', (s) => s.getAllKeys(range(book)))).map((k) => String(k).slice(book.length + 1)),
+				drop: (key: string) => tx('readwrite', (s) => s.delete(at(book, key)))
+			};
 
 /** Снимка от телефон е 5–10 MB и носи мястото, където е направена. Смалена е под 1 MB и без него. */
 async function shrink(file: File): Promise<{ blob: Blob; ext: string }> {
@@ -64,7 +75,7 @@ async function store(book: string, blob: Blob, ext: string, root: Root): Promise
 	if (SERVER) return upload<FileRef>(`${base(root, book)}/files?ext=${ext}`, blob);
 	const ref = { id: await hash(blob), ext, size: blob.size };
 	try {
-		await tx('readwrite', (s) => s.put({ key: at(book, fileKey(ref)), blob } satisfies Row));
+		await (await place(book)).put(fileKey(ref), blob);
 	} catch (e) {
 		throw new Error((e as Error | null)?.name === 'QuotaExceededError' ? t.files.full : t.files.failed);
 	}
@@ -78,26 +89,26 @@ export async function addFile(book: string, file: File, o: { root?: Root; images
 /** Адрес, от който файлът се показва или сваля. Временният адрес се освобождава от done(). */
 export async function fileUrl(book: string, f: FileRef, name: string, root: Root = 'books'): Promise<{ url: string; done: () => void } | null> {
 	if (SERVER) return { url: `/api/${base(root, book)}/file?f=${fileKey(f)}&n=${encodeURIComponent(name)}`, done: () => undefined };
-	const row = await tx<Row | undefined>('readonly', (s) => s.get(at(book, fileKey(f)))).catch(() => undefined);
-	if (!row) return null;
-	const url = URL.createObjectURL(new Blob([row.blob], { type: TYPES[f.ext] }));
+	const blob = await (await place(book)).get(fileKey(f)).catch(() => undefined);
+	if (!blob) return null;
+	const url = URL.createObjectURL(new Blob([blob], { type: TYPES[f.ext] }));
 	return { url, done: () => URL.revokeObjectURL(url) };
 }
 
 export const fileKeys = async (book: string): Promise<Set<string>> =>
-	SERVER ? new Set(await api<string[]>('GET', `books/${encodeURIComponent(book)}/files`)) : new Set((await tx('readonly', (s) => s.getAllKeys(range(book)))).map((k) => String(k).slice(book.length + 1)));
+	SERVER ? new Set(await api<string[]>('GET', `books/${encodeURIComponent(book)}/files`)) : new Set(await (await place(book)).keys());
 
 /** Personal: файл, който вече не е към нищо, се трие. На сървъра го прави сървърът. */
 export async function dropUnused(id: string, book: Book): Promise<void> {
 	if (SERVER) return;
 	const used = usedFiles(book);
-	for (const k of await fileKeys(id)) if (!used.has(k)) await tx('readwrite', (s) => s.delete(at(id, k)));
+	for (const k of await fileKeys(id)) if (!used.has(k)) await (await place(id)).drop(k);
 }
 export const dropAll = (id: string): Promise<unknown> => (SERVER ? Promise.resolve() : tx('readwrite', (s) => s.delete(range(id))).catch(() => undefined));
 
 /** Съдържанието на един файл — за архива. */
 export async function fileBlob(book: string, key: string): Promise<Blob | null> {
-	if (!SERVER) return (await tx<Row | undefined>('readonly', (s) => s.get(at(book, key))))?.blob ?? null;
+	if (!SERVER) return (await (await place(book)).get(key)) ?? null;
 	const r = await fetch(`/api/${base('books', book)}/file?f=${key}`);
 	if (r.status === 404) return null;
 	if (!r.ok) throw new ApiError(r.status, t.login.offline);

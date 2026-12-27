@@ -563,7 +563,8 @@ export function checks(book: Book, month?: Month, today: Date = new Date()): Iss
 			continue;
 		}
 		const closed = book.closures.some((c) => c.month === e.month);
-		if (cat.method === 'none' || (e.paid.from === 'fund' && !closed)) continue;
+		// Платеното от фонда не се дели, затова и в приключен месец няма какво да липсва.
+		if (cat.method === 'none' || e.paid.from === 'fund') continue;
 		if (cat.method === 'idealParts' && !closed) {
 			const all = sharers(book, e, cat).map((x) => x.unit);
 			const none = all.filter((u) => !u.idealPart);

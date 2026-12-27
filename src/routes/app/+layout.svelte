@@ -7,7 +7,8 @@
 	import { archive } from '#lib/store/archive.svelte.ts';
 	import { downloadBackup } from '#lib/store/backup.ts';
 	import { store } from '#lib/store/book.svelte.ts';
-	import { currentId, onOtherTab } from '#lib/store/db.ts';
+	import { currentId, onOtherTab, setCurrentId } from '#lib/store/db.ts';
+	import { DEMO } from '#lib/store/demo.ts';
 	import { log } from '#lib/store/log.ts';
 	import { ApiError, SERVER } from '#lib/store/remote.ts';
 	import { role } from '#lib/store/role.svelte.ts';
@@ -18,6 +19,7 @@
 	import type { IconName } from '#lib/site/icons.ts';
 	import Brand from '#lib/ui/Brand.svelte';
 	import Avatar from '#lib/ui/Avatar.svelte';
+	import DemoBar from '#lib/ui/DemoBar.svelte';
 	import { todayIso } from '#lib/ui/labels.ts';
 	import { iconBadge } from '#lib/ui/install.svelte.ts';
 	import { ALL, refused } from '#lib/ui/launch.ts';
@@ -26,6 +28,8 @@
 	let { children } = $props();
 
 	onMount(() => {
+		// Връзката „/app?demo“ отваря измисления вход и от чужд сайт или код (RG-168).
+		if (!SERVER && page.url.searchParams.has('demo')) setCurrentId(DEMO);
 		const id = currentId();
 		// Към списъка, а не към „/start“: иначе същата сграда би се отваряла и отказвала безкрай.
 		const back = (text: string) => {
@@ -105,13 +109,14 @@
 
 {#snippet pin(n?: number)}{#if n}<Pin {n} text={t.pin.waits(n)} />{/if}{/snippet}
 
+{#if store.demo}<DemoBar />{/if}
 {#if store.loading}
 	<p class="wrap muted">Зареждане…</p>
 {:else if store.book}
 	<div class={['wrap', !store.canEdit && 'ro']}>
 		<a class="skip" href="#sadarzhanie">{t.nav.skip}</a>
 		<header class="spread top">
-			<div class="where"><Brand sub={store.book.settings.name} /><a class="btn small all" href="{resolve('/start')}{ALL}" title={t.place.all}><Icon name="buildings" size={22} /><span>{t.place.all}</span></a></div>
+			<div class="where"><Brand sub={store.book.settings.name} href={store.demo ? resolve('/app') : undefined} />{#if !store.demo}<a class="btn small all" href="{resolve('/start')}{ALL}" title={t.place.all}><Icon name="buildings" size={22} /><span>{t.place.all}</span></a>{/if}</div>
 			<nav aria-label="Раздели">
 				{#each main as x (x.href)}
 					<a href={resolve(x.href)} class={[active(x.href) && 'on']} aria-current={active(x.href) ? 'page' : undefined}>{x.label}{@render pin(todo(x.href))}</a>

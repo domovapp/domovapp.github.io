@@ -5,7 +5,7 @@
 	import { site } from '#lib/texts/index.ts';
 	import Icon from './Icon.svelte';
 	import type { IconName } from './icons.ts';
-	import { link, REPO, type Page } from './pages.ts';
+	import { link, OFFER, REPO, type Page } from './pages.ts';
 	import './site.css';
 
 	let { here, children }: { here: Page; children: Snippet } = $props();
@@ -13,9 +13,11 @@
 	const nav: Array<[Page, string, IconName]> = [
 		['/', site.nav.home, 'house-line'],
 		['/features', site.nav.can, 'list-checks'],
+		['/demo', site.nav.demo, 'play-circle'],
 		['/download', site.nav.download, 'download-simple'],
 		['/install', site.nav.install, 'app-window'],
-		['/setup', site.nav.setup, 'sliders-horizontal']
+		['/setup', site.nav.setup, 'sliders-horizontal'],
+		...(OFFER ? [['/services', site.nav.help, 'headset'] as [Page, string, IconName]] : [])
 	];
 </script>
 
@@ -25,7 +27,7 @@
 			<a class="brand" href={resolve('/')}><img src={logo} alt="" width="40" height="40" /> Domovapp</a>
 			<nav aria-label={site.nav.label}>
 				{#each nav as [path, name, icon] (path)}
-					<a href={link(path)} aria-current={path === here ? 'page' : undefined} class={{ home: path === '/' }}><Icon name={icon} size={20} tone="light" />{name}</a>
+					<a href={link(path)} aria-current={path === here ? 'page' : undefined} class={{ home: path === '/', spare: OFFER && path === '/' }}><Icon name={icon} size={20} tone="light" />{name}</a>
 				{/each}
 			</nav>
 		</div>
@@ -48,12 +50,13 @@
 					<li><a href={resolve('/download')}>{site.nav.download}</a></li>
 					<li><a href={resolve('/install')}>{site.nav.install}</a></li>
 					<li><a href={resolve('/setup')}>{site.nav.setup}</a></li>
-					<li><a href={resolve('/demo')}>{site.foot.demo}</a></li>
+					<li><a href={resolve('/demo')}>{site.nav.demo}</a></li>
 				</ul>
 			</div>
 			<div>
 				<h2>{site.foot.help}</h2>
 				<ul>
+					{#if OFFER}<li><a href={resolve('/services')}>{site.nav.help}</a></li>{/if}
 					<li><a href="{REPO}/issues">{site.foot.ask}</a></li>
 					<li><a href="{REPO}/blob/main/CHANGELOG.md">{site.foot.news}</a></li>
 					<li><a href={REPO}>{site.foot.code}</a></li>
@@ -107,6 +110,10 @@
 		color: #fff;
 		font-weight: 500;
 		text-decoration: none;
+	}
+	/* Със седем страници менюто не се побира на един ред, а до началото води и логото. */
+	.site nav a.spare {
+		display: none;
 	}
 	nav a:hover {
 		background: rgba(10, 83, 87, 0.55);

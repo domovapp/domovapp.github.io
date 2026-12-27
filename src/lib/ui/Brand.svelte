@@ -4,10 +4,11 @@
 
 	import { ALL } from './launch.ts';
 
-	let { sub = '' }: { sub?: string } = $props();
+	/** href: в демото логото остава в него. */
+	let { sub = '', href = `${resolve('/start')}${ALL}` }: { sub?: string; href?: string } = $props();
 </script>
 
-<a class="brand" href="{resolve('/start')}{ALL}">
+<a class="brand" {href}>
 	<img src={logo} alt="" width="40" height="40" />
 	<span>
 		<span class="name">Domovapp</span>

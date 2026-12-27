@@ -2,6 +2,7 @@
 	import { asset, resolve } from '$app/paths';
 	import logo from '#lib/assets/favicon.svg';
 	import { site } from '#lib/texts/index.ts';
+	import Device from './Device.svelte';
 	import Icon from './Icon.svelte';
 	import { SYSTEMS, type System } from './system.ts';
 
@@ -13,7 +14,7 @@
 		Linux: ['brand/screen-linux.webp', 1200],
 		NAS: ['brand/screen-nas.webp', 1136]
 	} as const;
-	const PHONES = ['brand/screen-phone-1.webp', 'brand/screen-phone-2.webp', 'brand/screen-phone-3.webp'] as const;
+	const PHONES = ['brand/screen-phone-1.webp', 'brand/screen-phone-2.webp'] as const;
 	/** Общ е с избора най-горе на страницата. */
 	let { system = $bindable() }: { system: System } = $props();
 	const x = $derived(l[system]);
@@ -32,11 +33,9 @@
 	<div class="stage" aria-live="polite">
 		{#if system === 'phone'}
 			<div class="phones" role="group" aria-label={l.phone.what}>
+				<div class="slab"><Device kind="tablet"><img src={asset('brand/screen-tablet.webp')} alt={l.tablet} width="1640" height="1186" loading="lazy" /></Device></div>
 				{#each PHONES as src, i (src)}
-					<figure>
-						<div class="phone"><img src={asset(src)} alt={l.phones[i]} width="780" height="1688" loading="lazy" /></div>
-						<figcaption>{l.phones[i]}</figcaption>
-					</figure>
+					<div class="phone"><Device><img src={asset(src)} alt={l.phones[i]} width="780" height="1652" loading="lazy" /></Device></div>
 				{/each}
 			</div>
 		{:else}
@@ -241,39 +240,27 @@
 		width: 100%;
 		height: auto;
 	}
+	/* Таблетът е отзад, а двата телефона са пред него; долният им край остава под сцената. */
 	.phones {
-		display: flex;
-		justify-content: center;
-		gap: 36px;
+		position: relative;
 		width: 100%;
-		max-width: 940px;
+		max-width: 1000px;
+		height: 470px;
 	}
-	figure {
-		flex: 1 1 0;
-		max-width: 270px;
-		margin: 0;
-		display: flex;
-		flex-direction: column-reverse;
-		justify-content: flex-end;
-		gap: 14px;
+	.phones .slab {
+		width: 640px;
+		max-width: 68%;
+		margin: 0 auto;
 	}
-	figcaption {
-		font-weight: 700;
-		text-align: center;
+	.phones .phone {
+		position: absolute;
+		top: 70px;
+		left: 0;
+		width: 214px;
 	}
-	.phone {
-		aspect-ratio: 390 / 760;
-		padding: 14px 0 0;
-		border: 8px solid var(--ink);
-		border-bottom: 0;
-		border-radius: 36px 36px 0 0;
-		background: var(--bg);
-		overflow: hidden;
-	}
-	.phone img {
-		display: block;
-		width: 100%;
-		height: auto;
+	.phones .phone:last-child {
+		left: auto;
+		right: 0;
 	}
 	.under {
 		display: flex;
@@ -323,16 +310,21 @@
 			border-radius: 999px 0 0 999px;
 		}
 		.phones {
-			justify-content: flex-start;
-			gap: 16px;
-			padding-right: 20px;
-			overflow-x: auto;
-			scroll-snap-type: x proximity;
-			scrollbar-width: none;
+			height: auto;
+			padding: 0 20px 28px 0;
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 24px 18px;
 		}
-		figure {
-			flex: 0 0 min(72%, 260px);
-			scroll-snap-align: start;
+		.phones .slab {
+			grid-column: 1 / -1;
+			width: auto;
+			max-width: none;
+			margin: 0;
+		}
+		.phones .phone {
+			position: static;
+			width: auto;
 		}
 	}
 </style>

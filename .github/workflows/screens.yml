@@ -44,6 +44,9 @@ jobs:
       - name: Сайтът — избори, връзки, снимки, път към книгата
         if: ${{ !cancelled() }}
         run: python3 scripts/ci.py e2e-site.py ${{ matrix.engine }}
+      - name: Демото — домоуправител и съсед, нищо не се записва
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci.py e2e-demo.py ${{ matrix.engine }} snimki
       - name: Внасяне — проверка и поправки, нова и създадена сграда, вход за съседа
         if: ${{ !cancelled() }}
         run: python3 scripts/ci.py e2e-import.py ${{ matrix.engine }}

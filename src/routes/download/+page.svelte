@@ -49,7 +49,7 @@
 				<p class="lead">{d.lead(data.releases[0].version, data.releases[0].date)}</p>
 				<div class="choice"><Systems bind:system /></div>
 			</div>
-			<img class="art" src={asset('brand/banner-devices.svg')} alt={d.devices} width="520" height="256" />
+			<img class="art" src={asset('brand/banner-devices.svg')} alt={d.devices} width="672" height="256" />
 		</div>
 	</section>
 

@@ -75,6 +75,8 @@ export async function upload<T>(path: string, blob: Blob): Promise<T> {
 }
 
 export async function api<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+	// Без сървър тук идва само екранът на съседа в демото (RG-168).
+	if (!SERVER) return (await import('../sample/neighbor.ts')).answer(method, path, body) as Promise<T>;
 	let r: Response;
 	try {
 		r = await fetch(`/api/${path}`, { method, headers: { ...FORMAT, ...(method === 'POST' ? { 'content-type': 'application/json' } : {}) }, ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}) });

@@ -11,8 +11,9 @@
 	const d = site.download;
 	interface Way {
 		icon: IconName;
-		/** За кого е. */
+		/** Какво получава човекът. */
 		who: string;
+		lead: string;
 		/** Какво се взема. */
 		name: string;
 		points: string[];
@@ -29,16 +30,16 @@
 		/** Какво още се подготвя. */
 		later?: string;
 	}
-	const me = (text: string, ext: string): Way => ({ icon: 'browser', who: d.me.title, name: d.web.title, points: d.me.points, text, href: resolve('/start'), go: d.web.go, goIcon: 'arrow-right', how: 'personal', later: d.app.later(ext) });
-	const all = (os: 'Windows' | 'Mac' | 'Linux', icon: IconName): Way => ({ icon, who: d.all4.title, name: d.server.title(os), points: d.all4.points, text: d.server[os], href: SETUP[os], go: d.server.go[os], goIcon: 'download-simple', how: os.toLowerCase(), more: os === 'Linux' ? [SETUP.arm, d.server.arm] : undefined, docker: true });
+	const me = (text: string, ext: string): Way => ({ icon: 'browser', who: d.me.title, lead: d.me.lead, name: d.web.title, points: d.me.points, text, href: resolve('/start'), go: d.web.go, goIcon: 'arrow-right', how: 'personal', later: d.app.later(ext) });
+	const all = (os: 'Windows' | 'Mac' | 'Linux', icon: IconName): Way => ({ icon, who: d.all4.title, lead: d.all4.lead, name: d.server.title(os), points: d.all4.points, text: d.server[os], href: SETUP[os], go: d.server.go[os], goIcon: 'download-simple', how: os.toLowerCase(), more: os === 'Linux' ? [SETUP.arm, d.server.arm] : undefined, docker: true });
 	const WAYS: Record<System, Way[]> = {
 		Windows: [me(d.web.Windows, '.exe'), all('Windows', 'desktop')],
 		Mac: [me(d.web.Mac, '.dmg'), all('Mac', 'laptop')],
 		Linux: [me(d.web.Linux, '.AppImage'), all('Linux', 'terminal-window')],
-		NAS: [{ icon: 'hard-drives', who: d.all4.title, name: d.docker.title, points: d.all4.points, text: d.docker.nas, href: YAML, go: d.docker.go, goIcon: 'download-simple', how: 'docker' }],
+		NAS: [{ icon: 'hard-drives', who: d.all4.title, lead: d.all4.lead, name: d.docker.title, points: d.all4.points, text: d.docker.nas, href: YAML, go: d.docker.go, goIcon: 'download-simple', how: 'docker' }],
 		phone: [
-			{ icon: 'device-mobile', who: d.me.phone, name: d.web.onPhone, points: d.me.points, text: d.web.phone, href: resolve('/start'), go: d.web.go, goIcon: 'arrow-right', how: 'phone' },
-			{ icon: 'user-circle', who: d.mate.title, name: d.mine.title, points: d.mate.points, text: d.mine.text, href: `${resolve('/install')}#phone`, go: d.mine.go, goIcon: 'arrow-right' }
+			{ icon: 'device-mobile', who: d.me.phone, lead: d.me.lead, name: d.web.onPhone, points: d.me.points, text: d.web.phone, href: resolve('/start'), go: d.web.go, goIcon: 'arrow-right', how: 'phone' },
+			{ icon: 'user-circle', who: d.mate.title, lead: d.mate.lead, name: d.mine.title, points: d.mate.points, text: d.mine.text, href: `${resolve('/install')}#phone`, go: d.mine.go, goIcon: 'arrow-right' }
 		]
 	};
 </script>
@@ -50,13 +51,13 @@
 				<span class="pic"><Icon name={w.icon} size={38} /></span>
 				<div>
 					<svelte:element this={level} class="who">{w.who}</svelte:element>
-					<p class="name">{w.name}</p>
+					<p class="name">{w.lead}</p>
 				</div>
 			</div>
 			<ul>
 				{#each w.points as x (x)}<li><Icon name="check-circle" size={24} tone="deep" />{x}</li>{/each}
 			</ul>
-			<p class="soft">{w.text}</p>
+			<p class="soft"><strong>{w.name}.</strong> {w.text}</p>
 			<div class="act">
 				<a class="go" href={w.href}><Icon name={w.goIcon} size={22} tone="light" />{w.go}</a>
 				{#if w.how}<a class="how" href="{resolve('/install')}#{w.how}">{d.how}</a>{/if}

@@ -7,6 +7,7 @@
 	import { savedNames } from '#lib/store/db.ts';
 	import { site } from '#lib/texts/index.ts';
 	import Band from './Band.svelte';
+	import Device from './Device.svelte';
 	import Feature from './Feature.svelte';
 	import Frame from './Frame.svelte';
 	import Get from './Get.svelte';
@@ -159,23 +160,33 @@
 
 	<Looks bind:system />
 
-	<section class="in gap two">
-		<div class="old">
-			<img src={asset('brand/photo-ledger.webp')} alt={h.have.ledger} width="1248" height="832" loading="lazy" />
-			<div class="over"><img src={asset('brand/screen-check.webp')} alt={h.have.screen} width="1920" height="1200" loading="lazy" /></div>
-		</div>
-		<div class="txt">
+	<section class="in gap have">
+		<div class="say2">
 			<h2 class="head">{h.have.title}</h2>
 			<p class="lead soft">{h.have.lead}</p>
-			<ol class="path">
-				{#each h.have.steps as x, i (x[0])}
-					<li><span class="nr small" aria-hidden="true">{i + 1}</span><div><h3>{x[0]}</h3><p class="soft">{x[1]}</p></div></li>
-				{/each}
-			</ol>
-			<div class="after">
-				<a class="go" href={resolve('/import')}><Icon name="arrow-right" size={22} tone="light" />{h.have.go}</a>
-				<a class="plain" href={asset('shablon/domovapp-shablon.xlsx')} download>{h.have.sheet}</a>
+		</div>
+		<!-- Тетрадката отляво, а на празната маса до нея — същите данни, вече проверени. -->
+		<div class="desk">
+			<img src={asset('brand/photo-ledger.webp')} alt={h.have.ledger} width="1248" height="832" loading="lazy" />
+			<div class="proof" role="img" aria-label={h.have.screen}>
+				<p class="name">{h.have.check.title}</p>
+				{#each h.have.check.rows as r (r[0])}<p class="line"><Icon name="check-circle" size={26} tone="deep" /><span>{r[0]}</span><strong class="num">{r[1]}</strong></p>{/each}
+				<div class="doubt">
+					<Icon name="warning" size={26} />
+					<p><strong>{h.have.check.doubt[0]}</strong><br />{h.have.check.doubt[1]}</p>
+					<p class="picks"><span class="yes">{h.have.check.fix}</span><span>{h.have.check.fine}</span></p>
+				</div>
+				<p class="make">{h.have.check.go}</p>
 			</div>
+		</div>
+		<ol class="path">
+			{#each h.have.steps as x, i (x[0])}
+				<li><span class="nr small" aria-hidden="true">{i + 1}</span><div><h3>{x[0]}</h3><p class="soft">{x[1]}</p></div></li>
+			{/each}
+		</ol>
+		<div class="after">
+			<a class="go" href={resolve('/import')}><Icon name="arrow-right" size={22} tone="light" />{h.have.go}</a>
+			<a class="plain" href={asset('shablon/domovapp-shablon.xlsx')} download>{h.have.sheet}</a>
 		</div>
 	</section>
 
@@ -197,7 +208,7 @@
 	<section class="in gap two flip">
 		<div class="neighbor">
 			<img src={asset('brand/photo-voting.webp')} alt={h.neighbor.photo} width="1300" height="867" loading="lazy" />
-			<div class="phone"><img src={asset('brand/screen-phone-2.webp')} alt={h.neighbor.screen} width="780" height="1688" loading="lazy" /></div>
+			<div class="phone"><Device><img src={asset('brand/screen-phone-2.webp')} alt={h.neighbor.screen} width="780" height="1652" loading="lazy" /></Device></div>
 		</div>
 		<div class="txt">
 			<h2 class="head">{h.neighbor.title}</h2>
@@ -468,42 +479,90 @@
 		margin: 22px 0 0;
 		font-size: 1rem;
 	}
-	.old {
-		flex: 1.25 1 440px;
-		min-width: 0;
+	/* „Имате таблица?“: широка снимка, а картата стои върху празната част на масата. */
+	.desk {
 		position: relative;
-		padding-bottom: 17%;
+		margin-top: 30px;
 	}
-	.old img {
+	.desk > img {
 		display: block;
-		width: 86%;
-		height: auto;
-		aspect-ratio: 3 / 2;
-		object-fit: cover;
-		border-radius: 20px;
-	}
-	/* Тетрадката отдолу, а проверените данни върху нея. */
-	.old .over {
-		position: absolute;
-		right: 0;
-		bottom: 0;
-		width: 74%;
-		border: 1px solid var(--ink);
-		border-radius: 12px;
-		background: var(--bg);
-		overflow: hidden;
-	}
-	.old .over img {
 		width: 100%;
-		aspect-ratio: 1920 / 1000;
-		object-position: 0 0;
-		border-radius: 0;
+		height: 500px;
+		object-fit: cover;
+		object-position: 0 62%;
+		border-radius: 26px;
+	}
+	.proof {
+		position: absolute;
+		top: 50%;
+		right: 40px;
+		width: 400px;
+		padding: 22px 24px 24px;
+		border-radius: 22px;
+		background: #fff;
+		box-shadow: 0 2px 6px rgb(19 20 20 / 0.18), 0 26px 60px rgb(19 20 20 / 0.42);
+		transform: translateY(-50%);
+	}
+	.proof p {
+		margin: 0;
+	}
+	.proof .name {
+		margin-bottom: 8px;
+		font-size: 1.3125rem;
+		font-weight: 700;
+		letter-spacing: -0.01em;
+	}
+	.proof .line {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 9px 0;
+		border-bottom: 1px solid var(--edge);
+	}
+	.line span {
+		flex: 1;
+	}
+	.doubt {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 4px 12px;
+		margin: 14px 0 16px;
+		padding: 13px 14px;
+		border-radius: 14px;
+		background: #fff1e3;
+		font-size: 1rem;
+		line-height: 1.4;
+	}
+	.proof .picks {
+		grid-column: 2;
+		display: flex;
+		gap: 8px;
+		padding-top: 6px;
+	}
+	.picks span {
+		padding: 3px 16px;
+		border-radius: 999px;
+		background: #fff;
+		font-weight: 700;
+	}
+	.picks .yes {
+		background: var(--primary);
+		color: #fff;
+	}
+	.proof .make {
+		padding: 11px;
+		border-radius: 999px;
+		background: var(--primary);
+		color: #fff;
+		font-weight: 700;
+		text-align: center;
 	}
 	.path {
 		list-style: none;
 		display: grid;
-		gap: 18px;
-		margin: 26px 0 0;
+		grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+		gap: 18px 32px;
+		margin: 32px 0 0;
 		padding: 0;
 	}
 	.path li {
@@ -564,20 +623,9 @@
 	}
 	.phone {
 		position: absolute;
-		right: 20px;
+		right: 18px;
 		bottom: 0;
-		width: 37%;
-		max-width: 210px;
-		height: min(360px, 74%);
-		overflow: hidden;
-		border: 6px solid var(--ink);
-		border-radius: 24px;
-		background: var(--bg);
-	}
-	.phone img {
-		display: block;
-		width: 100%;
-		height: auto;
+		width: min(35%, 208px);
 	}
 
 	.life {
@@ -735,12 +783,33 @@
 			text-align: center;
 		}
 	}
+	@media (max-width: 860px) {
+		.desk > img {
+			height: auto;
+			aspect-ratio: 5 / 4;
+			object-position: 12% 50%;
+		}
+		.proof {
+			position: relative;
+			top: auto;
+			right: auto;
+			width: auto;
+			max-width: 440px;
+			margin: -92px auto 0;
+			transform: none;
+			box-shadow: 0 2px 6px rgb(19 20 20 / 0.12), 0 18px 44px rgb(19 33 43 / 0.26);
+		}
+	}
 	@media (max-width: 500px) {
 		.account {
 			margin-left: 16px;
 			margin-right: 16px;
 		}
-		.old,
+		.proof {
+			margin-left: 14px;
+			margin-right: 14px;
+			padding: 20px 18px;
+		}
 		.neighbor,
 		.txt {
 			flex-basis: 100%;

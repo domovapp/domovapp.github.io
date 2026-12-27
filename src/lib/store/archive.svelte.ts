@@ -8,6 +8,7 @@ import { usedFiles } from '../core/files.ts';
 import { replay } from '../core/ops.ts';
 import { backupFileName, backupText, FILES_DIR } from './backup.ts';
 import { listBooks, type StoredBook } from './db.ts';
+import { DEMO } from './demo.ts';
 import { fileBlob } from './files.ts';
 import { log } from './log.ts';
 import { SERVER } from './remote.ts';
@@ -54,7 +55,7 @@ class Archive {
 	async load(book: StoredBook): Promise<void> {
 		this.pending = null;
 		this.error = '';
-		this.rec = this.supported ? ((await tx<FolderRec | undefined>('readonly', (s) => s.get(book.id)).catch(() => undefined)) ?? null) : null;
+		this.rec = this.supported && book.id !== DEMO ? ((await tx<FolderRec | undefined>('readonly', (s) => s.get(book.id)).catch(() => undefined)) ?? null) : null;
 		if (!this.rec) return void (this.state = 'off');
 		const allowed = await this.rec.folder.queryPermission?.({ mode: 'readwrite' }).catch(() => 'prompt' as const);
 		this.state = !allowed || allowed === 'granted' ? 'on' : 'ask';

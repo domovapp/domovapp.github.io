@@ -202,6 +202,13 @@ describe('бележките в „Проверки“ (RG-160)', () => {
 		expect(list).toHaveLength(1);
 		expect(list[0]).toContain('„Ток гаражи“ (януари–декември 2027 г.) няма участващи имоти');
 	});
+	it('платеното от фонд „Ремонт“ не се дели и не е грешка, и когато месецът е приключен', () => {
+		const k = kit();
+		k.run({ t: 'put', c: 'expenses', r: { id: 'f1', month: '2027-01', categoryId: 'eq', amount: 5000, scope: { level: 'all' }, paid: { from: 'fund' } } });
+		expect(checks(k.b)).toEqual([]);
+		k.run({ t: 'close', month: '2027-01', at: '2027-02-01T10:00:00.000Z', charges: chargesForMonth(k.b, '2027-01') });
+		expect(checks(k.b)).toEqual([]);
+	});
 });
 
 describe('проверка на архив (RG-148)', () => {

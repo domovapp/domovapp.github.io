@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { asset, resolve } from '$app/paths';
+	import Device from '#lib/site/Device.svelte';
 	import Frame from '#lib/site/Frame.svelte';
 	import Icon from '#lib/site/Icon.svelte';
 	import type { IconName } from '#lib/site/icons.ts';
@@ -32,12 +33,12 @@
 			items: [['scroll', e.items.assembly], ['check-square', e.items.poll], ['megaphone', e.items.post], ['calendar-plus', e.items.day], ['gavel', e.items.ruling]]
 		},
 		{
-			id: 'folk', nav: f.nav, title: f.title, lead: f.lead, server: true, phones: true, pics: [shot('phone-1', f.screens[0], 1688, 780), shot('phone-4', f.screens[1], 1688, 780)],
+			id: 'folk', nav: f.nav, title: f.title, lead: f.lead, server: true, phones: true, pics: [shot('phone-1', f.screens[0], 1652, 780), shot('phone-4', f.screens[1], 1652, 780)],
 			items: [['qr-code', f.items.note], ['receipt', f.items.sum], ['hand-coins', f.items.pay], ['folder-open', f.items.docs], ['bell', f.items.news], ['camera', f.items.fault], ['phone-call', f.items.phones], ['pencil-simple-line', f.items.change], ['eye-slash', f.items.hidden]]
 		},
 		{
 			id: 'calm', nav: q.nav, title: q.title, lead: q.lead, pics: [shot('pins', q.screen, 752, 928)],
-			items: [['bell', q.items.todo], ['clock-counter-clockwise', q.items.log], ['archive', q.items.archive], ['palette', q.items.look], ['wifi-slash', q.items.offline], ['users', q.items.roles, true], ['handshake', q.items.hand, true], ['shield-check', q.items.second, true], ['arrows-clockwise', q.items.update, true]]
+			items: [['bell', q.items.todo], ['clock-counter-clockwise', q.items.log], ['archive', q.items.archive], ['device-tablet', q.items.devices], ['palette', q.items.look], ['wifi-slash', q.items.offline], ['users', q.items.roles, true], ['handshake', q.items.hand, true], ['shield-check', q.items.second, true], ['arrows-clockwise', q.items.update, true]]
 		}
 	];
 </script>
@@ -63,7 +64,7 @@
 					<p class="lead soft">{x.lead}</p>
 					{#if x.server}<p class="all">{@render server()}</p>{/if}
 					<div class={x.phones ? 'phones' : ['window', { inset: x.id === 'money' || x.id === 'meet' }]}>
-						{#each x.pics as pic (pic.src)}<img src={asset(pic.src)} alt={pic.alt} width={pic.w} height={pic.h} loading={i ? 'lazy' : 'eager'} />{/each}
+						{#each x.pics as pic (pic.src)}{#if x.phones}<div><Device><img src={asset(pic.src)} alt={pic.alt} width={pic.w} height={pic.h} loading="lazy" /></Device></div>{:else}<img src={asset(pic.src)} alt={pic.alt} width={pic.w} height={pic.h} loading={i ? 'lazy' : 'eager'} />{/if}{/each}
 					</div>
 					{#if x.id === 'money'}
 						<figure>
@@ -170,7 +171,6 @@
 		padding: 14px;
 	}
 	.window img,
-	.phones img,
 	figure img {
 		display: block;
 		width: 100%;
@@ -178,16 +178,14 @@
 	}
 	.phones {
 		display: flex;
-		gap: 18px;
+		gap: 26px;
+		padding: 0 4px 40px;
 		margin-top: 26px;
 	}
-	.phones img {
+	.phones > div {
 		flex: 1 1 0;
-		width: 0;
 		min-width: 0;
 		max-width: 250px;
-		border: 6px solid var(--ink);
-		border-radius: 26px;
 	}
 	figure {
 		display: flex;

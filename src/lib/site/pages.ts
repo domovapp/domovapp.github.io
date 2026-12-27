@@ -2,9 +2,11 @@ import { redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 
 /** Страниците на сайта. Всичко друго е приложението, което започва от /start. */
-export const PAGES = ['/', '/features', '/download', '/install', '/setup'] as const;
+export const PAGES = ['/', '/features', '/demo', '/download', '/install', '/setup', '/services'] as const;
 export type Page = (typeof PAGES)[number];
-const LINKS: Record<Page, string> = { '/': resolve('/'), '/features': resolve('/features'), '/download': resolve('/download'), '/install': resolve('/install'), '/setup': resolve('/setup') };
+const LINKS: Record<Page, string> = { '/': resolve('/'), '/features': resolve('/features'), '/demo': resolve('/demo'), '/download': resolve('/download'), '/install': resolve('/install'), '/setup': resolve('/setup'), '/services': resolve('/services') };
+/** „Помощ от нас“ чака цените и връзката с нас. Преглед преди това: VITE_OFFER=1 npm run build. */
+export const OFFER = import.meta.env.VITE_OFFER === '1';
 export const link = (page: Page) => LINKS[page];
 /** На сървъра няма сайт: адресите му водят в приложението. */
 export function siteOnly(): void {

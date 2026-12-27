@@ -162,7 +162,7 @@
 					{#each book.entrances as e (e.id)}<option value={e.id}>{entranceName.get(e.id)}</option>{/each}
 				</select>
 			{/if}
-			<a class="btn act" href="{resolve('/import')}?into=1">{t.into.link}</a>
+			{#if !store.demo}<a class="btn act" href="{resolve('/import')}?into=1">{t.into.link}</a>{/if}
 			<button class="btn act" onclick={addUnit}>+ Имот</button>
 		</div>
 	</div>

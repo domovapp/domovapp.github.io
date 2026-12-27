@@ -705,7 +705,7 @@ export const bg = {
 		when: 'Ден на събитието (по желание)',
 		at: 'Час',
 		whenHint: 'С ден обявата може да се сложи в календара с едно натискане: спиране на водата, чистене, посещение на майстор.',
-		on: (d: string, at?: string) => `${d}${at ? ` в ${at} ч.` : ''}`,
+		on: (d: string, at?: string) => `${d}${at ? ` в ${at}\u00a0ч.` : ''}`,
 		/** Календар (RG-137) и Viber (RG-138). */
 		calendar: 'Сложи в календара:',
 		google: 'Google',
@@ -809,7 +809,7 @@ export const bg = {
 		lead: 'Покана, кой е дошъл, гласуване и протокол. Програмата смята сроковете, кворума и нужните гласове по закона.',
 		add: '+ Общо събрание',
 		empty: 'Още няма общи събрания.',
-		when: (d: string, day: string, at: string) => `${d}, ${day}, ${at} ч.`,
+		when: (d: string, day: string, at: string) => `${d}, ${day}, ${at}\u00a0ч.`,
 		days: ['неделя', 'понеделник', 'вторник', 'сряда', 'четвъртък', 'петък', 'събота'],
 		phase: { draft: 'Подготвя се', posted: 'Поканата е сложена', held: 'Гласува се', closed: 'Протоколът е готов', cancelled: 'Отменено' },
 		steps: { invite: 'Покана', people: 'Кой е дошъл', votes: 'Гласуване', minutes: 'Протокол' },
@@ -958,7 +958,7 @@ export const bg = {
 			minutes: (what: string, d: string) => `${what}: протоколът трябва да е готов до ${d}`,
 			tell: (what: string, d: string) => `${what}: сложете съобщението за протокола до ${d}`
 		},
-		dash: (d: string, at: string) => `Общо събрание на ${d} в ${at} ч.`,
+		dash: (d: string, at: string) => `Общо събрание на ${d} в ${at}\u00a0ч.`,
 		// ── При съседа ──
 		home: {
 			mine: (unit: string, p: string) => `${unit}: ${p} % от гласовете`,

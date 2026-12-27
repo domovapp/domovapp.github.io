@@ -139,8 +139,8 @@
 			<section class={['card', 'cash', s.cash < 0 && 'neg']}>
 				<p class="label">В касата</p>
 				<p class="big num">{formatEur(s.cash)}</p>
-				{#if holders.length > 1}<p class="hint">{#each holders as h, i (h.id)}{i ? ' · ' : ''}{h.name}: {formatEur(s.cashByHolder.get(h.id) ?? 0)}{/each}</p>{/if}
-				{#if hasFund(book)}<p class="hint">Във фонд „Ремонт“: {formatEur(s.fund.inHand)}{s.fund.missing ? ` · дължат се още ${formatEur(s.fund.missing)}` : ''}</p>{/if}
+				{#if holders.length > 1}<p class="hint">{#each holders as h, i (h.id)}{i ? ' · ' : ''}{h.name}: <span class="whole">{formatEur(s.cashByHolder.get(h.id) ?? 0)}</span>{/each}</p>{/if}
+				{#if hasFund(book)}<p class="hint">Във фонд „Ремонт“: <span class="whole">{formatEur(s.fund.inHand)}</span>{#if s.fund.missing}{' '}· дължат се още <span class="whole">{formatEur(s.fund.missing)}</span>{/if}</p>{/if}
 				{#if unpaid.length}<p class="hint"><a href={resolve('/app/expenses')}>Чакат плащане {unpaid.length === 1 ? '1 сметка' : `${unpaid.length} сметки`}: {formatEur(unpaid.reduce((t, x) => t + x.amount, 0))}</a></p>{/if}
 				{#if s.cashShare}<p class="hint">Поети от касата през {year}: {formatEur(s.cashShare)} (дял на имотите, които не плащат)</p>{/if}
 				<details>
@@ -240,6 +240,9 @@
 	.cash .label,
 	.cash .hint {
 		color: var(--on-primary);
+	}
+	.whole {
+		white-space: nowrap;
 	}
 	.cash a {
 		color: #fff;

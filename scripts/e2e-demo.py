@@ -107,6 +107,8 @@ with sync_playwright() as p:
     c.locator('.sum').wait_for()
     ok('съседът от ап. 12 дължи', c.locator('.sum .big').inner_text().startswith('Дължите') and 'Ап. 12' in c.locator('.sum').inner_text(), c.locator('.sum').inner_text())
     ok('няма „Профил“, „Изход“ и „само в Server“', c.get_by_role('button', name='Изход').count() == 0 and c.get_by_text('Domovapp Server').count() == 0)
+    ok('за живущите се пита само при апартамента, не при гаража и мазето', c.get_by_role('button', name='Има промяна').count() == 1 and c.get_by_role('heading', name='Данни за имота, Ап. 12').count() == 1)
+    ok('„19:00 ч.“ не се къса на два реда', '19:00\u00a0ч.' in c.get_by_role('button', name=re.compile('^Общо събрание')).inner_text())
     a.wait_for_timeout(400)
     box = a.locator('.cols > .phone').bounding_box()
     ok('целият телефон се вижда наведнъж', box['y'] + box['height'] <= 900, box)

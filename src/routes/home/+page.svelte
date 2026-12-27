@@ -9,6 +9,7 @@
 	import { CHOICES } from '#lib/core/polls.ts';
 	import type { MonthReport as Report } from '#lib/core/report.ts';
 	import type { ResidentView } from '#lib/core/resident.ts';
+	import { LIVING_KINDS } from '#lib/core/setup.ts';
 	import type { SummaryTable } from '#lib/core/table.ts';
 	import type { Book, Choice, Post } from '#lib/core/types.ts';
 	import { setCurrentId } from '#lib/store/db.ts';
@@ -109,6 +110,11 @@
 	const balance = $derived((v?.accounts ?? []).reduce((s, a) => s + a.balance, 0));
 	const exempt = $derived(!!v?.accounts.length && v.accounts.every((a) => a.status === 'exempt'));
 	const units = $derived(v?.book.units ?? []);
+	/** Живущи има в апартамента и магазина, не в гаража и мазето; който има само гараж, пак може да каже нов телефон. */
+	const lived = $derived.by(() => {
+		const l = units.filter((u) => LIVING_KINDS.includes(u.kind));
+		return l.length ? l : units.slice(0, 1);
+	});
 	/** За фасадата: всички имоти само с номер и етаж. */
 	const house = $derived(v && ({ ...v.book, units: v.facade.map((u) => ({ ...u, residents: 0, kidsUnder6: 0, pets: 0, occupancy: 'occupied', participates: true, opening: 0 })) } as Book));
 	const states = $derived(new Map((v?.facade ?? []).filter((u) => u.status).map((u) => [u.id, { status: u.status } as Account])));
@@ -229,7 +235,7 @@
 				<section class="card stack"><h2>{h.pay}</h2><p>{cash}</p><p class="muted small">{h.payReceipt}</p></section>
 			{/if}
 			{#each v.accounts as a (a.unitId)}<section class="card"><AccountPanel book={v.book} account={a} charges={v.charges} unitId={a.unitId} brief={units.length === 1} /></section>{/each}
-			{#each units as u (u.id)}<DetailsAsk {v} book={id} unit={u} can={!as} onchange={(x) => (v = x)} />{/each}
+			{#each lived as u (u.id)}<DetailsAsk {v} book={id} unit={u} can={!as} onchange={(x) => (v = x)} />{/each}
 		{:else if tab === 'house'}
 			<div class="two">
 				<section class="card"><p class="muted small">{h.inCash}</p><p class="big num">{formatEur(v.cash)}</p></section>

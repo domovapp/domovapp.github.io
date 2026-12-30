@@ -1,0 +1,10 @@
+name: Проба на опашката
+on:
+  push:
+    branches: [proba/opashka]
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: echo ok

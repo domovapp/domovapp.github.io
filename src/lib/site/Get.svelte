@@ -7,7 +7,8 @@
 	import type { System } from './system.ts';
 
 	/** Какво се взема за избраната система: първо за кого е, после файлът. */
-	let { system, level = 'h2' }: { system: System; level?: 'h2' | 'h4' } = $props();
+	let { system, level = 'h2', onhow }: { system: System; level?: 'h2' | 'h4'; /** На самата страница „Изтегляне“: стъпките са по-надолу. */ onhow?: (what: string) => void } = $props();
+	const how = (what: string) => `${resolve('/download')}#${what}`;
 	const d = site.download;
 	interface Way {
 		icon: IconName;
@@ -39,7 +40,7 @@
 		NAS: [{ icon: 'hard-drives', who: d.all4.title, lead: d.all4.lead, name: d.docker.title, points: d.all4.points, text: d.docker.nas, href: YAML, go: d.docker.go, goIcon: 'download-simple', how: 'docker' }],
 		phone: [
 			{ icon: 'device-mobile', who: d.me.phone, lead: d.me.lead, name: d.web.onPhone, points: d.me.points, text: d.web.phone, href: resolve('/start'), go: d.web.go, goIcon: 'arrow-right', how: 'phone' },
-			{ icon: 'user-circle', who: d.mate.title, lead: d.mate.lead, name: d.mine.title, points: d.mate.points, text: d.mine.text, href: `${resolve('/install')}#phone`, go: d.mine.go, goIcon: 'arrow-right' }
+			{ icon: 'user-circle', who: d.mate.title, lead: d.mate.lead, name: d.mine.title, points: d.mate.points, text: d.mine.text, href: how('phone'), go: d.mine.go, goIcon: 'arrow-right' }
 		]
 	};
 </script>
@@ -60,10 +61,10 @@
 			<p class="soft"><strong>{w.name}.</strong> {w.text}</p>
 			<div class="act">
 				<a class="go" href={w.href}><Icon name={w.goIcon} size={22} tone="light" />{w.go}</a>
-				{#if w.how}<a class="how" href="{resolve('/install')}#{w.how}">{d.how}</a>{/if}
+				{#if w.how}<a class="how" href={how(w.how)} onclick={() => onhow?.(w.how!)}>{d.how}</a>{/if}
 				{#if w.more}<a class="how" href={w.more[0]}>{w.more[1]}</a>{/if}
 			</div>
-			{#if w.docker}<p class="soft foot">{d.orDocker} <a href={YAML}>compose.yaml</a>, <a href="{resolve('/install')}#docker">{d.how.toLowerCase()}</a></p>{:else if w.later}<p class="soft foot">{w.later}</p>{/if}
+			{#if w.docker}<p class="soft foot">{d.orDocker} <a href={YAML}>compose.yaml</a>, <a href={how('docker')} onclick={() => onhow?.('docker')}>{d.how.toLowerCase()}</a></p>{:else if w.later}<p class="soft foot">{w.later}</p>{/if}
 		</div>
 	{/each}
 </div>

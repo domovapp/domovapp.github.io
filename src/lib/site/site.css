@@ -138,6 +138,24 @@
 	align-items: center;
 	justify-content: center;
 }
+/* Втората и третата част на „Изтегляне“: лентата с трите имена остава над тях. */
+.site .part {
+	position: relative;
+	margin-top: 92px;
+	scroll-margin-top: 60px;
+}
+.site .part h2.big {
+	margin: 0 0 14px;
+	font-size: clamp(2.1rem, 4.6vw, 3.25rem);
+	line-height: 1.06;
+	letter-spacing: -0.027em;
+	font-weight: 800;
+}
+.site .part .mark {
+	position: absolute;
+	top: 0;
+	scroll-margin-top: 60px;
+}
 /* Стъпка в „Инсталиране“ и „Настройване“. */
 .site .step {
 	background: #fff;
@@ -153,7 +171,7 @@
 	align-items: center;
 	gap: 18px;
 }
-.site .step h3 {
+.site .step h4 {
 	flex: 1;
 	min-width: 0;
 	margin: 0;

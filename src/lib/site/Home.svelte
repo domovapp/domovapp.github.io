@@ -81,8 +81,8 @@
 		{ icon: 'scroll', x: h.life.rulings, img: 'brand/photo-meeting.webp' }
 	] as const;
 	const next = [
-		{ path: '/install', icon: 'app-window', name: site.nav.install, text: h.steps.install },
-		{ path: '/setup', icon: 'sliders-horizontal', name: site.nav.setup, text: h.steps.setup }
+		{ to: 'install', icon: 'app-window', name: site.nav.install, text: h.steps.install },
+		{ to: 'setup', icon: 'sliders-horizontal', name: site.nav.setup, text: h.steps.setup }
 	] as const;
 </script>
 
@@ -144,12 +144,12 @@
 		<div class="first">
 			<span class="nr" aria-hidden="true">1</span>
 			<div><h3>{site.nav.download}</h3><p class="soft">{h.steps.download}</p></div>
-			<a href={link('/download')}>{h.steps.all}</a>
+			<a href="{link('/download')}#files">{h.steps.all}</a>
 		</div>
 		<div aria-live="polite"><Get {system} level="h4" /></div>
 		<div class="steps">
-			{#each next as s, i (s.path)}
-				<a href={link(s.path)}>
+			{#each next as s, i (s.to)}
+				<a href="{link('/download')}#{s.to}">
 					<span class="nr" aria-hidden="true">{i + 2}</span>
 					<span><strong>{s.name}</strong><span class="soft">{s.text}</span></span>
 					<Icon name="arrow-right" size={26} />

@@ -13,11 +13,9 @@
 	const nav: Array<[Page, string, IconName]> = [
 		['/', site.nav.home, 'house-line'],
 		['/features', site.nav.can, 'list-checks'],
-		['/demo', site.nav.demo, 'play-circle'],
 		['/download', site.nav.download, 'download-simple'],
-		['/install', site.nav.install, 'app-window'],
-		['/setup', site.nav.setup, 'sliders-horizontal'],
-		...(OFFER ? [['/services', site.nav.help, 'headset'] as [Page, string, IconName]] : [])
+		...(OFFER ? [['/services', site.nav.help, 'headset'] as [Page, string, IconName]] : []),
+		['/demo', site.nav.demo, 'play-circle']
 	];
 </script>
 
@@ -27,7 +25,7 @@
 			<a class="brand" href={resolve('/')}><img src={logo} alt="" width="40" height="40" /> Domovapp</a>
 			<nav aria-label={site.nav.label}>
 				{#each nav as [path, name, icon] (path)}
-					<a href={link(path)} aria-current={path === here ? 'page' : undefined} class={{ home: path === '/', spare: OFFER && path === '/' }}><Icon name={icon} size={20} tone="light" />{name}</a>
+					<a href={link(path)} aria-current={path === here ? 'page' : undefined} class={{ home: path === '/', demo: path === '/demo' }}><Icon name={icon} size={path === '/demo' ? 24 : 20} tone={path === '/demo' ? '' : 'light'} />{name}</a>
 				{/each}
 			</nav>
 		</div>
@@ -48,8 +46,8 @@
 				<ul>
 					<li><a href={resolve('/features')}>{site.nav.can}</a></li>
 					<li><a href={resolve('/download')}>{site.nav.download}</a></li>
-					<li><a href={resolve('/install')}>{site.nav.install}</a></li>
-					<li><a href={resolve('/setup')}>{site.nav.setup}</a></li>
+					<li><a href="{resolve('/download')}#install">{site.nav.install}</a></li>
+					<li><a href="{resolve('/download')}#setup">{site.nav.setup}</a></li>
 					<li><a href={resolve('/demo')}>{site.nav.demo}</a></li>
 				</ul>
 			</div>
@@ -111,16 +109,25 @@
 		font-weight: 500;
 		text-decoration: none;
 	}
-	/* Със седем страници менюто не се побира на един ред, а до началото води и логото. */
-	.site nav a.spare {
-		display: none;
-	}
 	nav a:hover {
 		background: rgba(10, 83, 87, 0.55);
 	}
 	nav a[aria-current] {
 		background: var(--deep);
 		font-weight: 600;
+	}
+	/* Демото не е страница за четене, а нещо за пробване: затова е бутон, а не име в менюто. */
+	.site nav a.demo {
+		margin-left: 10px;
+		padding: 0 20px 0 14px;
+		background: var(--tone);
+		color: var(--ink);
+		font-weight: 700;
+		--i-tone: #ffffff;
+	}
+	.site nav a.demo:hover,
+	.site nav a.demo[aria-current] {
+		background: #fff;
 	}
 	.street {
 		display: block;
@@ -177,20 +184,31 @@
 		text-decoration: underline;
 	}
 	@media (max-width: 640px) {
+		/* Демото е горе до логото, а под тях остава един ред. До началото води и логото. */
+		.bar {
+			gap: 8px;
+		}
 		nav {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			width: calc(100% + 20px);
-			margin: 0 -10px;
-			font-size: 0.9375rem;
+			display: contents;
 		}
 		.site nav a {
+			order: 2;
+			flex: 1 1 40%;
 			padding: 0 10px;
 			gap: 6px;
+			font-size: 0.9375rem;
 		}
-		/* До началото води и логото. Така менюто остава на два реда. */
+		.site nav a:not(.demo) {
+			margin: 0 -10px;
+		}
 		.site nav a.home {
 			display: none;
+		}
+		.site nav a.demo {
+			order: 1;
+			flex: none;
+			margin-left: auto;
+			padding: 0 16px 0 10px;
 		}
 	}
 </style>

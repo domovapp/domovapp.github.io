@@ -3,5 +3,5 @@ import { site } from '#lib/texts/index.ts';
 
 export const load = () => {
 	siteOnly();
-	return { head: site.install.head };
+	return { head: { ...site.install.head, at: '/download' as const } };
 };

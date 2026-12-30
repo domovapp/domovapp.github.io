@@ -2,7 +2,7 @@
 	import '@fontsource-variable/onest';
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
-	import { HOME, link, PAGES } from '#lib/site/pages.ts';
+	import { HOME, link, onSite } from '#lib/site/pages.ts';
 	import type { LayoutProps } from './$types';
 
 	import { onMount } from 'svelte';
@@ -23,8 +23,9 @@
 	// Технически лог (RG-56): само пътят на страницата, без номера и имена в адреса.
 	const atLogin = $derived(page.url.pathname.startsWith(resolve('/login')));
 	/** Страница на сайта, а не на приложението: там не се пише лог. */
-	const site = (path: string) => !SERVER && PAGES.some((p) => link(p) === path);
+	const site = (path: string) => !SERVER && onSite(path);
 	const head = $derived(page.data.head);
+	const address = $derived(HOME + (head?.at ? link(head.at) : page.url.pathname));
 	const atHome = $derived(page.url.pathname.startsWith(resolve('/home')));
 	$effect(() => {
 		if (!SERVER || !session.ready || session.down) return;
@@ -92,8 +93,8 @@
 	<meta property="og:title" content={head?.title ?? 'Domovapp — домова книга за всеки вход'} />
 	<meta property="og:description" content={head?.description ?? t.about} />
 	{#if head}
-		<link rel="canonical" href="{HOME}{page.url.pathname}" />
-		<meta property="og:url" content="{HOME}{page.url.pathname}" />
+		<link rel="canonical" href={address} />
+		<meta property="og:url" content={address} />
 	{/if}
 </svelte:head>
 

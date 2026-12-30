@@ -16,3 +16,8 @@ export function mySystem(a = navigator.userAgent, touch = navigator.maxTouchPoin
 	if (/Mac/.test(a)) return 'Mac';
 	return /Linux|X11|CrOS/.test(a) ? 'Linux' : 'Windows';
 }
+
+/** Какво се инсталира, във втората част на „Изтегляне“. */
+export type Kind = 'personal' | 'server' | 'docker' | 'phone';
+/** Първият избор за системата: NAS е с Docker, телефонът е отделно. */
+export const kindFor = (s: System): Kind => (s === 'NAS' ? 'docker' : s === 'phone' ? 'phone' : 'server');

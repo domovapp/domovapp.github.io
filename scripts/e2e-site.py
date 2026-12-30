@@ -61,15 +61,21 @@ with sync_playwright() as p:
 
     # Без JavaScript: това виждат търсачките
     ctx, a = tab(java_script_enabled=False)
-    for path, words in (('/', 'Домовата книга на входа'), ('/features', 'Дели точно, до цент'), ('/demo', 'Запишете плащане'), ('/download', 'На какво ще работи?'), ('/install', 'Server с инсталатор'), ('/setup', 'Създайте сградата')):
+    for path, words in (('/', 'Домовата книга на входа'), ('/features', 'Дели точно, до цент'), ('/demo', 'Запишете плащане'), ('/download', 'На какво ще работи?'), ('/download', 'Server с инсталатор'), ('/download', 'Приключете месеца')):
         a.goto(URL + path)
         ok(f'{path} има съдържание и без JavaScript', words in a.inner_text('main'))
         head = a.evaluate("() => ({title: document.title, n: document.querySelectorAll('title').length, d: [...document.querySelectorAll('meta[name=description]')].map(m => m.content), c: document.querySelector('link[rel=canonical]')?.href, h1: document.querySelectorAll('h1').length})")
         ok(f'{path} има едно заглавие, описание и свой адрес', head['n'] == 1 and len(head['d']) == 1 and 60 < len(head['d'][0]) < 200 and head['c'] == 'https://domovapp.github.io' + path and head['h1'] == 1, head)
+    for path, part in (('/install', 'install'), ('/setup', 'setup')):
+        page = ctx.request.get(URL + path).text()
+        a.goto(URL + path)
+        a.wait_for_url(f'**/download#{part}')
+        ok(f'{path} и без JavaScript води до „Изтегляне“', 'rel="canonical" href="https://domovapp.github.io/download"' in page)
     ctx.close()
 
     ctx, a = tab()
     a.goto(URL + '/')
+    ok('менюто е от четири имена, а „Демо“ е накрая и е бутон', a.locator('header nav a').all_inner_texts() == ['Начало', 'Какво може', 'Изтегляне', 'Демо'] and a.evaluate("() => { const [d, x] = ['a.demo', 'a:not(.demo):not([aria-current])'].map(q => getComputedStyle(document.querySelector('header nav ' + q)).backgroundColor); return d !== x && d !== 'rgba(0, 0, 0, 0)'; }"), a.locator('header nav a').all_inner_texts())
     box = a.locator('.account')
     ok('първо се вижда имотът, който дължи', 'Ап. 5' in box.inner_text() and 'Дължи 17,65 €' in box.inner_text(), box.inner_text())
     a.get_by_role('button', name='Ап. 7: 2,35 € напред').click()
@@ -105,9 +111,10 @@ with sync_playwright() as p:
     ok('началото: под избора е само каквото е за нея', names() == ['Server с Docker'], names())
     a.get_by_role('link', name='Вземи за NAS').click()
     ok('началото: бутонът води до първата стъпка', a.url.endswith('#vzemi'), a.url)
-    ok('началото: стъпките водят до инсталиране и настройване', [x.get_attribute('href').split('/')[-1] for x in a.locator('.steps a').all()] == ['install', 'setup'])
+    ok('началото: стъпките водят до инсталиране и настройване', [x.get_attribute('href').split('/')[-1] for x in a.locator('.steps a').all()] == ['download#install', 'download#setup'])
     a.get_by_role('link', name='Всички файлове и версии').click()
-    a.wait_for_url('**/download')
+    a.wait_for_url('**/download#files')
+    pick = a.locator('.hero').get_by_role('group', name='Система')
     seen = a.evaluate('''() => { const b = [...document.querySelectorAll('.hero .systems button')].find((x) => x.getAttribute('aria-pressed') === 'false');
         let e = b, bg = 'rgba(0, 0, 0, 0)'; while (e && bg === 'rgba(0, 0, 0, 0)') { bg = getComputedStyle(e).backgroundColor; e = e.parentElement; }
         return [getComputedStyle(b).color, bg]; }''')
@@ -115,14 +122,14 @@ with sync_playwright() as p:
     ok('версията е от package.json', f'версия е {VERSION} от' in a.inner_text('.hero'), a.inner_text('.hero'))
     want = {'Windows': ['Personal в браузъра', 'Server за Windows'], 'Mac': ['Personal в браузъра', 'Server за Mac'], 'Linux': ['Personal в браузъра', 'Server за Linux'], 'NAS': ['Server с Docker'], 'Телефон, таблет': ['Personal на телефона', 'Моята сметка, за съседи']}
     for name, rows in want.items():
-        a.get_by_role('group', name='Система').get_by_role('button', name=name).click()
+        pick.get_by_role('button', name=name).click()
         got = names()
         ok(f'{name}: само каквото е за него', got == rows, got)
         first = {'NAS': ['Целият вход онлайн'], 'Телефон, таблет': ['Един телефон', 'Съсед съм']}.get(name, ['Един компютър', 'Целият вход онлайн'])
         ok(f'{name}: първо пише какво получава човек', whos() == first, whos())
         ok(f'{name}: под името пише с едно изречение кой го ползва', a.locator('.way .name').count() == len(rows) and all(a.locator('.way .name').all_inner_texts()))
         ok(f'{name}: Docker е на един ред под файла, без да се натрапва', a.locator('.way .foot', has_text='compose.yaml').count() == (1 if name in ('Windows', 'Mac', 'Linux') else 0))
-    a.get_by_role('group', name='Система').get_by_role('button', name='Windows').click()
+    pick.get_by_role('button', name='Windows').click()
     ok('това, което още го няма, няма бутон', a.locator('.way .foot', has_text='още се подготвя').locator('a').count() == 0 and a.locator('.way .foot', has_text='още се подготвя').count() == 1)
     ok('разликата между трите варианта е на „Изтегляне“', [x.split()[0] for x in a.locator('.vars article h3').all_inner_texts()] == ['Personal', 'Server', 'Cloud'] and 'Предстои' in a.inner_text('.vars .cloud'), a.locator('.vars article h3').all_inner_texts())
     old = a.locator('.log details')
@@ -133,42 +140,68 @@ with sync_playwright() as p:
         ok(f'„{name}“ се сваля', size > 20_000, (href, size))
 
     for name, file in (('Linux', 'Domovapp-Server-Linux-x64.deb'), ('Mac', 'Domovapp-Server-Mac.pkg'), ('Windows', 'Domovapp-Server-Setup.exe')):
-        a.get_by_role('group', name='Система').get_by_role('button', name=name).click()
+        pick.get_by_role('button', name=name).click()
+        ok(f'{name}: стъпките надолу са за същата система', a.locator('#install').get_by_role('group', name='Система').get_by_role('button', name=name).get_attribute('aria-pressed') == 'true')
         exe = a.locator('.way', has_text=f'Server за {name}')
         ok(f'{name}: инсталаторът е от последното издание в GitHub', exe.get_by_role('link', name='Изтегли .').get_attribute('href').endswith(f'/releases/latest/download/{file}'))
 
     # Инсталиране
     exe.locator('.act').get_by_role('link', name='Как се инсталира').click()
-    a.wait_for_url('**/install#windows')
-    a.get_by_role('heading', name='Server с инсталатор').wait_for()
+    a.wait_for_url('**/download#windows')
+    inst, steps = a.locator('#install'), a.locator('#install .step')
+    inst.get_by_role('heading', name='Server с инсталатор').wait_for()
+    lit = lambda name: a.wait_for_function("n => document.querySelector('.parts [aria-current]')?.innerText.includes(n)", arg=name) and True
+    top = lambda s: a.evaluate("s => Math.round(document.querySelector(s).getBoundingClientRect().top)", s)
+    ok('„Как се инсталира“ слиза до стъпките, а лентата показва къде сте', lit('Инсталиране') and abs(top('#install') - 60) < 6, top('#install'))
     for name, word in (('Linux', 'sudo apt install'), ('Mac', 'Open Anyway'), ('Windows', 'Run anyway')):
-        a.get_by_role('group', name='Система').get_by_role('button', name=name).click()
-        ok(f'{name}: четири стъпки без Docker', a.locator('.step').count() == 4 and word in a.inner_text('.main') and 'Docker' not in a.inner_text('.main'), a.inner_text('.main')[:300])
-    a.get_by_role('button', name='Server с Docker').click()
-    a.get_by_role('group', name='Система').get_by_role('button', name='Windows').click()
-    ok('на Windows са пет стъпки с Docker Desktop', a.locator('.step').count() == 5 and 'Docker Desktop' in a.locator('.step').first.inner_text())
-    a.get_by_role('button', name='Linux', exact=True).click()
-    ok('на Linux файлът се сваля с команда', 'curl -LO' in a.locator('.step').nth(1).inner_text())
-    a.get_by_role('button', name='Personal').click()
-    ok('Personal е в три стъпки', a.locator('.step').count() == 3 and 'domovapp.github.io/start' in a.locator('.step').first.inner_text())
+        inst.get_by_role('group', name='Система').get_by_role('button', name=name).click()
+        text = inst.locator('.main').inner_text()
+        ok(f'{name}: четири стъпки без Docker', steps.count() == 4 and word in text and 'Docker' not in text, text[:300])
+        if name != 'Linux':
+            ok(f'{name}: файлът се сваля и от първата стъпка', '/releases/latest/download/Domovapp-Server-' in steps.first.locator('a.file').get_attribute('href'))
+    ok('смяната надолу не пипа избора горе', pick.get_by_role('button', name='Windows').get_attribute('aria-pressed') == 'true')
+    inst.get_by_role('button', name='Server с Docker').click()
+    inst.get_by_role('group', name='Система').get_by_role('button', name='Windows').click()
+    ok('на Windows са пет стъпки с Docker Desktop', steps.count() == 5 and 'Docker Desktop' in steps.first.inner_text() and steps.nth(1).locator('a.file').count() == 1)
+    inst.get_by_role('button', name='Linux', exact=True).click()
+    ok('на Linux файлът се сваля с команда', 'curl -LO' in steps.nth(1).inner_text())
+    inst.get_by_role('button', name='Personal').click()
+    ok('Personal е в три стъпки', steps.count() == 3 and 'domovapp.github.io/start' in steps.first.inner_text())
+    ok('настройването е за същия вариант', a.locator('#setup .modes').get_by_role('button', name='Personal').get_attribute('aria-pressed') == 'true')
     if ENGINE == 'chromium':
         ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
-        a.get_by_role('button', name='Копирай').first.click()
+        inst.get_by_role('button', name='Копирай').first.click()
         a.get_by_role('button', name='Копирано').wait_for()
         ok('командата се копира', a.evaluate('navigator.clipboard.readText()') == 'domovapp.github.io/start')
     a.goto(URL + '/install#phone')
-    a.reload()
-    a.get_by_role('heading', name='На телефона', exact=True).wait_for()
-    ok('/install#phone отваря стъпките за телефон', a.locator('.step').count() == 3)
+    a.wait_for_url('**/download#phone')
+    inst.get_by_role('heading', name='На телефона', exact=True).wait_for()
+    ok('старият адрес /install#phone отваря стъпките за телефон', steps.count() == 3 and lit('Инсталиране'))
     ok('на компютър има код за телефона', a.get_by_role('img', name='Код с адреса').count() == 1)
 
     # Настройване
     a.goto(URL + '/setup')
-    ok('Server има 13 стъпки', a.locator('.step').count() == 13 and '13 стъпки' in a.inner_text('aside'))
-    a.get_by_role('button', name='Personal').click()
-    ok('Personal има 8 стъпки, подредени от 1', a.locator('.step .no').all_inner_texts() == list('12345678') and '8 стъпки' in a.inner_text('aside'))
-    a.get_by_role('link', name='Приключете месеца').click()
-    ok('списъкът води до стъпката', a.evaluate("location.hash") == '#close' and a.locator('#close').is_visible())
+    a.wait_for_url('**/download#setup')
+    sets = a.locator('#setup .step')
+    ok('старият адрес /setup води до настройването', lit('Настройване') and abs(top('#setup') - 60) < 6, top('#setup'))
+    ok('Server има 13 стъпки', sets.count() == 13 and '13 стъпки' in a.inner_text('#setup aside'))
+    a.locator('#setup .modes').get_by_role('button', name='Personal').click()
+    ok('Personal има 8 стъпки, подредени от 1', a.locator('#setup .step .no').all_inner_texts() == list('12345678') and '8 стъпки' in a.inner_text('#setup aside'))
+    ok('отворена е само първата', [x.evaluate('e => e.open') for x in sets.all()] == [True] + [False] * 7)
+    a.locator('#close summary').click()
+    ok('стъпката се отваря с натискане', a.locator('#close').get_by_text('Месецът се заключва').is_visible())
+    a.goto(URL + '/setup#personal')
+    a.wait_for_url('**/download#setup-personal')
+    a.wait_for_function("() => document.querySelectorAll('#setup .step').length === 8")
+    a.goto('about:blank')
+    a.goto(URL + '/setup#close')
+    a.wait_for_url('**/download#close')
+    a.locator('#close').get_by_text('Месецът се заключва').wait_for()
+    ok('старите връзки към стъпка я отварят', 60 <= top('#close') < 400, top('#close'))
+    bar = a.locator('nav.parts')
+    for name, part in (('Инсталиране', 'install'), ('Настройване', 'setup'), ('Изтегляне', 'vzemi')):
+        bar.get_by_role('link', name=name).click()
+        ok(f'лентата горе води до „{name}“', lit(name) and a.evaluate('location.hash') == '#' + part and bar.bounding_box()['y'] < 90, bar.bounding_box())
 
     # Какво може
     a.goto(URL + '/')
@@ -192,7 +225,7 @@ with sync_playwright() as p:
 
     # Всички вътрешни връзки и картинки
     links = set()
-    for path in ('/', '/features', '/demo', '/download', '/install', '/setup'):
+    for path in ('/', '/features', '/demo', '/download'):
         a.goto(URL + path)
         links |= set(a.eval_on_selector_all('a[href]', f"l => l.map(x => x.href.split('#')[0]).filter(h => h.startsWith('{URL}'))"))
         for img in a.locator('main img').all():

@@ -1,13 +1,17 @@
 <script lang="ts">
+	import { onMount, tick } from 'svelte';
 	import { asset, resolve } from '$app/paths';
 	import Frame from '#lib/site/Frame.svelte';
 	import Get from '#lib/site/Get.svelte';
 	import Icon from '#lib/site/Icon.svelte';
 	import type { IconName } from '#lib/site/icons.ts';
+	import Install from '#lib/site/Install.svelte';
 	import { REPO, SETUP, SUMS, YAML } from '#lib/site/pages.ts';
+	import Parts from '#lib/site/Parts.svelte';
+	import Setup from '#lib/site/Setup.svelte';
 	import Systems from '#lib/site/Systems.svelte';
 	import Variants from '#lib/site/Variants.svelte';
-	import { mySystem, SYSTEMS, type System } from '#lib/site/system.ts';
+	import { kindFor, mySystem, SYSTEMS, type Kind, type System } from '#lib/site/system.ts';
 	import { site } from '#lib/texts/index.ts';
 	import type { PageProps } from './$types';
 
@@ -17,9 +21,29 @@
 	const systems = SYSTEMS.map((s) => ({ ...s, name: s.id === 'phone' ? d.phone : s.id }));
 	let system = $state<System>('Windows');
 
+	/** Изборът горе стига и до стъпките надолу; там може да се смени поотделно. */
+	let kind = $state<Kind>('server');
+	let mode = $derived<'personal' | 'server'>(kind === 'personal' ? 'personal' : 'server');
+	let opened = $state<Record<string, boolean>>({ have: true });
+
+	/** Връзка като #mac, #phone или #close отваря това, което трябва. Връща дали има къде да се отиде. */
+	function show(want: string): boolean {
+		const os = SYSTEMS.find((s) => s.id.toLowerCase() === want && s.id !== 'phone');
+		if (os) [system, kind] = [os.id, kindFor(os.id)];
+		else if (want === 'personal' || want === 'server' || want === 'docker' || want === 'phone') kind = want;
+		else if (want === 'setup-personal') mode = 'personal';
+		else if (document.getElementById(want) instanceof HTMLDetailsElement) opened[want] = true;
+		return !!want;
+	}
 	/** Отваря направо системата на човека. Без JavaScript остава Windows. */
-	$effect(() => {
+	onMount(async () => {
 		system = mySystem();
+		kind = kindFor(system);
+		const want = location.hash.slice(1);
+		if (!show(want)) return;
+		// Изборът сменя височината на горното, затова се отива още веднъж.
+		await tick();
+		document.getElementById(want)?.scrollIntoView();
 	});
 
 	const [win, mac, linux, nas, phone] = systems;
@@ -41,26 +65,48 @@
 	{#if list.length > 1}<ul>{#each list as c (c)}<li>{c}</li>{/each}</ul>{:else}<p>{list[0]}</p>{/if}
 {/snippet}
 
+<svelte:window onhashchange={() => show(location.hash.slice(1))} />
+
 <Frame here="/download">
-	<section class="hero">
+	<Parts />
+	<section class="hero" id="vzemi">
 		<div class="in cols">
 			<div class="say">
 				<h1 class="big">{d.title}</h1>
 				<p class="lead">{d.lead(data.releases[0].version, data.releases[0].date)}</p>
-				<div class="choice"><Systems bind:system /></div>
+				<div class="choice"><Systems bind:system onpick={() => (kind = kindFor(system))} /></div>
 			</div>
 			<img class="art" src={asset('brand/banner-devices.svg')} alt={d.devices} width="672" height="256" />
 		</div>
 	</section>
 
 	<section class="in results" aria-live="polite">
-		<Get {system} />
+		<Get {system} onhow={show} />
 	</section>
 
 	<section class="in gap">
 		<h2 class="head">{d.which.title}</h2>
 		<p class="lead soft">{d.which.lead}</p>
 		<Variants />
+	</section>
+
+	<Install {system} bind:kind />
+	<Setup bind:mode bind:opened />
+
+	<section class="in gap" id="files">
+		<h2 class="head">{d.help.title}</h2>
+		<div class="help">
+			{#each help as x (x.file)}
+				<article>
+					<div class={['cover', { sheet: x.file.endsWith('.pdf') }]}><img src={asset(x.img)} alt="" width="210" height="150" loading="lazy" /></div>
+					<div class="body">
+						<h3>{x.text[0]}</h3>
+						<p class="soft">{x.text[1]}</p>
+						<a class="go soft-line" href={asset(x.file)} download><Icon name="download-simple" size={22} tone="deep" />{x.label}</a>
+					</div>
+				</article>
+			{/each}
+		</div>
 	</section>
 
 	<section class="in gap">
@@ -82,22 +128,6 @@
 			</tbody>
 		</table>
 		<p class="sums soft">{d.all.sums[0]} <a href={SUMS}>{d.all.sums[1]}</a>.</p>
-	</section>
-
-	<section class="in gap">
-		<h2 class="head">{d.help.title}</h2>
-		<div class="help">
-			{#each help as x (x.file)}
-				<article>
-					<div class={['cover', { sheet: x.file.endsWith('.pdf') }]}><img src={asset(x.img)} alt="" width="210" height="150" loading="lazy" /></div>
-					<div class="body">
-						<h3>{x.text[0]}</h3>
-						<p class="soft">{x.text[1]}</p>
-						<a class="go soft-line" href={asset(x.file)} download><Icon name="download-simple" size={22} tone="deep" />{x.label}</a>
-					</div>
-				</article>
-			{/each}
-		</div>
 	</section>
 
 	<section class="in gap versions">
@@ -132,6 +162,7 @@
 		font-size: 0.9375rem;
 	}
 	.hero {
+		scroll-margin-top: 200px;
 		background: var(--primary);
 		color: #fff;
 	}

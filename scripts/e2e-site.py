@@ -134,7 +134,7 @@ with sync_playwright() as p:
     ok('това, което още го няма, няма бутон', a.locator('.way .foot', has_text='още се подготвя').locator('a').count() == 0 and a.locator('.way .foot', has_text='още се подготвя').count() == 1)
     ok('разликата между трите варианта е на „Изтегляне“', [x.split()[0] for x in a.locator('.vars article h3').all_inner_texts()] == ['Personal', 'Server', 'Cloud'] and 'Предстои' in a.inner_text('.vars .cloud'), a.locator('.vars article h3').all_inner_texts())
     old = a.locator('.log details')
-    ok('по-старите версии са свити, а се отварят', old.count() == 2 and not old.first.locator('ul').is_visible() and old.first.locator('summary').click() is None and old.first.locator('ul').is_visible(), old.count())
+    ok('по-старите версии са свити, а се отварят', old.count() == 2 and not old.first.locator('ul, p').first.is_visible() and old.first.locator('summary').click() is None and old.first.locator('ul, p').first.is_visible(), old.count())
     for name in ('Празен шаблон', 'Попълнен пример', 'Обява за таблото'):
         href = a.locator('article', has_text=name).locator('a').get_attribute('href')
         size = a.evaluate('async u => { const r = await fetch(u); return r.ok ? (await r.arrayBuffer()).byteLength : 0; }', href)

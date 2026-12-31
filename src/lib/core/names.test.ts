@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { demoBook } from '../sample/demo.ts';
-import { cap, entranceFull, entranceName, initials, low, unitDoc, unitFull, unitLabel, unitLabels, unitName } from './names.ts';
+import { cap, entranceFull, entranceName, houseLine, initials, low, unitDoc, unitFull, unitLabel, unitLabels, unitName } from './names.ts';
 import type { UnitKind } from './types.ts';
 
 describe('как се наричат имотите и входовете', () => {
@@ -38,5 +38,10 @@ describe('как се наричат имотите и входовете', () =
 	});
 	it('главна в началото, малка по средата', () => {
 		expect([cap('вх. А'), low('Гараж Г1')]).toEqual(['Вх. А', 'гараж Г1']);
+	});
+	it('името не се повтаря, когато е самият адрес', () => {
+		expect(houseLine({ name: 'Примерна 7', address: 'гр. Примерово, ул. Примерна 7' })).toBe('гр. Примерово, ул. Примерна 7');
+		expect(houseLine({ name: 'бл. 7', address: 'ул. Примерна 7' })).toBe('бл. 7, ул. Примерна 7');
+		expect(houseLine({ name: 'бл. 7' })).toBe('бл. 7');
 	});
 });

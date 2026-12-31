@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { onMount } from 'svelte';
 	import { formatEur, parseEur } from '#lib/core/money.ts';
 	import { addMonths, monthLabel, monthOf } from '#lib/core/months.ts';
 	import { newId } from '#lib/core/ops.ts';
@@ -112,6 +114,11 @@
 		exemptTo = wasTo = exemptUntil(book.units.find((x) => x.id === u.id)!, from) ?? '';
 		editing = $state.snapshot(u) as Unit;
 	}
+	// От картата на имота се идва направо при неговите данни (RG-171).
+	onMount(() => {
+		const u = store.canEdit && book.units.find((x) => x.id === page.url.searchParams.get('edit'));
+		if (u) edit(unitAt(u, from));
+	});
 	const known = $derived(editing ? book.units.find((u) => u.id === editing!.id) : undefined);
 	const history = $derived(known ? unitHistory(known, book.categories) : []);
 

@@ -33,3 +33,9 @@ export const initials = (name: string): string => {
 	const w = name.split(/[\s-]+/).map((x) => /\p{L}/u.exec(x)?.[0] ?? '').filter(Boolean);
 	return ((w[0] ?? '') + (w.length > 1 ? w[w.length - 1] : '')).toUpperCase() || '·';
 };
+
+/** Името и адресът на един ред. Името често е самият адрес, тогава не се повтаря. */
+export const houseLine = (st: { name: string; address?: string }): string => {
+	const plain = (x: string) => x.toLowerCase().replace(/[\s.,]+/g, ' ').trim();
+	return !st.address ? st.name : plain(st.address).includes(plain(st.name)) ? st.address : `${st.name}, ${st.address}`;
+};

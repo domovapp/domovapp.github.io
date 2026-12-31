@@ -3,7 +3,7 @@ import { movementState } from '../core/bank.ts';
 import type { FixColl } from '../core/fix.ts';
 import { hasFund } from '../core/ledger.ts';
 import { monthOf } from '../core/months.ts';
-import { holderOrFirst, holdersOf, isClosed } from '../core/ops.ts';
+import { holderOrFirst, holdersOf, isClosed, isLocked } from '../core/ops.ts';
 import { billName, GROUP_LABEL, groupOf, INCOME } from '../core/report.ts';
 import { t } from '../texts/index.ts';
 import { CASH_SHARE, type Book, type Charge } from '../core/types.ts';
@@ -37,7 +37,7 @@ export function recordGrid(book: Book, charges: Charge[], kind: RecordKind, unit
 	const holders = holdersOf(book.settings);
 	const who = (id?: string) => holders.find((h) => h.id === holderOrFirst(book.settings, id))?.name ?? '';
 	const yes = (v: unknown) => (v ? 'да' : '');
-	const closedOn = (date: string) => isClosed(book, monthOf(date));
+	const closedOn = (date: string) => isLocked(book, monthOf(date));
 
 	switch (kind) {
 		case 'expenses':

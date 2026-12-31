@@ -4,11 +4,12 @@
 	import type { Book, Handover } from '../core/types.ts';
 	import { t } from '../texts/index.ts';
 	import { dateBg } from './labels.ts';
+	import { houseLine } from '../core/names.ts';
 
 	/** Приемо-предавателен протокол за печат (RG-99). */
 	let { book, h, entries }: { book: Book; h: Handover; entries: number } = $props();
 	const p = t.hand.paper;
-	const house = $derived(`${book.settings.name}${book.settings.address ? `, ${book.settings.address}` : ''}`);
+	const house = $derived(houseLine(book.settings));
 	const d = $derived(gap(h));
 	const total = (k: 'book' | 'counted') => formatEur(h.money.reduce((s, m) => s + m[k], 0));
 </script>

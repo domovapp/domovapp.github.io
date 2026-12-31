@@ -3,12 +3,13 @@
 	import { page } from '$app/state';
 	import { formatEur } from '#lib/core/money.ts';
 	import { monthLabel, monthOf } from '#lib/core/months.ts';
-	import { holderOrFirst, holdersOf, isClosed, newId, type Op } from '#lib/core/ops.ts';
+	import { holderOrFirst, holdersOf, isLocked, newId, type Op } from '#lib/core/ops.ts';
 	import { unitAt } from '#lib/core/timeline.ts';
 	import type { OwnerChange, Unit } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
 	import { SERVER } from '#lib/store/remote.ts';
 	import Access from '#lib/ui/Access.svelte';
+	import ContactForm from '#lib/ui/ContactForm.svelte';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
 	import { payOn } from '#lib/core/bank.ts';
 	import { t } from '#lib/texts/index.ts';
@@ -32,6 +33,9 @@
 
 	// Имоти на същия собственик (RG-33)
 	const label = (u: Unit) => unitLabel(book, u);
+	/** Поправя се контактът на този имот (RG-171). */
+	let fixing = $state<string | null>(null);
+	let fixed = $state('');
 	const same = $derived(unit?.owner ? book.units.filter((u) => u.owner === unit.owner && u.id !== unit.id) : []);
 	const free = $derived(book.units.filter((u) => u.id !== unit?.id && !same.some((x) => x.id === u.id)));
 	let addId = $state('');
@@ -126,7 +130,9 @@
 	<div class="grid">
 		<section class="card"><AccountPanel {book} account={s.accounts.get(unit.id)!} charges={s.charges} unitId={unit.id} /></section>
 		<section class="card stack">
-			<h2>Данни</h2>
+			<div class="spread"><h2>Данни</h2>{#if store.canEdit && fixing !== unit.id}<button class="btn small act" aria-label="{t.unit.edit}: {t.unit.editHint}" onclick={() => ((fixing = unit.id), (fixed = ''))}>{t.unit.edit}</button>{/if}</div>
+			{#if fixed}<p class="notice" role="status">{fixed}</p>{/if}
+			{#if fixing === unit.id}{#key unit.id}<ContactForm {book} {unit} run={(items) => store.run(items)} done={(m) => ((fixed = m), (fixing = null))} cancel={() => (fixing = null)} />{/key}{/if}
 			<dl>
 				<dt>Вход</dt><dd>{entrance?.name}</dd>
 				<dt>Вид</dt><dd>{KIND[unit.kind]}, етаж {unit.floor}</dd>
@@ -134,7 +140,9 @@
 				{#if unit.idealPart}<dt>Идеални части</dt><dd>{unit.idealPart.toLocaleString('bg-BG')} %</dd>{/if}
 				<dt>Статус</dt><dd>{OCCUPANCY[now!.occupancy]}</dd>
 				<dt>Живущи</dt><dd>{now!.residents}{now!.kidsUnder6 ? `, от тях ${now!.kidsUnder6} деца под 6 г.` : ''}{now!.pets ? `, животни: ${now!.pets}` : ''}</dd>
-				{#if unit.contact?.name}<dt>Контакт</dt><dd>{unit.contact.name} {unit.contact.phone ?? ''}</dd>{/if}
+				<dt>{t.unit.name}</dt><dd>{unit.contact?.name || t.unit.none}</dd>
+				<dt>{t.unit.phone}</dt><dd>{unit.contact?.phone || t.unit.none}</dd>
+				<dt>{t.unit.email}</dt><dd class="mail">{unit.contact?.email || t.unit.none}</dd>
 			</dl>
 			{#if history.length}
 				<details>
@@ -145,6 +153,7 @@
 			<div class="row">
 				<a class="btn primary act" href="{resolve('/app/payments')}?unit={unit.id}">+ Плащане</a>
 				<a class="btn" href="{resolve('/app/report')}?unit={unit.id}">Извлечение</a>
+				{#if store.canEdit}<a class="btn" href="{resolve('/app/units')}?edit={unit.id}">{t.unit.rest}</a>{/if}
 				<a class="btn" href={resolve('/app/units')}>Към имотите</a>
 			</div>
 		</section>
@@ -195,7 +204,7 @@
 					<label class="field">Телефон на новия (по желание)<input bind:value={newPhone} inputmode="tel" /></label>
 				</div>
 				<label class="field">Бележка<input bind:value={saleNote} /></label>
-				{#if isClosed(book, monthOf(saleDate))}<p class="notice warn">Месецът на тази дата е приключен.</p>{/if}
+				{#if isLocked(book, monthOf(saleDate))}<p class="notice warn">Месецът на тази дата е приключен.</p>{/if}
 				{#if SERVER}<p class="muted small">{t.sale.stops}</p>{/if}
 				<div class="row"><button class="btn primary">Запиши смяната</button><button type="button" class="btn" onclick={() => (saleOpen = false)}>Отказ</button></div>
 			</form>
@@ -214,7 +223,7 @@
 						<span class="row act">
 							{#if o.mode === 'reset' && o.balance !== 0 && !o.settled}<button class="btn small" onclick={() => settle(o)}>Уредено</button>{/if}
 							{#if o.formerName && (o.settled || o.mode === 'keep' || o.balance === 0)}<button class="btn small" onclick={() => forget(o)}>Изтрий името</button>{/if}
-							{#if !o.settled && !isClosed(book, monthOf(o.date))}<button class="btn small" onclick={() => removeChange(o)}>Изтрий</button>{/if}
+							{#if !o.settled && !isLocked(book, monthOf(o.date))}<button class="btn small" onclick={() => removeChange(o)}>Изтрий</button>{/if}
 						</span>
 					</li>
 				{/each}
@@ -238,6 +247,9 @@
 	}
 	.mt {
 		margin-top: 16px;
+	}
+	.mail {
+		overflow-wrap: anywhere;
 	}
 	.plain {
 		list-style: none;

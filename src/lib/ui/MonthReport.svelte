@@ -4,6 +4,7 @@
 	import type { MonthReport } from '../core/report.ts';
 	import type { Book } from '../core/types.ts';
 	import { dateBg } from './labels.ts';
+	import { houseLine } from '../core/names.ts';
 
 	interface Props {
 		book: Book;
@@ -22,7 +23,7 @@
 <article bind:this={node} class="rep">
 	<p class="form">По образеца към чл. 23, ал. 1, т. 3а от ЗУЕС</p>
 	<h2>Ежемесечен отчет за приходите и разходите на етажна собственост</h2>
-	<p class="where"><strong>{book.settings.name}</strong>{book.settings.address ? `, ${book.settings.address}` : ''}</p>
+	<p class="where"><strong>{houseLine(book.settings)}</strong></p>
 	<p class="where">за <strong>{monthLabel(r.month)}</strong></p>
 
 	<table>

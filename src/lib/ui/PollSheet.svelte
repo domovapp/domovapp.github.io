@@ -4,6 +4,7 @@
 	import type { Book, Poll } from '../core/types.ts';
 	import { t } from '../texts/index.ts';
 	import { dateBg, todayIso, unitDoc } from './labels.ts';
+	import { houseLine } from '../core/names.ts';
 
 	/** Протокол от допитване за печат (RG-75): по имоти, без имена. */
 	let { book, poll }: { book: Book; poll: Poll } = $props();
@@ -15,7 +16,7 @@
 </script>
 
 <article>
-	<p class="house"><strong>{book.settings.name}</strong>{book.settings.address ? `, ${book.settings.address}` : ''}</p>
+	<p class="house"><strong>{houseLine(book.settings)}</strong></p>
 	<h1>{n.sheetTitle}</h1>
 	<h2>{poll.title}</h2>
 	{#if poll.text}<p class="txt">{poll.text}</p>{/if}

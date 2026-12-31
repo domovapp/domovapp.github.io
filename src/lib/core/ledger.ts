@@ -173,6 +173,12 @@ export function chargesNow(book: Book, today: Date = new Date()): Charge[] {
 	return allCharges(book, monthOf(today));
 }
 
+/** Дяловете от сметки, платени за месеци, които още не са започнали: какво предстои на имота (RG-171). Без фонда. */
+export function chargesAhead(book: Book, today: Date = new Date()): Charge[] {
+	const now = monthOf(today);
+	return [...new Set(book.expenses.filter((e) => e.month > now).map((e) => e.month))].sort().flatMap((m) => chargesForMonth(book, m, false));
+}
+
 export type Status = 'paid' | 'owes' | 'exempt';
 
 export interface Account {

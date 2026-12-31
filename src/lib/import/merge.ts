@@ -7,7 +7,7 @@ import { checks } from '../core/ledger.ts';
 import { formatEur } from '../core/money.ts';
 import { monthLabel } from '../core/months.ts';
 import { cap, entranceName, low, unitName } from '../core/names.ts';
-import { apply, check, holdersOf, nextReceipt, type Op } from '../core/ops.ts';
+import { apply, beforeStart, check, holdersOf, nextReceipt, type Op } from '../core/ops.ts';
 import { DEFAULT_CATEGORIES } from '../core/setup.ts';
 import { changeUnit, firstOpenMonth, SHARES_DEFAULT, type UnitState } from '../core/timeline.ts';
 import type { Book, Category, Expense, Payment, Scope, Settings, Unit } from '../core/types.ts';
@@ -343,7 +343,7 @@ export function mergeBook(old: Book, file: ImportResult, today: string, touched:
 	let book = old;
 	const items: Merge['items'] = [];
 	for (const x of todo) {
-		const err = check(book, x.op, today);
+		const err = beforeStart(book, x.op) ?? check(book, x.op, today);
 		if (err) {
 			add('error', x.sheet, `${x.text}: ${err}`);
 			continue;

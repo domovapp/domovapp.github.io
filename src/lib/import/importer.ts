@@ -6,7 +6,7 @@ import { usualFloor } from '../core/floors.ts';
 import { checks } from '../core/ledger.ts';
 import { formatEur, type Cents } from '../core/money.ts';
 import { isMonth, monthOf } from '../core/months.ts';
-import { apply, check, newId, type Op } from '../core/ops.ts';
+import { apply, beforeStart, check, newId, type Op } from '../core/ops.ts';
 import { changeUnit, type UnitState } from '../core/timeline.ts';
 import { DEFAULT_CATEGORIES, MIN_WAGE } from '../core/setup.ts';
 import type { Book, Category, Expense, FundMethod, Method, Occupancy, PaidFrom, Payment, Scope, Settings, ShareTo, Unit, UnitKind } from '../core/types.ts';
@@ -880,7 +880,7 @@ export function importBook(sheets: Sheet[], today: string, keep?: ReadonlyMap<st
 	let book: Book | null = null;
 	const items: ImportResult['items'] = [];
 	for (const x of [...setup, ...planned]) {
-		const err = check(book, x.op, today);
+		const err = beforeStart(book, x.op) ?? check(book, x.op, today);
 		if (err) {
 			add('error', x.sheet, x.row, err);
 			continue;

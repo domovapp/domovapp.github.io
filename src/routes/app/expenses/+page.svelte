@@ -4,7 +4,7 @@
 	import { billTotal, cashShare, chargesForMonth, checks, hasFund, partsOf, unpaidExpenses, wholeBills } from '#lib/core/ledger.ts';
 	import { formatEur, parseEur } from '#lib/core/money.ts';
 	import { addMonths, isMonth, lastDayOf, monthLabel, monthOf, monthRange, monthsText } from '#lib/core/months.ts';
-	import { holderOrFirst, holdersOf, isClosed, newId, sharedKinds, type Op } from '#lib/core/ops.ts';
+	import { holderOrFirst, holdersOf, isClosed, isLocked, newId, type Op, sharedKinds } from '#lib/core/ops.ts';
 	import { CATEGORY_RULE, categoryAt, changeCategory, diff, firstOpenMonth } from '#lib/core/timeline.ts';
 	import type { Category, Doc, Expense, Scope } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
@@ -293,7 +293,7 @@
 								<td>{#if x.unpaid}<span class="badge owes">{paidText(x)}</span>{:else}{#if x.paidOn}<span class="nw">{dateBg(x.paidOn)}</span><br />{/if}<small class="muted">{paidText(x)}</small>{/if}</td>
 								<td class="muted">{[x.doc ? `№ ${x.doc}` : '', x.note ?? '', x.decision ? t.news.byDecision(book.rulings.find((r) => r.id === x.decision)?.no) : ''].filter(Boolean).join(' · ')}{#each papers(x) as d (d.id)}<FileLinks book={store.rec!.id} files={d.files} title={d.title} />{/each}</td>
 								<td class="r">{formatEur(x.amount)}</td>
-								<td class="nw">{#if !closed}<button class="btn small act" aria-expanded={fixing === x.id} onclick={() => ((msg = err = ''), (fixing = fixing === x.id ? null : x.id))}>{t.fix.button}</button> <button class="btn small act" onclick={() => remove(x)}>Изтрий</button>{:else if x.paidOn && !isClosed(book, monthOf(x.paidOn))}<button class="btn small act" onclick={() => unpay(x)}>Не е платена</button>{/if}</td>
+								<td class="nw">{#if !closed}<button class="btn small act" aria-expanded={fixing === x.id} onclick={() => ((msg = err = ''), (fixing = fixing === x.id ? null : x.id))}>{t.fix.button}</button> <button class="btn small act" onclick={() => remove(x)}>Изтрий</button>{:else if x.paidOn && !isLocked(book, monthOf(x.paidOn))}<button class="btn small act" onclick={() => unpay(x)}>Не е платена</button>{/if}</td>
 							</tr>
 							{#if fixing === x.id && !closed}<tr><td colspan={scopes.length > 1 ? 7 : 6}><FixForm {book} kind="expenses" id={x.id} admin={role.admin} run={(items) => store.run(items)} done={(m) => { msg = m; fixing = null; }} cancel={() => (fixing = null)} /></td></tr>{/if}
 						{/each}

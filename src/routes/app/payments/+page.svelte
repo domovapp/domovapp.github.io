@@ -3,7 +3,7 @@
 	import { annualStatus, fundIsSeparate, splitForOwner } from '#lib/core/ledger.ts';
 	import { formatEur, parseEur } from '#lib/core/money.ts';
 	import { monthOf } from '#lib/core/months.ts';
-	import { holderOrFirst, holdersOf, isClosed, newId, nextReceipt, type Op } from '#lib/core/ops.ts';
+	import { holderOrFirst, holdersOf, isLocked, newId, nextReceipt, type Op } from '#lib/core/ops.ts';
 	import { INCOME } from '#lib/core/report.ts';
 	import type { Income, IncomeKind, Payment, Transfer } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
@@ -52,8 +52,11 @@
 	const year = $derived(Number(date.slice(0, 4)) || new Date().getFullYear());
 	/** Наесен вноската често е вече за следващата година (RG-42). */
 	let yearPick = $state<number | null>(null);
+	const early = $derived(!!date && monthOf(date) < book.settings.startMonth);
 	const annualYear = $derived.by(() => {
 		if (yearPick) return yearPick;
+		// Платено преди началото, напр. на 31 декември за книга от януари: за новата година е (RG-172).
+		if (early) return Math.max(year, Number(book.settings.startMonth.slice(0, 4)));
 		const u = unit(lines[0]?.unitId ?? '');
 		return u && Number(date.slice(5, 7)) >= 11 && annualStatus(book, u, year, todayIso()).state === 'paid' ? year + 1 : year;
 	});
@@ -236,7 +239,8 @@
 				{#if holders.length > 1}<label class="field">Парите са при<select bind:value={() => holder || holders[0].id, (v) => (holder = v)}>{#each holders as h (h.id)}<option value={h.id}>{h.name}</option>{/each}</select></label>{/if}
 			</div>
 			<label class="field">Бележка<input bind:value={note} placeholder="годишна вноска {annualYear}" /></label>
-			{#if isClosed(book, monthOf(date))}<p class="notice warn">Месецът на тази дата е приключен. Изберете дата в отворен месец.</p>{/if}
+			{#if early}<p class="muted small">{t.unit.early}</p>{/if}
+			{#if isLocked(book, monthOf(date))}<p class="notice warn">Месецът на тази дата е приключен. Изберете дата в отворен месец.</p>{/if}
 			{#if err}<p class="notice err">{err}</p>{/if}
 			<div><button class="btn primary">Запиши плащането</button></div>
 		</form>
@@ -264,7 +268,7 @@
 									<td class="nw">{r.ps[0].method === 'cash' ? 'в брой' : 'банка'}</td>
 									{#if holders.length > 1}<td>{holderName(r.ps[0].holder)}</td>{/if}
 									<td class="r">{formatEur(r.total)}</td>
-									<td class="nw">{#if !r.reversed && !isClosed(book, monthOf(r.ps[0].date))}<button class="btn small act" aria-expanded={fixing === r.no} onclick={() => ((err = ''), (fixing = fixing === r.no ? null : r.no))}>{t.fix.button}</button> <button class="btn small act" onclick={() => reverse(r.no, r.ps)}>Сторно</button>{/if}</td>
+									<td class="nw">{#if !r.reversed && !isLocked(book, monthOf(r.ps[0].date))}<button class="btn small act" aria-expanded={fixing === r.no} onclick={() => ((err = ''), (fixing = fixing === r.no ? null : r.no))}>{t.fix.button}</button> <button class="btn small act" onclick={() => reverse(r.no, r.ps)}>Сторно</button>{/if}</td>
 								</tr>
 								{#if fixing === r.no && !r.reversed}
 									{#each r.ps.filter((p) => !p.reversed) as p (p.id)}<tr><td colspan={holders.length > 1 ? 7 : 6}><FixForm {book} kind="payments" id={p.id} admin={role.admin} run={(items) => store.run(items)} done={(m) => { fixed = m; fixing = null; }} cancel={() => (fixing = null)} /></td></tr>{/each}
@@ -298,7 +302,7 @@
 					{#each [...book.incomes].reverse() as i (i.id)}
 						<li class="spread">
 							<span>{dateBg(i.date)}: {INCOME[i.kind]}{i.note ? ` (${i.note})` : ''}{i.toFund ? ', във фонда' : ''}</span>
-							<span class="row"><strong class="num">{formatEur(i.amount)}</strong>{#if !isClosed(book, monthOf(i.date))}<button class="btn small act" onclick={() => delIncome(i)}>Изтрий</button>{/if}</span>
+							<span class="row"><strong class="num">{formatEur(i.amount)}</strong>{#if !isLocked(book, monthOf(i.date))}<button class="btn small act" onclick={() => delIncome(i)}>Изтрий</button>{/if}</span>
 						</li>
 					{/each}
 				</ul>
@@ -326,7 +330,7 @@
 						{#each [...book.transfers].reverse() as t (t.id)}
 							<li class="spread">
 								<span>{dateBg(t.date)}: {holderName(t.from)} → {holderName(t.to)}{t.note ? ` (${t.note})` : ''}</span>
-								<span class="row"><strong class="num">{formatEur(t.amount)}</strong>{#if !isClosed(book, monthOf(t.date))}<button class="btn small act" onclick={() => delTransfer(t)}>Изтрий</button>{/if}</span>
+								<span class="row"><strong class="num">{formatEur(t.amount)}</strong>{#if !isLocked(book, monthOf(t.date))}<button class="btn small act" onclick={() => delTransfer(t)}>Изтрий</button>{/if}</span>
 							</li>
 						{/each}
 					</ul>

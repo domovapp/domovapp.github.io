@@ -117,8 +117,24 @@ export function emptyBook(settings: Settings): Book {
 	};
 }
 
-/** Най-много толкова месеца напред или преди началото: повече е сгрешена година. */
+/** Най-много толкова месеца напред: повече е сгрешена година. */
 const AHEAD = 24;
+/**
+ * Толкова месеца преди началото още се приемат пари (RG-172): книгата се прави през декември за януари, а някой плаща веднага.
+ * По-ранното вече е в „Пари в касата при старта“ и „Пренесено“.
+ */
+const EARLY = 3;
+const tooEarly = (book: Book, m: Month) => m < addMonths(book.settings.startMonth, -EARLY);
+/** Парите отпреди началото са част от него: заключват се с първия месец. */
+export const isLocked = (book: Book, m: Month): boolean => isClosed(book, m < book.settings.startMonth ? book.settings.startMonth : m);
+
+/** За внасяне от файл: там запис отпреди началото вече е в началните суми и би се броил два пъти. */
+export function beforeStart(book: Book | null, op: Op): string | null {
+	if (!book || op.t !== 'put') return null;
+	const months = [monthOfRecord(op.c, op.r), op.c === 'expenses' && (op.r as Expense).paidOn ? monthOf((op.r as Expense).paidOn!) : null];
+	const m = months.find((x) => x && x < book.settings.startMonth);
+	return m ? `Месецът ${m} е преди началото на воденето.` : null;
+}
 
 export function isClosed(book: Book, month: Month): boolean {
 	return book.closures.some((c) => c.month === month);
@@ -150,8 +166,8 @@ export function check(book: Book | null, op: Op, today?: string): string | null 
 		const settling = op.t === 'put' && !!existing && (op.c === 'ownerChanges' || (op.c === 'expenses' && onlyPays(existing as unknown as Expense, op.r as Expense)));
 		for (const rec of settling ? [] : [existing, op.t === 'put' ? op.r : undefined]) {
 			const m = rec ? monthOfRecord(op.c, rec) : null;
-			if (m && isClosed(book, m)) return `Месецът ${m} е приключен и не може да се променя.`;
-			if (m && m < book.settings.startMonth) return `Месецът ${m} е преди началото на воденето.`;
+			if (m && isLocked(book, m)) return `Месецът ${m} е приключен и не може да се променя.`;
+			if (m && (op.c === 'expenses' ? m < book.settings.startMonth : tooEarly(book, m))) return `Месецът ${m} е преди началото на воденето.`;
 		}
 		if (today && op.t === 'put') {
 			const r = op.r as { date?: string; month?: string };
@@ -207,7 +223,7 @@ export function check(book: Book | null, op: Op, today?: string): string | null 
 		if (!p) return 'Плащането не съществува.';
 		if (p.reversed) return 'Плащането вече е сторнирано.';
 		if (!op.reason.trim()) return 'Нужна е причина.';
-		if (isClosed(book, monthOf(p.date))) return 'Плащането е в приключен месец.';
+		if (isLocked(book, monthOf(p.date))) return 'Плащането е в приключен месец.';
 		return null;
 	}
 	if (op.t === 'close') {
@@ -321,13 +337,13 @@ function checkRecord(book: Book, c: Coll, rec: object, existing: object | undefi
 		const paid = x.paid;
 		if (x.unpaid && x.paidOn) return 'Сметката е или платена на дата, или още не е платена.';
 		const was = existing as Expense | undefined;
-		if (was && !was.unpaid && isClosed(book, was.paidOn ? monthOf(was.paidOn) : was.month)) return 'Месецът, в който е платена, е приключен.';
+		if (was && !was.unpaid && isLocked(book, was.paidOn ? monthOf(was.paidOn) : was.month)) return 'Месецът, в който е платена, е приключен.';
 		if (x.unpaid && paid.from === 'unit') return 'Сметка, платена от съсед, не може да е неплатена.';
 		if (x.paidOn) {
 			// Платена преди началото: парите се вадят от началната каса, затова тя трябва да е отпреди това плащане.
 			const m = monthOf(x.paidOn);
-			if (m < addMonths(book.settings.startMonth, -AHEAD)) return `Платена е много преди началото на воденето (${book.settings.startMonth}). Проверете годината.`;
-			if (isClosed(book, m)) return `Месецът на плащането ${m} е приключен.`;
+			if (tooEarly(book, m)) return `Платена е много преди началото на воденето (${book.settings.startMonth}). Такъв разход вече е извън началната каса.`;
+			if (isLocked(book, m)) return `Месецът на плащането ${m} е приключен.`;
 		}
 		if (paid.from !== 'unit' && badHolder(paid.holder)) return 'Няма такъв човек, у когото са парите.';
 		if (paid.from === 'unit' && !hasUnit(paid.unitId)) return 'Няма такъв имот.';

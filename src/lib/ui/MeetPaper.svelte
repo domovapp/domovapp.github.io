@@ -10,6 +10,7 @@
 	import { t } from '../texts/index.ts';
 	import { dateBg, low } from './labels.ts';
 	import { docOf, heldWhen, neededDoc, pc, pc2, secondDay, unitById, when } from './meet.ts';
+	import { houseLine } from '../core/names.ts';
 
 	/** Документите на общото събрание за печат (RG-95). В протокола и списъка има имена: за това са по закон. */
 	let { book, a, doc }: { book: Book; a: Assembly; doc: Paper } = $props();
@@ -17,7 +18,7 @@
 	const p = m.paper;
 	const s = $derived(sharesOf(book, a));
 	const q = $derived(quorum(book, a));
-	const house = $derived(`${book.settings.name}${book.settings.address ? `, ${book.settings.address}` : ''}`);
+	const house = $derived(houseLine(book.settings));
 	const part = (id: string) => (s?.parts[id] ? pc2(pct(s.parts[id], s.total)) : '');
 	const startAt = $derived(a.start === 'hour' ? hourLater(a.at) : a.at);
 	const name = (x: Attend) => (x.how === 'proxy' ? (x.name ?? unitById(book, x.byUnit ?? '')?.contact?.name ?? '') : (unitById(book, x.unitId)?.contact?.name ?? ''));

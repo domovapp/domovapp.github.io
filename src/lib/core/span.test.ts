@@ -1,8 +1,8 @@
 /** Сметка, платена предварително, и сметка за няколко месеца (RG-169). */
 import { describe, expect, it } from 'vitest';
 import { dropOps, fixBill, spreadBill, unlock } from './fix.ts';
-import { accounts, billTotal, cashOnHand, cashOwners, chargesForMonth, chargesNow, partsOf, wholeBills } from './ledger.ts';
-import { apply, check, type Op } from './ops.ts';
+import { accounts, billTotal, cashOnHand, cashOwners, chargesAhead, chargesForMonth, chargesNow, partsOf, wholeBills } from './ledger.ts';
+import { apply, beforeStart, check, type Op } from './ops.ts';
 import { billName, monthReport } from './report.ts';
 import { newUnit } from './setup.ts';
 import type { Book, Expense } from './types.ts';
@@ -44,6 +44,8 @@ describe('платена предварително', () => {
 		expect(k.add(4000, '2027-02', '2027-02', { paidOn: '2027-01-10' }, '2027-01-10')).toBeNull();
 		expect([cashOnHand(k.b), k.balance('2027-01-10')]).toEqual([6000, 2500]);
 		expect(k.whose('2027-01-10')).toMatchObject({ ahead: 10_000, prepaid: 4000, common: 0 });
+		expect(chargesAhead(k.b, noon('2027-01-10')).filter((c) => c.unitId === 'u1').map((c) => [c.month, c.amount]), 'предстои').toEqual([['2027-02', 1000]]);
+		expect(chargesAhead(k.b, noon('2027-02-01'))).toEqual([]);
 		expect(k.balance('2027-02-01')).toBe(1500);
 		expect(k.whose('2027-02-01')).toMatchObject({ ahead: 6000, prepaid: 0, common: 0 });
 	});
@@ -115,5 +117,38 @@ describe('за няколко месеца', () => {
 		expect(spreadBill(BILL, 1000, '2027-01', '2029-01')).toContain('най-много');
 		expect(spreadBill(BILL, 2, '2027-01', '2027-03')).toContain('твърде малка');
 		expect(spreadBill(BILL, 1000, '', '2027-03')).toContain('Изберете');
+	});
+});
+
+describe('пари малко преди началото (RG-172)', () => {
+	const pay = (date: string, id = 'p1'): Op => ({ t: 'put', c: 'payments', r: { id, unitId: 'u1', date, amount: 7000, method: 'cash', receipt: 1, forYear: 2027 } });
+	it('плащане на 31 декември влиза в книга от януари', () => {
+		const k = kit();
+		expect(k.run(pay('2026-12-31'), '2026-12-31')).toBeNull();
+		expect([cashOnHand(k.b), k.balance('2026-12-31')]).toEqual([17_000, 9500]);
+		const r = monthReport(k.b, '2027-01');
+		expect([r.cash.start, r.incomeTotal, r.cash.end]).toEqual([17_000, 0, 17_000]);
+	});
+	it('много по-ранно не влиза: то вече е в началните суми', () => {
+		const k = kit();
+		expect(k.run(pay('2026-09-30'), '2026-12-31')).toContain('преди началото');
+		expect(k.run({ t: 'put', c: 'expenses', r: { ...BILL, id: 'x', month: '2027-01', amount: 100, paidOn: '2026-09-30' } }, '2026-12-31')).toContain('преди началото');
+	});
+	it('заключва се с първия месец, а Администраторът го поправя', () => {
+		const k = kit();
+		k.run(pay('2026-12-31'), '2026-12-31');
+		k.add(4000, '2027-02', '2027-02', { paidOn: '2026-12-31' }, '2026-12-31');
+		k.run({ t: 'close', month: '2027-01', at: '2027-01-31T12:00:00', charges: [] });
+		const back: Op = { t: 'reverse', id: 'p1', reason: 'грешка', at: '2027-02-02T12:00:00' };
+		expect(k.run(back)).toContain('приключен');
+		expect(k.run(pay('2026-12-30', 'p2'))).toContain('приключен');
+		expect(k.run({ t: 'put', c: 'expenses', r: { ...k.b.expenses[0], amount: 10 } })).toContain('приключен');
+		expect(k.all(unlock(k.b, [{ op: back, text: '' }], '2027-02-02T12:00:00', '2027-02-02').map((x) => x.op), '2027-02-02')).toBeNull();
+		expect([cashOnHand(k.b), k.b.closures.length]).toEqual([6000, 1]);
+	});
+	it('от файл не влиза: там би се броило два пъти', () => {
+		const k = kit();
+		expect(beforeStart(k.b, pay('2026-12-31'))).toContain('преди началото');
+		expect(beforeStart(k.b, pay('2027-01-01'))).toBeNull();
 	});
 });

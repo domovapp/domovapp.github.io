@@ -3,6 +3,7 @@
 	import type { SummaryTable, SumRow } from '../core/table.ts';
 	import type { Book } from '../core/types.ts';
 	import { plainEur, shortMonth, toCsv } from './grid.ts';
+	import { houseLine } from '../core/names.ts';
 
 	interface Props {
 		book: Book;
@@ -43,7 +44,7 @@
 <div class="sheet" bind:this={node}>
 	<div class="head">
 		<h2>Приходи и разходи за {t.year} г.</h2>
-		<p>{book.settings.name}{book.settings.address ? `, ${book.settings.address}` : ''}, към {dateBg(todayIso())} Сумите са в евро.</p>
+		<p>{houseLine(book.settings)}, към {dateBg(todayIso())} Сумите са в евро.</p>
 	</div>
 	<div class="tbl-wrap">
 		<table class="wide">

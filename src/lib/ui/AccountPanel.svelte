@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t } from '../texts/index.ts';
-	import { annualStatus, fundIsSeparate, type Account } from '../core/ledger.ts';
+	import { annualStatus, chargesAhead, fundIsSeparate, type Account } from '../core/ledger.ts';
 	import { formatEur } from '../core/money.ts';
 	import { monthLabel, monthOf } from '../core/months.ts';
 	import { sharesAt, unitAt } from '../core/timeline.ts';
@@ -38,6 +38,12 @@
 		}
 		return [...out.entries()].sort(([a], [b]) => b.localeCompare(a));
 	});
+	/** Платено предварително: влиза в сметката, когато месецът започне. */
+	const soon = $derived.by(() => {
+		const out = new Map<string, number>();
+		for (const c of chargesAhead(book)) if (c.unitId === unitId) out.set(c.month, (out.get(c.month) ?? 0) + c.amount);
+		return [...out];
+	});
 	const payments = $derived(book.payments.filter((p) => p.unitId === unitId).sort((a, b) => b.date.localeCompare(a.date)));
 	const separate = $derived(fundIsSeparate(book));
 	const others = $derived(unit.owner ? book.units.filter((u) => u.owner === unit.owner && u.id !== unit.id) : []);
@@ -63,6 +69,7 @@
 		<div><dt>Дял от сметките на входа</dt><dd class="num">{formatEur(-account.charged)}</dd></div>
 		{#if account.fund}<div><dt>Фонд „Ремонт“</dt><dd class="num">{formatEur(-account.fund)}</dd></div>{/if}
 		{#if account.moved}<div><dt>Остава на бивш собственик</dt><dd class="num">{formatEur(account.moved, { sign: true })}</dd></div>{/if}
+		{#each soon as [m, sum] (m)}<div class="soon"><dt>{t.unit.soon(monthLabel(m))}</dt><dd class="num">{formatEur(-sum)}</dd></div>{/each}
 	</dl>
 
 	{#each months as [month, m] (month)}
@@ -164,6 +171,10 @@
 	.rows dd {
 		margin: 0;
 		font-weight: 600;
+	}
+	.soon dd {
+		font-weight: 400;
+		color: var(--muted);
 	}
 	.month {
 		border-top: 1px solid var(--line);

@@ -156,6 +156,7 @@ export const say = {
 		resident: (units: string) => `Съсед влезе с код от бележка: ${units}`,
 		unresident: (unit: string) => `Спрян достъп на съсед: ${unit}`,
 		sold: (unit: string) => `Сменен собственик, достъпът на досегашните съседи е спрян: ${unit}`,
+		unitGone: (unit: string) => `Изтрит имот, достъпът на съседите му е спрян: ${unit}`,
 		invited: (n: number) => `Пратени покани до съседи: ${n}`,
 		notes: (n: number) => `Направени бележки с код: ${n}`,
 		shown: (units: string) => `Показан код на екрана за ${units}`,

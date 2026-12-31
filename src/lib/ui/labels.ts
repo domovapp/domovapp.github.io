@@ -1,4 +1,4 @@
-import { cap, entranceName, low, unitDoc, unitFull, unitLabel, unitName } from '../core/names.ts';
+import { cap, entranceName, entrancesOf, low, unitDoc, unitFull, unitLabel, unitName } from '../core/names.ts';
 import { formatEur } from '../core/money.ts';
 import { lastDayOf, monthLabel } from '../core/months.ts';
 import type { Op } from '../core/ops.ts';
@@ -62,7 +62,7 @@ export const STATUS_SIGN: Record<Status, string> = { paid: '✓', owes: '!', exe
 export const dateBg = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('bg-BG');
 export { todayIso } from '../core/months.ts';
 
-export { cap, entranceName, low, unitDoc, unitFull, unitLabel, unitName };
+export { cap, entranceName, entrancesOf, low, unitDoc, unitFull, unitLabel, unitName };
 
 /** Как да се плати по банка, ако модулът е включен (RG-72). */
 function payLines(book: Book, units: Unit[]): string[] {

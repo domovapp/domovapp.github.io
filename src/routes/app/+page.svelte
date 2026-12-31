@@ -12,7 +12,7 @@
 	import { t } from '#lib/texts/index.ts';
 	import { tableYears } from '#lib/core/table.ts';
 	import { ending } from '#lib/core/todos.ts';
-	import { dateBg, entranceName, floorItems, todayIso, unitName } from '#lib/ui/labels.ts';
+	import { dateBg, entranceName, entrancesOf, floorItems, todayIso, unitName } from '#lib/ui/labels.ts';
 	import { day } from '#lib/ui/meet.ts';
 	import { formatEur } from '#lib/core/money.ts';
 	import { store } from '#lib/store/book.svelte.ts';
@@ -115,7 +115,7 @@
 		{#if book.entrances.length > 1}
 			<div class="row ents" role="group" aria-label="Вход">
 				<button class={['btn', 'small', entrance === 'all' && 'primary']} onclick={() => (entrance = 'all')}>Всички входове</button>
-				{#each book.entrances as e (e.id)}<button class={['btn', 'small', entrance === e.id && 'primary']} onclick={() => (entrance = e.id)}>{book.buildings.length > 1 ? `${book.buildings.find((b) => b.id === e.buildingId)?.name}, ` : ''}{entranceName(e)}</button>{/each}
+				{#each entrancesOf(book) as e (e.id)}<button class={['btn', 'small', entrance === e.id && 'primary']} onclick={() => (entrance = e.id)}>{book.buildings.length > 1 ? `${book.buildings.find((b) => b.id === e.buildingId)?.name}, ` : ''}{entranceName(e)}</button>{/each}
 			</div>
 		{/if}
 		{#if table}

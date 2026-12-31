@@ -6,6 +6,7 @@
 import { checkAssembly } from './assembly.ts';
 import { checkHandover } from './handover.ts';
 import { addMonths, lastDayOf, monthOf, todayIso } from './months.ts';
+import { low, unitName } from './names.ts';
 import { isIban, isPrefix, withCodes } from './paycode.ts';
 import { isRef, MAX_FILES } from './files.ts';
 import { voteId, voters } from './polls.ts';
@@ -200,6 +201,7 @@ export function check(book: Book | null, op: Op, today?: string): string | null 
 			if (book.closures.some((cl) => cl.charges.some((ch) => ch.unitId === op.id)))
 				return 'Имотът участва в приключен месец и не може да се изтрие.';
 			if (book.assemblies.some((a) => a.present?.some((p) => p.unitId === op.id))) return 'Имотът е бил на общо събрание и не може да се изтрие.';
+			if (book.expenses.some(({ paid: p }) => (p.from === 'unit' ? p.unitId : p.from === 'cash' && p.refundTo) === op.id)) return 'Съседът от имота е платил сметка и имотът не може да се изтрие.';
 		}
 		if (op.t === 'del' && op.c === 'categories' && book.expenses.some((e) => e.categoryId === op.id))
 			return 'Категорията има разходи и не може да се изтрие.';
@@ -295,11 +297,19 @@ export function check(book: Book | null, op: Op, today?: string): string | null 
 
 const LOCKED = 'Началните суми са заключени, защото има приключен месец. За поправка първо го отворете.';
 
+const key = (number: string) => number.trim().toLowerCase();
+
 /** Проверки на отделни видове записи (RG-20…RG-24). */
 function checkRecord(book: Book, c: Coll, rec: object, existing: object | undefined): string | null {
 	const holders = new Set(holdersOf(book.settings).map((h) => h.id));
 	const badHolder = (id?: string) => id !== undefined && !holders.has(id);
 	const hasUnit = (id: string) => book.units.some((u) => u.id === id);
+	if (c === 'units') {
+		// Два еднакви имота във вход са грешка: разписките и бележките им не биха се различавали.
+		const same = (a: Unit, b?: Unit) => a.kind === b?.kind && a.entranceId === b.entranceId && key(a.number) === key(b.number);
+		const u = rec as Unit;
+		if (!same(u, existing as Unit | undefined) && book.units.some((x) => x.id !== u.id && same(x, u))) return `В този вход вече има ${low(unitName({ ...u, number: u.number.trim() }))}.`;
+	}
 	if (c === 'units' && book.closures.length) {
 		if ((rec as Unit).opening !== ((existing as Unit | undefined)?.opening ?? 0)) return LOCKED;
 	}

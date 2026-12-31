@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { inviteTo } from '#lib/core/resident.ts';
 	import type { Unit, UsefulPhone } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
 	import { api, SERVER } from '#lib/store/remote.ts';
@@ -55,7 +56,8 @@
 		return m;
 	});
 	const active = $derived(new Set(list.filter((r) => r.active).map((r) => r.unit)));
-	const emails = $derived(new Set(book.units.filter((u) => u.contact?.email && !list.some((r) => r.unit === u.id && r.active && r.email === u.contact!.email!.trim().toLowerCase())).map((u) => u.contact!.email!.trim().toLowerCase())));
+	const emailOf = (u: Unit) => inviteTo(book.units, u, (x) => x.contact?.email);
+	const emails = $derived(new Set(book.units.filter((u) => emailOf(u) && !list.some((r) => r.unit === u.id && r.active && r.email === emailOf(u))).map(emailOf)));
 
 	const invite = () =>
 		guard(async () => {
@@ -150,7 +152,7 @@
 							{:else}
 								<tr class="empty">
 									<td><strong>{unitLabel(book, u)}</strong></td>
-									<td colspan="4" class="muted">{u.contact?.email ? f.status.email : f.status.none}</td>
+									<td colspan="4" class="muted">{emailOf(u) ? f.status.email : f.status.none}</td>
 									<td class="r"><div class="acts"><a class="btn small" href="{resolve('/app/unit')}?id={u.id}#dostap">{f.access}</a>{#if canEdit && !session.me?.resident}<button class="btn small" onclick={() => mine(u)}>{f.mine}</button>{/if}</div></td>
 								</tr>
 							{/each}

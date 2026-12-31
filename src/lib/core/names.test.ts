@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { demoBook } from '../sample/demo.ts';
-import { cap, entranceFull, entranceName, houseLine, initials, low, unitDoc, unitFull, unitLabel, unitLabels, unitName } from './names.ts';
+import { cap, entranceFull, entranceName, entrancesOf, houseLine, initials, low, unitDoc, unitFull, unitLabel, unitLabels, unitName } from './names.ts';
 import type { UnitKind } from './types.ts';
 
 describe('как се наричат имотите и входовете', () => {
@@ -11,6 +11,11 @@ describe('как се наричат имотите и входовете', () =
 		expect(name('shop', 'М2')).toBe('Магазин М2');
 		expect(name('other', '9')).toBe('Имот 9');
 		expect(name('parking', '4')).toBe('Паркинг 4');
+	});
+	it('добавен по-късно вход стои при своя блок', () => {
+		const e = (id: string, buildingId: string) => ({ id, buildingId, name: id });
+		const book = { buildings: [{ id: '1', name: 'Първи' }, { id: '2', name: 'Втори' }], entrances: [e('А', '1'), e('Б', '2'), e('В', '1')] };
+		expect(entrancesOf(book).map((x) => x.id)).toEqual(['А', 'В', 'Б']);
 	});
 	it('инициалите са от първото и последното име', () => {
 		expect(['Мария Петрова', 'иван иванов стоянов', 'Техник', 'ani@example.com', '', '  7 '].map(initials)).toEqual(['МП', 'ИС', 'Т', 'A', '·', '·']);

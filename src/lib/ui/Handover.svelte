@@ -50,7 +50,7 @@
 		saved = stay = admin = false;
 		from = session.me?.name ?? '';
 		date = today;
-		counted = money.map((m) => (m.book / 100).toLocaleString('bg-BG', { minimumFractionDigits: 2, useGrouping: false }));
+		counted = money.map((m) => (m.counted / 100).toLocaleString('bg-BG', { minimumFractionDigits: 2, useGrouping: false }));
 		items = [];
 		open = true;
 	}
@@ -162,6 +162,7 @@
 			{#each money as m, i (m.holder)}
 				<div class="cash"><span><strong>{m.name}</strong><br /><span class="muted small">{h.byBook}: {formatEur(m.book)}</span></span><label class="field">{h.counted}<input inputmode="decimal" bind:value={counted[i]} required /></label></div>
 			{/each}
+			{#each money.filter((m) => m.book < 0) as m (m.holder)}<p class="notice warn">{h.minus(m.name, formatEur(-m.book))}</p>{/each}
 			{#if off !== null}<p class={['notice', off !== 0 && 'warn']} role="status">{off === 0 ? h.even : h.gap(formatEur(Math.abs(off)), off > 0)}</p>{/if}
 			<h3>{h.items}</h3>
 			<div class="checks">{#each h.ready.filter((x) => SERVER || !x.startsWith('Поща')) as x (x)}<label class="check"><input type="checkbox" value={x} bind:group={items} /> {x}</label>{/each}</div>

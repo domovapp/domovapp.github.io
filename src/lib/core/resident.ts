@@ -182,3 +182,9 @@ export function residentView(book: Book, unitIds: string[], today: string, owned
 		...(holdersOf(book.settings).filter((h) => !h.bank).length > 1 ? { cashier: true } : {})
 	};
 }
+
+/** На кой имейл отива поканата за имота: неговият, а за гараж без имейл — този от другите имоти на собственика (RG-175). */
+export function inviteTo(units: Unit[], u: Unit, email: (x: Unit) => string | undefined): string {
+	const of = (x: Unit) => email(x)?.trim().toLowerCase() ?? '';
+	return of(u) || ((u.owner && units.filter((x) => x.owner === u.owner).map(of).find(Boolean)) || '');
+}

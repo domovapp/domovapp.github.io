@@ -3,7 +3,7 @@
 	import { flat, levels } from '../core/floors.ts';
 	import type { Book, Unit } from '../core/types.ts';
 	import { t } from '../texts/index.ts';
-	import { entranceName, STATUS_SIGN, STATUS_TEXT, unitName } from './labels.ts';
+	import { entranceName, entrancesOf, STATUS_SIGN, STATUS_TEXT, unitName } from './labels.ts';
 
 	interface Props {
 		book: Book;
@@ -23,7 +23,7 @@
 	let { book, accounts, selected = null, filter = 'all', entrance = 'all', onselect, marked, plain = false, unknown }: Props = $props();
 
 	const blocks = $derived(
-		book.entrances.filter((e) => entrance === 'all' || e.id === entrance).map((e) => {
+		entrancesOf(book).filter((e) => entrance === 'all' || e.id === entrance).map((e) => {
 			const units = book.units.filter((u) => u.entranceId === e.id);
 			const building = book.buildings.find((b) => b.id === e.buildingId);
 			return {

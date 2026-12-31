@@ -157,7 +157,6 @@ with sync_playwright() as p:
     a.get_by_label('Освободен от всички вноски').check()
     a.get_by_label('Причина и основание').fill('Ремонт на имота')
     a.get_by_label('До края на (по желание)').fill('2026-12')
-    a.get_by_text('Контакт (по желание)').click()
     a.get_by_label('Име', exact=True).fill('')
     a.get_by_label('Телефон', exact=True).fill('')
     a.get_by_label('Имейл', exact=True).fill('')
@@ -165,7 +164,7 @@ with sync_playwright() as p:
     a.get_by_role('button', name='Запази').click()
     a.wait_for_timeout(300)
     s = a.evaluate(DB)
-    ok('RG-39: освобождаване от–до', s['last'] == 'Ап. 2: освободен: Ремонт на имота до декември 2026 г., от ноември 2026 г.', s['last'])
+    ok('RG-39: освобождаване от–до', s['last'] == 'Ап. 2: освободен: Ремонт на имота до декември 2026 г., от ноември 2026 г.; сменен контакт', s['last'])
     ok('RG-41: изтритият контакт изчезва', len(s['people']) == 13 and 'Образцова' not in str(s))
 
     # RG-40: неплатена сметка

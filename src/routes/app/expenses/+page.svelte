@@ -19,7 +19,7 @@
 	import FixForm from '#lib/ui/FixForm.svelte';
 	import { askText } from '#lib/ui/ask.ts';
 	import { role } from '#lib/store/role.svelte.ts';
-	import { dateBg, entranceName, floorsText, KIND, kindsIn, low, METHOD, todayIso, unitName } from '#lib/ui/labels.ts';
+	import { dateBg, entranceName, entrancesOf, floorsText, KIND, kindsIn, low, METHOD, todayIso, unitName } from '#lib/ui/labels.ts';
 
 	const book = $derived(store.book!);
 	let month = $state(monthOf(new Date()));
@@ -96,7 +96,7 @@
 		{ key: 'all', label: 'Цялата етажна собственост', scope: { level: 'all' } as Scope },
 		...(book.buildings.length > 1 ? book.buildings.map((b) => ({ key: `b:${b.id}`, label: `Сграда ${b.name}`, scope: { level: 'building', id: b.id } as Scope })) : []),
 		...(book.entrances.length > 1
-			? book.entrances.map((e) => ({ key: `e:${e.id}`, label: `${book.buildings.find((b) => b.id === e.buildingId)?.name ?? ''}, ${entranceName(e)}`, scope: { level: 'entrance', id: e.id } as Scope }))
+			? entrancesOf(book).map((e) => ({ key: `e:${e.id}`, label: `${book.buildings.find((b) => b.id === e.buildingId)?.name ?? ''}, ${entranceName(e)}`, scope: { level: 'entrance', id: e.id } as Scope }))
 			: [])
 	]);
 	const scopeLabel = (sc: Scope) => scopes.find((x) => JSON.stringify(x.scope) === JSON.stringify(sc))?.label ?? '';

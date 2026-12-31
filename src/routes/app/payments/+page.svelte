@@ -10,7 +10,7 @@
 	import { role } from '#lib/store/role.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import FixForm from '#lib/ui/FixForm.svelte';
-	import { cap, dateBg, entranceName, eurInput, low, todayIso, unitDoc, unitLabel, unitName } from '#lib/ui/labels.ts';
+	import { cap, dateBg, entranceName, entrancesOf, eurInput, low, todayIso, unitDoc, unitLabel, unitName } from '#lib/ui/labels.ts';
 	import Receipt from '#lib/ui/Receipt.svelte';
 	import { askText } from '#lib/ui/ask.ts';
 
@@ -207,7 +207,7 @@
 						<label class="field">Имот
 							<select bind:value={l.unitId}>
 								<option value="" disabled>Изберете имот</option>
-								{#each book.entrances as en (en.id)}
+								{#each entrancesOf(book) as en (en.id)}
 									<optgroup label={book.entrances.length > 1 ? cap(entranceName(en)) : 'Имоти'}>
 										{#each book.units.filter((u) => u.entranceId === en.id) as u (u.id)}
 											<option value={u.id}>{unitName(u)}{u.contact?.name ? `, ${u.contact.name}` : ''} ({formatEur(s.accounts.get(u.id)?.balance ?? 0, { sign: true })})</option>

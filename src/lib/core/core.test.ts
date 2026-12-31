@@ -412,3 +412,30 @@ describe('демо данни', () => {
 		expect(monthRange('2026-10', '2026-12')).toHaveLength(3);
 	});
 });
+
+describe('имоти: еднакви номера и изтриване (RG-174)', () => {
+	const b = tiny();
+	const one = b.units[0];
+	it('втори имот със същия вид и номер във входа не минава', () => {
+		expect(check(b, { t: 'put', c: 'units', r: { ...newUnit(one.entranceId, ` ${one.number} `, 5) } })).toBe(`В този вход вече има ап. ${one.number}.`);
+		expect(check(b, { t: 'put', c: 'units', r: { ...b.units[1], number: one.number } })).toContain('вече има');
+	});
+	it('друг вид, друг вход и поправка на самия имот минават', () => {
+		expect(check(b, { t: 'put', c: 'units', r: newUnit(one.entranceId, one.number, 0, 'garage') })).toBeNull();
+		expect(check(b, { t: 'put', c: 'units', r: newUnit('друг', one.number, 1) })).toBeNull();
+		expect(check(b, { t: 'put', c: 'units', r: { ...one, floor: 3 } })).toBeNull();
+	});
+	it('стара книга с два еднакви имота може да се поправя', () => {
+		const twin = { ...newUnit(one.entranceId, one.number, 1), id: 'близнак' };
+		const old = { ...b, units: [...b.units, twin] };
+		expect(check(old, { t: 'put', c: 'units', r: { ...twin, residents: 4 } })).toBeNull();
+		expect(check(old, { t: 'put', c: 'units', r: { ...twin, number: '77' } })).toBeNull();
+	});
+	it('имот, чийто съсед е платил сметка, не се изтрива', () => {
+		const x = (paid: Expense['paid']): Expense => ({ id: 'x', month: '2026-12', categoryId: b.categories[0].id, amount: 500, scope: { level: 'all' }, paid });
+		const del: Op = { t: 'del', c: 'units', id: one.id, reason: 'грешка' };
+		expect(check(b, del)).toBeNull();
+		for (const paid of [{ from: 'unit', unitId: one.id }, { from: 'cash', refundTo: one.id }] as const) expect(check({ ...b, expenses: [x(paid)] }, del)).toContain('платил сметка');
+		expect(check({ ...b, expenses: [x({ from: 'cash', refundTo: b.units[1].id })] }, del)).toBeNull();
+	});
+});

@@ -10,7 +10,7 @@ import { check, isClosed, newId, type Op } from '../src/lib/core/ops.ts';
 import { heldOn, itemResult, phase } from '../src/lib/core/assembly.ts';
 import { pollState, tally, voteId } from '../src/lib/core/polls.ts';
 import { monthReport, statements } from '../src/lib/core/report.ts';
-import { residentView, type AskData, type ResidentView } from '../src/lib/core/resident.ts';
+import { inviteTo, residentView, type AskData, type ResidentView } from '../src/lib/core/resident.ts';
 import type { Assembly, Book, Choice, Doc, Issue, Poll, Post, Ruling, Unit } from '../src/lib/core/types.ts';
 import { ics, type CalEvent } from '../src/lib/core/calendar.ts';
 import { summaryTable } from '../src/lib/core/table.ts';
@@ -294,6 +294,11 @@ export function residents(k: Kit) {
 		asks: store.asksBy(id, m.user.id).filter((a) => m.units.includes(a.unit)).map(askOf)
 	});
 	const askOf = (a: AskRow & { name?: string }) => ({ id: a.id, unit: a.unit, data: JSON.parse(a.data) as AskData, state: a.state, at: a.at, ...(a.reason ? { reason: a.reason } : {}), ...(a.name ? { name: a.name } : {}) });
+	/** Исканията, които чакат. Книга от стар архив може да няма имота, за който е искането. */
+	const waiting = (id: string) => {
+		const units = new Set(k.bookNow(id).book.units.map((u) => u.id));
+		return store.waiting(id).filter((a) => units.has(a.unit)).map(askOf);
+	};
 	/** Домоуправителите на книгата, чийто достъп важи. */
 	const managers = (id: string) => store.members(id).filter((x) => x.role === 'manager' && !x.until && (!x.expires || x.expires >= todayIso())).map((x) => x.user);
 	/** Каквото съседът иска да се смени: само различното от записаното и само в разумни граници (RG-135). */
@@ -639,7 +644,7 @@ export function residents(k: Kit) {
 		'GET books/:id/asevent': (c, id) => eventOf(c, residentView(full(id), asked(c, id).units, todayIso())),
 		'GET books/:id/asks': (c, id) => {
 			k.access(c, id);
-			return store.waiting(id).map(askOf);
+			return waiting(id);
 		},
 		'POST books/:id/ask': (c, id) => {
 			const { user } = k.access(c, id, true);
@@ -664,7 +669,7 @@ export function residents(k: Kit) {
 			store.decideAsk(a.id, ok, JSON.stringify({ ...state, ...(phone ? { phone: '•' } : {}), ...(email ? { email: '•' } : {}) }), reason);
 			k.note(c, 'role', say.log.askDone(label, ok), id);
 			send(id, { title: ok ? say.letter.askYes : say.letter.askNo, body: reason ?? label, mail: reason ?? label, button: say.letter.open, path: '/home', tag: `ask-${a.id}` }, [a.user]);
-			return store.waiting(id).map(askOf);
+			return waiting(id);
 		},
 		'POST home/:id/vote': (c, id) => {
 			const m = mine(c, id);
@@ -743,10 +748,10 @@ export function residents(k: Kit) {
 			const have = new Set(store.residents(id).filter((r) => r.active).map((r) => `${r.unit}|${r.email}`));
 			const by = new Map<string, { units: string[]; name: string }>();
 			for (const u of book.units) {
-				const p = people[u.id];
-				const email = p?.email?.trim().toLowerCase() ?? '';
+				const email = inviteTo(book.units, u, (x) => people[x.id]?.email);
 				if (!isEmail(email) || (only && !only.has(u.id)) || have.has(`${u.id}|${email}`)) continue;
-				const g = by.get(email) ?? { units: [], name: p?.name ?? '' };
+				const g = by.get(email) ?? { units: [], name: '' };
+				g.name ||= people[u.id]?.name ?? '';
 				g.units.push(u.id);
 				by.set(email, g);
 			}
@@ -852,6 +857,7 @@ export function residents(k: Kit) {
 		},
 		mailWorks: () => !!mailSettings() && !!home(),
 		announce,
+		waiting,
 		write,
 		newManager,
 		flush,

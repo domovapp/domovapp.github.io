@@ -4,12 +4,12 @@
 	import { formatEur } from '#lib/core/money.ts';
 	import { monthLabel, monthOf } from '#lib/core/months.ts';
 	import { holderOrFirst, holdersOf, isLocked, newId, type Op } from '#lib/core/ops.ts';
-	import { unitAt } from '#lib/core/timeline.ts';
+	import { defaultFrom, firstOpenMonth, unitAt } from '#lib/core/timeline.ts';
 	import type { OwnerChange, Unit } from '#lib/core/types.ts';
 	import { store } from '#lib/store/book.svelte.ts';
 	import { SERVER } from '#lib/store/remote.ts';
 	import Access from '#lib/ui/Access.svelte';
-	import ContactForm from '#lib/ui/ContactForm.svelte';
+	import UnitForm from '#lib/ui/UnitForm.svelte';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
 	import { payOn } from '#lib/core/bank.ts';
 	import { t } from '#lib/texts/index.ts';
@@ -33,8 +33,11 @@
 
 	// Имоти на същия собственик (RG-33)
 	const label = (u: Unit) => unitLabel(book, u);
-	/** Поправя се контактът на този имот (RG-171). */
+	/** Поправя се този имот (RG-171). */
 	let fixing = $state<string | null>(null);
+	const first = $derived(firstOpenMonth(book));
+	// svelte-ignore state_referenced_locally
+	let from = $state(defaultFrom(store.book!, monthOf(new Date())));
 	let fixed = $state('');
 	const same = $derived(unit?.owner ? book.units.filter((u) => u.owner === unit.owner && u.id !== unit.id) : []);
 	const free = $derived(book.units.filter((u) => u.id !== unit?.id && !same.some((x) => x.id === u.id)));
@@ -127,12 +130,17 @@
 <svelte:head><title>{unit ? unitName(unit) : 'Имот'} — Domovapp</title></svelte:head>
 
 {#if unit}
+	{#if fixing === unit.id && store.canEdit}
+		<section class="card stack edit">
+			{#if first !== from || first !== book.settings.startMonth}<label class="field when">{t.unit.since}<input class="inp" type="month" bind:value={() => from, (v) => (from = v && v >= first ? v : first)} min={first} /></label>{/if}
+			{#key unit.id + from}<UnitForm {book} {unit} {from} run={(items) => store.run(items)} done={(m) => ((fixed = t.unit.saved(m)), (fixing = null))} cancel={() => (fixing = null)} />{/key}
+		</section>
+	{/if}
 	<div class="grid">
 		<section class="card"><AccountPanel {book} account={s.accounts.get(unit.id)!} charges={s.charges} unitId={unit.id} /></section>
 		<section class="card stack">
 			<div class="spread"><h2>Данни</h2>{#if store.canEdit && fixing !== unit.id}<button class="btn small act" aria-label="{t.unit.edit}: {t.unit.editHint}" onclick={() => ((fixing = unit.id), (fixed = ''))}>{t.unit.edit}</button>{/if}</div>
 			{#if fixed}<p class="notice" role="status">{fixed}</p>{/if}
-			{#if fixing === unit.id}{#key unit.id}<ContactForm {book} {unit} run={(items) => store.run(items)} done={(m) => ((fixed = m), (fixing = null))} cancel={() => (fixing = null)} />{/key}{/if}
 			<dl>
 				<dt>Вход</dt><dd>{entrance?.name}</dd>
 				<dt>Вид</dt><dd>{KIND[unit.kind]}, етаж {unit.floor}</dd>
@@ -153,7 +161,6 @@
 			<div class="row">
 				<a class="btn primary act" href="{resolve('/app/payments')}?unit={unit.id}">+ Плащане</a>
 				<a class="btn" href="{resolve('/app/report')}?unit={unit.id}">Извлечение</a>
-				{#if store.canEdit}<a class="btn" href="{resolve('/app/units')}?edit={unit.id}">{t.unit.rest}</a>{/if}
 				<a class="btn" href={resolve('/app/units')}>Към имотите</a>
 			</div>
 		</section>
@@ -247,6 +254,12 @@
 	}
 	.mt {
 		margin-top: 16px;
+	}
+	.edit {
+		margin-bottom: 16px;
+	}
+	.when {
+		max-width: 320px;
 	}
 	.mail {
 		overflow-wrap: anywhere;

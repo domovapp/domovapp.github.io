@@ -17,6 +17,12 @@ export const unitName = (u: Pick<Unit, 'kind' | 'number'>): string => (/^(\p{L}{
 /** „вх. А“. */
 export const entranceName = (e: Pick<Entrance, 'name'> | undefined): string => (!e ? '' : /^вх/iu.test(e.name) ? low(e.name) : `вх. ${e.name}`);
 
+/** Входовете, подредени по сгради: добавен по-късно вход стои до другите в своя блок. */
+export const entrancesOf = (book: Pick<Book, 'buildings' | 'entrances'>): Entrance[] => {
+	const at = (e: Entrance) => book.buildings.findIndex((b) => b.id === e.buildingId);
+	return [...book.entrances].sort((a, b) => at(a) - at(b));
+};
+
 /** „Ап. 5“ или „Ап. 5 (вх. А)“, когато входовете са повече от един. */
 export const unitLabel = (book: Pick<Book, 'entrances'>, u: Unit): string => `${unitName(u)}${book.entrances.length > 1 ? ` (${entranceName(book.entrances.find((e) => e.id === u.entranceId))})` : ''}`;
 /** За документ: „Апартамент 5“. */

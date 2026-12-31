@@ -240,6 +240,26 @@ describe('вход на съседа (RG-77)', () => {
 		await b.post('me/notice');
 		expect((await a.post('books/es-1/invites')).body).toEqual({ sent: 1 });
 	});
+	it('поканата по имейл е и за гаража на собственика, който няма свой имейл (RG-175)', async () => {
+		const a = await manager();
+		await a.post('books/es-1/invites');
+		await app.settle();
+		const l = inbox.find((x) => x.to === 'parvi@example.com')!;
+		expect(l.text).toMatch(/ап\. 1, гараж Г1/);
+		const b = browser();
+		await b.post('enter', { token: linkIn(l) });
+		expect((await b.get('home/es-1')).body.book.units.map((u: { number: string }) => u.number)).toEqual(['1', 'Г1']);
+	});
+	it('изтрит имот: достъпът на съседа и искането му спират (RG-174)', async () => {
+		const a = await manager(false);
+		const b = await neighbour(a, '4', '0888444444');
+		expect((await b.post('home/es-1/details', { unit: unit('4'), residents: 3 })).status).toBe(200);
+		expect((await a.get('books/es-1/asks')).body).toHaveLength(1);
+		expect((await ops(a, { t: 'del', c: 'units', id: unit('4'), reason: 'грешка' })).status).toBe(200);
+		expect((await a.get('books/es-1/asks')).body).toEqual([]);
+		expect((await a.get('books/es-1/residents')).body.list).toEqual([]);
+		expect((await b.get('home/es-1')).status).toBe(404);
+	});
 	it('връзка по имейл: отговорът не издава кой има профил и има граница', async () => {
 		const a = await manager();
 		await a.post('books/es-1/invites');
@@ -779,6 +799,8 @@ describe('месечен отчет до съседите (RG-102)', () => {
 		await app.settle();
 		const b = browser();
 		await b.post('enter', { token: linkIn(inbox.find((x) => x.to === 'vtori@example.com')!) });
+		const garage = (await a.get('books/es-1/residents')).body.list.find((r: { unit: string }) => r.unit === unit('Г1'));
+		await a.post('books/es-1/unresident', { resident: garage.id });
 		const cat = replay(entries)!.categories.find((c) => c.method === 'equal')!;
 		await ops(
 			a,
@@ -796,7 +818,7 @@ describe('месечен отчет до съседите (RG-102)', () => {
 		// Пет имота поравно: 10,00 € на имот; платени са 7,00 €.
 		for (const line of ['Вашата сметка, ап. 2', 'Платено: 7,00', `${cat.name}: 10,00 € от 50,00 €`, 'дължите 3,00', 'Сметки за месеца: 50,00', 'В касата: 57,00']) expect(mail.text.replace(/\u00a0/g, ' ')).toContain(line);
 		expect(mail.text).not.toMatch(/Първи|Втори|Иван|ап\. 1/);
-		// Поканен е само за апартамента: гаражът на същия собственик не влиза в писмото.
+		// Достъпът му до гаража е спрян: гаражът на същия собственик не влиза в писмото.
 		expect(inbox.find((x) => x.to === 'parvi@example.com')!.text.replace(/\u00a0/g, ' ')).toContain('дължите 10,00');
 
 		inbox = [];

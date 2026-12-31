@@ -417,7 +417,7 @@ export function createApp(o: Options) {
 			const waits = (id: string, role: string) => {
 				if (role === 'auditor') return 0;
 				try {
-					return total(todos(bookNow(id).book, todayIso(), { asks: store.waiting(id).length, bills: store.bills(id).length, handover: passView(id, u)?.me === 'to' }));
+					return total(todos(bookNow(id).book, todayIso(), { asks: social.waiting(id).length, bills: store.bills(id).length, handover: passView(id, u)?.me === 'to' }));
 				} catch {
 					return 0;
 				}
@@ -465,7 +465,7 @@ export function createApp(o: Options) {
 		/** Колко неща чакат домоуправителя: за значките в менюто (RG-162). */
 		'GET books/:id/waiting': (c, id) => {
 			access(c, id);
-			return { asks: store.waiting(id).length, bills: store.bills(id).length };
+			return { asks: social.waiting(id).length, bills: store.bills(id).length };
 		},
 		/** Опити за вход в моя профил от място, от което аз не съм влизал (RG-163). */
 		'GET alerts': (c) => {
@@ -519,7 +519,7 @@ export function createApp(o: Options) {
 					if (op.t === 'put' && op.c === 'ownerChanges' && !start.ownerChanges.some((o) => o.id === op.r.id)) {
 						const unit = (op.r as OwnerChange).unitId;
 						if (store.freeUnit(id, unit)) note(c, 'role', say.log.sold(unitLabels(book, [unit])), id, admin);
-					}
+					} else if (op.t === 'del' && op.c === 'units' && store.freeUnit(id, op.id)) note(c, 'role', say.log.unitGone(unitLabels(start, [op.id])), id, admin);
 			});
 			cache.set(id, { rev: row.rev + 1, book, n: n + added.length });
 			social.announce(id, start, book, added.map((e) => e.op));

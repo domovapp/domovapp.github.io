@@ -28,6 +28,7 @@
 	import { ALL } from '#lib/ui/launch.ts';
 	import { themeName } from '#lib/ui/theme.ts';
 	import { low, COLLECT, dateBg, eurInput, FUND, fundHistory, kindsIn, MONTH_NAMES, sharesHistory, sharesText } from '#lib/ui/labels.ts';
+	import { askText } from '#lib/ui/ask.ts';
 
 	const book = $derived(store.book!);
 	let name = $state(store.book!.settings.name);
@@ -174,7 +175,7 @@
 
 	async function remove() {
 		if (!store.rec) return;
-		const typed = prompt(t.place.removeAsk(book.settings.name));
+		const typed = await askText(t.place.removeAsk(book.settings.name));
 		if (typed?.trim().toUpperCase() !== 'ИЗТРИЙ') return;
 		await archive.stop(store.rec.id);
 		try {

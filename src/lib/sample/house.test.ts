@@ -9,7 +9,7 @@ import { demoHouse, FILES, SEATS } from './house.ts';
 describe('входът в демото (RG-168)', () => {
 	const count = (day: string) => {
 		const book = replay(demoHouse(day))!;
-		const s = summarize(book);
+		const s = summarize(book, new Date(`${day}T12:00:00`));
 		return { book, s, of: (no: string) => s.accounts.get(book.units.find((u) => u.number === no)!.id)! };
 	};
 	it('е сградата, която собственикът описа: 20 апартамента, 2 магазина, 10 гаража, 10 паркоместа и 20 мазета', () => {

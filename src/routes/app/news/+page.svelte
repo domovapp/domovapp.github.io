@@ -17,6 +17,7 @@
 	import { printNode } from '#lib/ui/print.ts';
 	import CalendarAdd from '#lib/ui/CalendarAdd.svelte';
 	import ShareButtons from '#lib/ui/ShareButtons.svelte';
+	import { askText } from '#lib/ui/ask.ts';
 
 	const n = t.news;
 	const book = $derived(store.book!);
@@ -89,8 +90,8 @@
 	}
 
 	const delPost = (p: Post) => confirm(n.removeAsk) && run({ t: 'del', c: 'posts', id: p.id }, n.log.postGone(p.title));
-	function stop(p: Poll) {
-		const reason = prompt(n.stopAsk)?.trim();
+	async function stop(p: Poll) {
+		const reason = (await askText(n.stopAsk))?.trim();
 		if (reason) run({ t: 'put', c: 'polls', r: { ...($state.snapshot(p) as Poll), stopped: { at: today, reason } } }, n.log.stopped(p.title, reason));
 	}
 	let longer = $state('');
@@ -99,8 +100,8 @@
 		e.preventDefault();
 		if (await run({ t: 'put', c: 'polls', r: { ...($state.snapshot(p) as Poll), until: longer } }, n.log.extended(p.title, dateBg(longer)))) moving = '';
 	}
-	function delRuling(r: Ruling) {
-		const reason = prompt(n.removeRuling)?.trim();
+	async function delRuling(r: Ruling) {
+		const reason = (await askText(n.removeRuling))?.trim();
 		if (reason) run({ t: 'del', c: 'rulings', id: r.id, reason }, n.log.rulingGone(r.no, reason));
 	}
 

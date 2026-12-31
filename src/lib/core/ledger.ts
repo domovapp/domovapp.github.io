@@ -157,20 +157,20 @@ export function chargesForMonth(book: Book, month: Month, withFund = true): Char
 	return out;
 }
 
-/** До кой месец се смята: текущият или последният с разход, който е по-късен. */
+/** Последният месец, за който има какво да се покаже: текущият, а преди началото — първият. */
 export function lastMonth(book: Book, today: Date = new Date()): Month {
-	const latest = book.expenses.reduce((m, e) => (e.month > m ? e.month : m), monthOf(today));
-	return latest < book.settings.startMonth ? book.settings.startMonth : latest;
+	const now = monthOf(today);
+	return now < book.settings.startMonth ? book.settings.startMonth : now;
 }
 
-/** Всички дялове до месец upTo. Фондът се начислява само до fundUpTo. */
-export function allCharges(book: Book, upTo: Month, fundUpTo: Month = upTo): Charge[] {
-	return monthRange(book.settings.startMonth, upTo).flatMap((m) => chargesForMonth(book, m, m <= fundUpTo));
+/** Всички дялове до месец upTo. */
+export function allCharges(book: Book, upTo: Month): Charge[] {
+	return monthRange(book.settings.startMonth, upTo).flatMap((m) => chargesForMonth(book, m));
 }
 
-/** Дяловете към днес. За месец, който не е започнал, фондът не се начислява (RG-36). */
+/** Дяловете към днес. За месец, който не е започнал, не се начислява нищо: нито фонд (RG-36), нито платена предварително сметка (RG-169). */
 export function chargesNow(book: Book, today: Date = new Date()): Charge[] {
-	return allCharges(book, lastMonth(book, today), monthOf(today));
+	return allCharges(book, monthOf(today));
 }
 
 export type Status = 'paid' | 'owes' | 'exempt';
@@ -460,7 +460,7 @@ export function fundState(book: Book, byUnit: Map<string, Account> = accounts(bo
 	return { opening, charged, collected, missing, other, spent, inHand: opening + collected + other - spent };
 }
 
-/** Чии са парите в касата (RG-52). Сборът е точно касата: ahead − owes + fund + former + waiting + common. */
+/** Чии са парите в касата (RG-52). Сборът е точно касата: ahead − owes + fund + former + waiting − prepaid + common. */
 export interface CashOwners {
 	/** Платено напред от имотите. */
 	ahead: Cents;
@@ -472,11 +472,14 @@ export interface CashOwners {
 	former: Cents;
 	/** За сметки, които са разделени, но още не са платени. */
 	waiting: Cents;
+	/** Вече платено за месеци, които не са започнали: ще се раздели между имотите тогава (RG-169). */
+	prepaid: Cents;
 	/** Общи пари: от началото и други приходи, минус поетото от касата. */
 	common: Cents;
 }
 
-export function cashOwners(book: Book, byUnit: Map<string, Account>): CashOwners {
+/** upTo: до кой месец са дяловете в byUnit. */
+export function cashOwners(book: Book, byUnit: Map<string, Account>, upTo: Month = monthOf(new Date())): CashOwners {
 	let ahead = 0;
 	let owes = 0;
 	for (const a of byUnit.values()) {
@@ -486,8 +489,10 @@ export function cashOwners(book: Book, byUnit: Map<string, Account>): CashOwners
 	const f = fundState(book, byUnit);
 	const fund = f.opening + f.charged + f.other - f.spent;
 	const former = formerAccounts(book).reduce((s, x) => s + x.balance, 0);
-	const waiting = book.expenses.reduce((s, e) => s + (e.unpaid && e.paid.from !== 'fund' ? e.amount : 0), 0);
-	return { ahead, owes, fund, former, waiting, common: cashOnHand(book) - ahead + owes - fund - former - waiting };
+	const split = book.expenses.filter((e) => e.paid.from !== 'fund');
+	const waiting = split.reduce((s, e) => s + (e.unpaid && e.month <= upTo ? e.amount : 0), 0);
+	const prepaid = split.reduce((s, e) => s + (!e.unpaid && e.month > upTo ? e.amount : 0), 0);
+	return { ahead, owes, fund, former, waiting, prepaid, common: cashOnHand(book) - ahead + owes - fund - former - waiting + prepaid };
 }
 
 /** Ред от плащане: имот, сума, само за фонда или не. */
@@ -526,6 +531,13 @@ export function splitForOwner(book: Book, byUnit: Map<string, Account>, unitId: 
 
 /** Сметки, които още не са платени (RG-40). */
 export const unpaidExpenses = (book: Book): Expense[] => book.expenses.filter((e) => e.unpaid);
+
+/** Записите на една сметка: един, а когато е за няколко месеца — по един за всеки (RG-169). */
+export const partsOf = (book: Book, e: Expense): Expense[] => (e.span ? book.expenses.filter((x) => x.span?.id === e.span!.id).sort((a, b) => a.month.localeCompare(b.month)) : [e]);
+/** По един запис за всяка сметка: за няколко месеца се взима първият. */
+export const wholeBills = (list: Expense[]): Expense[] => list.filter((e, i) => !e.span || list.findIndex((x) => x.span?.id === e.span!.id) === i);
+/** Цялата сума на сметката. */
+export const billTotal = (e: Expense): Cents => e.span?.total ?? e.amount;
 
 export function expensesByMonth(book: Book): Map<Month, Cents> {
 	const out = new Map<Month, Cents>();
@@ -580,9 +592,9 @@ export function checks(book: Book, month?: Month, today: Date = new Date()): Iss
 	return issues;
 }
 
-export function summarize(book: Book) {
-	const charges = chargesNow(book);
-	const byUnit = accounts(book, charges);
+export function summarize(book: Book, today: Date = new Date()) {
+	const charges = chargesNow(book, today);
+	const byUnit = accounts(book, charges, today);
 	const list = [...byUnit.values()];
 	const owing = list.filter((a) => a.status === 'owes');
 	const owners = ownerAccounts(book, byUnit);
@@ -591,11 +603,11 @@ export function summarize(book: Book) {
 		accounts: byUnit,
 		cash: cashOnHand(book),
 		/** Поето от касата тази година (RG-45). */
-		cashShare: cashShare(charges.filter((c) => c.month.startsWith(String(new Date().getFullYear())))),
+		cashShare: cashShare(charges.filter((c) => c.month.startsWith(String(today.getFullYear())))),
 		cashByHolder: cashByHolder(book),
-		share: paidShare(book, byUnit),
+		share: paidShare(book, byUnit, today),
 		former: formerAccounts(book),
-		whose: cashOwners(book, byUnit),
+		whose: cashOwners(book, byUnit, monthOf(today)),
 		fund: fundState(book, byUnit),
 		owners,
 		owingCount: owing.length,

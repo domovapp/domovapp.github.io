@@ -9,6 +9,7 @@
 	import { api } from '../store/remote.ts';
 	import { t } from '../texts/index.ts';
 	import { dateBg, todayIso, unitLabel } from './labels.ts';
+	import { askText } from './ask.ts';
 
 	/** Исканията на съседите за промяна на данните (RG-135): какво е било и какво става. */
 	let { book, id, canEdit }: { book: Book; id: string; canEdit: boolean } = $props();
@@ -37,7 +38,7 @@
 	async function decide(a: Ask, ok: boolean) {
 		let reason = '';
 		if (!ok) {
-			const x = prompt(f.askWhy);
+			const x = await askText(f.askWhy);
 			if (x === null) return;
 			reason = x.trim();
 		}

@@ -15,6 +15,7 @@
 	import PayInfo from '#lib/ui/PayInfo.svelte';
 	import OwnerPanel from '#lib/ui/OwnerPanel.svelte';
 	import { dateBg, KIND, low, OCCUPANCY, todayIso, unitHistory, unitLabel, unitName } from '#lib/ui/labels.ts';
+	import { askText } from '#lib/ui/ask.ts';
 
 	const book = $derived(store.book!);
 	const s = $derived(store.sum!);
@@ -87,11 +88,11 @@
 
 	async function settle(o: OwnerChange) {
 		if (!unit) return;
-		const date = prompt(o.balance < 0 ? `Бившият собственик плаща ${formatEur(-o.balance)}. Дата (ГГГГ-ММ-ДД):` : `Връщате ${formatEur(o.balance)} на бившия собственик. Дата (ГГГГ-ММ-ДД):`, todayIso());
+		const date = await askText(o.balance < 0 ? `Бившият собственик плаща ${formatEur(-o.balance)}. Дата (ГГГГ-ММ-ДД):` : `Връщате ${formatEur(o.balance)} на бившия собственик. Дата (ГГГГ-ММ-ДД):`, todayIso());
 		if (!date) return;
 		let holder: string | undefined;
 		if (holders.length > 1) {
-			const pick = prompt(`При кого ${o.balance < 0 ? 'влизат' : 'са били'} парите? ${holders.map((h, i) => `${i + 1} — ${h.name}`).join(', ')}`, '1');
+			const pick = await askText(`При кого ${o.balance < 0 ? 'влизат' : 'са били'} парите? ${holders.map((h, i) => `${i + 1} — ${h.name}`).join(', ')}`, '1');
 			holder = holders[Number(pick) - 1]?.id;
 			if (!holder) return;
 		}
@@ -112,7 +113,7 @@
 
 	async function removeChange(o: OwnerChange) {
 		if (!unit) return;
-		const reason = prompt('Защо изтривате тази смяна на собственика?');
+		const reason = await askText('Защо изтривате тази смяна на собственика?');
 		if (!reason) return;
 		const res = await store.run([{ op: { t: 'del', c: 'ownerChanges', id: o.id, reason }, text: `Изтрита смяна на собственика на ${low(unitName(unit))} (${reason})` }]);
 		if (res) err = res;

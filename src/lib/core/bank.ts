@@ -46,7 +46,7 @@ export interface Context {
 	charges: Charge[];
 	today: string;
 }
-export const context = (book: Book, today = todayIso()): Context => ({ charges: chargesNow(book), today });
+export const context = (book: Book, today = todayIso()): Context => ({ charges: chargesNow(book, new Date(`${today}T12:00:00`)), today });
 
 /** Сумите, които този имот има причина да плати точно сега. */
 function expected(book: Book, byUnit: Map<string, Account>, unitId: string, x: Context): Set<Cents> {
@@ -128,7 +128,7 @@ export function suggest(book: Book, m: Movement, x: Context, byUnit = accounts(b
 }
 
 function suggestOut(book: Book, m: Movement, text: string): Suggestion {
-	const bills = unpaidExpenses(book).filter((e) => e.amount === -m.amount);
+	const bills = unpaidExpenses(book).filter((e) => !e.span && e.amount === -m.amount);
 	if (bills.length === 1) return { why: 'bill', decision: { as: 'bill', expenseId: bills[0].id } };
 	const all = `${m.name ?? ''} ${text}`;
 	if (/тегл|банкомат|atm|withdraw/i.test(all)) return { why: 'cash', decision: { as: 'transfer', holder: cashHolders(book)[0]?.id ?? '' } };

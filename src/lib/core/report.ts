@@ -3,8 +3,8 @@
  * всеки имот (RG-53). Всичко се смята от книгата, каквато е била в края на месеца.
  */
 import { accounts, allCharges, cashOnHand, chargesForMonth, fundIsSeparate, fundState, hasFund, inScope, type Account } from './ledger.ts';
-import type { Cents } from './money.ts';
-import { addMonths, lastDayOf, monthOf } from './months.ts';
+import { formatEur, type Cents } from './money.ts';
+import { addMonths, lastDayOf, monthOf, monthRange, monthsText } from './months.ts';
 import { isClosed } from './ops.ts';
 import { fundAt } from './timeline.ts';
 import type { Book, Category, Expense, IncomeKind, Month, Payment, ReportGroup, Unit } from './types.ts';
@@ -137,12 +137,15 @@ export interface MonthReport {
 const sum = (list: Array<{ amount: Cents }>) => list.reduce((s, x) => s + x.amount, 0);
 const inMonth = (iso: string | null, m: Month) => !!iso && monthOf(iso) === m;
 
+/** „част от 60,00 € за януари–март 2027 г.“ — когато сметката е за няколко месеца (RG-169). */
+export const spanText = (e: Pick<Expense, 'span'>): string => (e.span ? `част от ${formatEur(e.span.total)} за ${monthsText(monthRange(e.span.from, e.span.to))}` : '');
+
 /** Името на сметката: категория, за кого е и за кой период. В документ входът е с цяла дума (entranceFull). */
 export function billName(book: Book, e: Expense, entrance = entranceName): string {
 	const cat = book.categories.find((c) => c.id === e.categoryId)?.name ?? 'Разход';
 	const scope = e.scope;
 	const where = scope.level === 'entrance' ? entrance(book.entrances.find((x) => x.id === scope.id)) : scope.level === 'building' ? book.buildings.find((x) => x.id === scope.id)?.name : '';
-	return [cat, [where, e.period].filter(Boolean).join(', ')].filter(Boolean).join(' — ');
+	return [cat, [where, e.period, spanText(e)].filter(Boolean).join(', ')].filter(Boolean).join(' — ');
 }
 
 export function monthReport(book: Book, month: Month): MonthReport {

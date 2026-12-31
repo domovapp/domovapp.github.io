@@ -3,7 +3,7 @@ import { findTable, guessCols, readMovements } from '../import/statement.ts';
 import { readFile } from '../import/read.ts';
 import { attach, detach } from '../store/people.ts';
 import { context, decide, movementState, planExact, planImport, suggest, waiting } from './bank.ts';
-import { accounts, cashByHolder } from './ledger.ts';
+import { accounts, cashByHolder, chargesNow } from './ledger.ts';
 import { apply, bankUse, check, replay, type Op } from './ops.ts';
 import { findCodes, findTypo, isIban, isPrefix, newPrefix, plainCode, transferQr } from './paycode.ts';
 import { newUnit, setupOps, toEntries } from './setup.ts';
@@ -243,7 +243,7 @@ describe('внасяне и записване (RG-69, RG-71)', () => {
 	it('плащане от банката влиза в личната сметка като всяко друго', () => {
 		let b = start(true);
 		b = run(b, ...planImport(b, [move(1000, code(b, '2'))], context(b, TODAY)).items.map((i) => i.op));
-		expect(accounts(b).get(id(b, '2'))!.balance).toBe(0);
+		expect(accounts(b, chargesNow(b, new Date(`${TODAY}T12:00:00`))).get(id(b, '2'))!.balance).toBe(0);
 	});
 });
 

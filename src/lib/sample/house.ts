@@ -5,7 +5,7 @@
 import { allocate } from '../core/allocate.ts';
 import { closeOps } from '../core/assembly.ts';
 import { addDays, isDayOff } from '../core/days.ts';
-import { accounts, chargesForMonth } from '../core/ledger.ts';
+import { accounts, chargesForMonth, chargesNow } from '../core/ledger.ts';
 import { cents } from '../core/money.ts';
 import { addMonths, lastDayOf, monthOf } from '../core/months.ts';
 import { apply, check, type Entry, type Op } from '../core/ops.ts';
@@ -125,10 +125,11 @@ export function demoHouse(today: string): Entry[] {
 	const bill = (day: string, name: string, eur: number, x: { note?: string; fund?: true; unpaid?: true; doc?: string } = {}) =>
 		on(day, () => run({ t: 'put', c: 'expenses', r: { id: next('x'), month: monthOf(day), categoryId: cat(name), amount: cents(eur), scope: { level: 'all' }, ...(x.unpaid ? { unpaid: true } : { paidOn: day }), paid: x.fund ? { from: 'fund' } : { from: 'cash', holder: 'main' }, ...(x.note ? { note: x.note } : {}), ...(x.doc ? { doc: x.doc } : {}) } }, `${name}, ${eur} €`, day));
 	let receipt = 0;
+	const noon = new Date(`${today}T12:00:00`);
 	/** Един собственик плаща наведнъж за всичко свое: с една разписка, с малко напред. */
 	const pays = (day: string, owner: string, ahead: number) =>
 		on(day, () => {
-			const now = accounts(b());
+			const now = accounts(b(), chargesNow(b(), noon), noon);
 			const k = receipt + 1;
 			const at = owner.startsWith('m') || k % 5 === 0 ? ['bank', 'bank'] as const : k % 3 === 0 ? ['cash', 'k'] as const : ['cash', 'main'] as const;
 			for (const u of b().units.filter((x) => x.owner === owner && x.participates && !x.exempt)) {

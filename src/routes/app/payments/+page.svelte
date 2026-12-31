@@ -12,6 +12,7 @@
 	import FixForm from '#lib/ui/FixForm.svelte';
 	import { cap, dateBg, entranceName, eurInput, low, todayIso, unitDoc, unitLabel, unitName } from '#lib/ui/labels.ts';
 	import Receipt from '#lib/ui/Receipt.svelte';
+	import { askText } from '#lib/ui/ask.ts';
 
 	const book = $derived(store.book!);
 	const s = $derived(store.sum!);
@@ -124,7 +125,7 @@
 	let fixed = $state('');
 	async function reverse(no: number, ps: Payment[]) {
 		const open = ps.filter((p) => !p.reversed);
-		const reason = prompt(`Сторно на разписка № ${no} (${formatEur(open.reduce((t, p) => t + p.amount, 0))}). Причина:`);
+		const reason = await askText(`Сторно на разписка № ${no} (${formatEur(open.reduce((t, p) => t + p.amount, 0))}). Причина:`);
 		if (!reason) return;
 		const at = new Date().toISOString();
 		const res = await store.run(open.map((p) => ({ op: { t: 'reverse', id: p.id, reason, at } as Op, text: `Сторно на разписка № ${no}, ${low(label(p.unitId))}: ${reason}` })));
@@ -154,7 +155,7 @@
 		iAmount = iNote = '';
 	}
 	async function delIncome(i: Income) {
-		const reason = prompt(`Защо изтривате прихода ${formatEur(i.amount)}?`);
+		const reason = await askText(`Защо изтривате прихода ${formatEur(i.amount)}?`);
 		if (!reason) return;
 		const res = await store.run([{ op: { t: 'del', c: 'incomes', id: i.id, reason }, text: `Изтрит приход ${INCOME[i.kind].toLowerCase()} ${formatEur(i.amount)} (${reason})` }]);
 		if (res) iErr = res;
@@ -184,7 +185,7 @@
 		tAmount = tNote = '';
 	}
 	async function delTransfer(t: Transfer) {
-		const reason = prompt(`Защо изтривате предаването на ${formatEur(t.amount)}?`);
+		const reason = await askText(`Защо изтривате предаването на ${formatEur(t.amount)}?`);
 		if (!reason) return;
 		const res = await store.run([{ op: { t: 'del', c: 'transfers', id: t.id, reason }, text: `Изтрито предаване ${formatEur(t.amount)} (${reason})` }]);
 		if (res) tErr = res;

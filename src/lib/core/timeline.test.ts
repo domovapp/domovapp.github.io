@@ -105,10 +105,10 @@ describe('дата на разхода и неплатени сметки (RG-40
 		k.close('2027-02');
 		expect(k.run({ t: 'put', c: 'expenses', r: { ...paid, paidOn: undefined, unpaid: true } })).toContain('приключен');
 	});
-	it('датата не може да е в бъдещето, преди началото или в приключен месец', () => {
+	it('датата не може да е в бъдещето, много преди началото или в приключен месец', () => {
 		const k = kit();
 		expect(k.exp('x', '2027-01', { paidOn: '2027-02-01' }, '2027-01-20')).toContain('бъдещето');
-		expect(k.exp('x', '2027-01', { paidOn: '2026-12-30' })).toContain('преди началото');
+		expect(k.exp('x', '2027-01', { paidOn: '2017-01-30' })).toContain('преди началото');
 		k.close('2027-01');
 		expect(k.exp('x', '2027-02', { paidOn: '2027-01-30' })).toContain('приключен');
 		expect(k.exp('x', '2027-02', { paidOn: '2027-02-03' })).toBeNull();

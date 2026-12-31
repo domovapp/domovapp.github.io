@@ -5,9 +5,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { audit } from './audit.ts';
-import { dropOps, fixOps, unlock } from './fix.ts';
-import { accounts, cashByHolder, cashOnHand, cashOwners, chargesForMonth, chargesNow, fundIsSeparate, splitForOwner } from './ledger.ts';
-import { lastDayOf, monthRange } from './months.ts';
+import { dropOps, fixBill, fixOps, spreadBill, unlock } from './fix.ts';
+import { accounts, cashByHolder, cashOnHand, cashOwners, chargesForMonth, chargesNow, fundIsSeparate, partsOf, splitForOwner } from './ledger.ts';
+import { addMonths, lastDayOf, monthOf, monthRange } from './months.ts';
 import { apply, check, isClosed, nextReceipt, portable, replay, type Entry, type Op } from './ops.ts';
 import { monthReport } from './report.ts';
 import { MIN_WAGE } from './setup.ts';
@@ -108,6 +108,19 @@ function simulate(seed: number) {
 			const scope = yes(0.7) ? { level: 'all' as const } : yes(0.5) ? { level: 'entrance' as const, id: pick(entrances).id } : { level: 'building' as const, id: pick(blocks).id };
 			put({ t: 'put', c: 'expenses', r: { id: id('x'), month, categoryId: pick(book.categories).id, amount: int(1, 40000), scope, paid, ...(yes(0.2) ? { unpaid: true } : yes(0.5) ? { paidOn: pick([lastDayOf(month), `${month}-10`, '2026-12-20']) } : {}) } });
 		},
+		// Платена предварително: за следващ месец или за няколко (RG-169).
+		() => {
+			const from = pick([...months, '2027-01', '2027-02']);
+			const parts = spreadBill({ categoryId: pick(book.categories).id, scope: { level: 'all' }, paid: { from: 'cash' }, ...(yes(0.2) ? { unpaid: true } : { paidOn: pick(['2026-12-20', `${pick(months)}-10`]) }) }, int(1, 60000), from, addMonths(from, int(0, 5)));
+			if (typeof parts === 'string') return;
+			const [was, length] = [book, history.length];
+			for (const r of parts)
+				if (put({ t: 'put', c: 'expenses', r })) {
+					book = was;
+					history.length = length;
+					return;
+				}
+		},
 		() => put({ t: 'put', c: 'payments', r: { id: id('p'), unitId: pick(book.units).id, date: day(), amount: int(1, 15000), method: pick(['cash', 'bank'] as const), receipt: nextReceipt(book), holder: cashier ? pick(['main', 'k']) : undefined, forFund: yes(0.2) || undefined } }),
 		() => {
 			const total = int(1, 30000);
@@ -125,7 +138,9 @@ function simulate(seed: number) {
 			if (!list.length) return;
 			const admin = yes(0.25);
 			const old = pick(list);
-			const ops = yes(0.7) ? fixOps(book, c, { ...old, amount: int(1, 20000) } as Expense, admin ? '' : 'грешка', AT, admin) : dropOps(book, c, old.id, admin ? '' : 'грешка', AT, admin);
+			const from = 'month' in old ? pick([old.month, ...months]) : '';
+			const next = { ...old, amount: int(1, 20000) };
+			const ops = yes(0.7) ? (c === 'expenses' ? fixBill(book, next as Expense, from, addMonths(from, int(0, 3)), admin ? '' : 'грешка', admin) : fixOps(book, c, next, admin ? '' : 'грешка', AT, admin)) : dropOps(book, c, old.id, admin ? '' : 'грешка', AT, admin);
 			if (typeof ops === 'string') return;
 			const [was, length, shut] = [book, history.length, book.closures.map((x) => x.month)];
 			for (const { op } of admin ? unlock(book, ops.map((op) => ({ op, text: '' })), AT, TODAY) : ops.map((op) => ({ op })))
@@ -169,7 +184,7 @@ function simulate(seed: number) {
 			if (o) put({ t: 'put', c: 'ownerChanges', r: { ...o, settled: { date: '2026-12-22' } } });
 		}
 	];
-	const often = [0, 0, 0, 1, 1, 1, 2, 3, 4, 5, 5, 6, 7, 7, 8, 9, 9, 10, 11, 12, 13, 14];
+	const often = [0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 12, 13, 14, 15];
 
 	function verify() {
 		const charges = chargesNow(book, NOW);
@@ -181,9 +196,16 @@ function simulate(seed: number) {
 		for (const o of book.ownerChanges) if (o.mode === 'reset' && o.settled) cash -= o.balance;
 		expect(cashOnHand(book), 'касата е сборът на парите').toBe(cash);
 		expect([...cashByHolder(book).values()].reduce((a, b) => a + b, 0), 'парите по хора правят касата').toBe(cash);
-		const w = cashOwners(book, byUnit);
-		expect(w.ahead - w.owes + w.fund + w.former + w.waiting + w.common, '„Чии са парите“ прави касата').toBe(cash);
+		const w = cashOwners(book, byUnit, monthOf(NOW));
+		expect(w.ahead - w.owes + w.fund + w.former + w.waiting - w.prepaid + w.common, '„Чии са парите“ прави касата').toBe(cash);
+		expect(charges.filter((c) => c.month > monthOf(NOW)), 'месец, който не е започнал, не се начислява').toHaveLength(0);
 		for (const e of book.expenses) {
+			if (e.span) {
+				const parts = partsOf(book, e);
+				expect(parts.map((x) => x.month), 'по един запис за всеки месец').toEqual(monthRange(e.span.from, e.span.to));
+				expect(parts.reduce((t, x) => t + x.amount, 0), 'частите правят цялата сметка').toBe(e.span.total);
+			}
+			if (e.month > monthOf(NOW)) continue;
 			const mine = charges.filter((c) => c.expenseId === e.id);
 			const sum = mine.reduce((t, c) => t + c.amount, 0);
 			if (isClosed(book, e.month)) {

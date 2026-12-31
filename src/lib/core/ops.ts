@@ -74,9 +74,10 @@ export interface Entry {
  * 9: документи и сигнали с файлове.
  * 10: общи събрания.
  * 11: предаване на управлението.
- * 12: фонд по идеални части с долна граница; „по живущи“ без животните. По-стара версия би сметнала друго. Чете и старите.
+ * 12: фонд по идеални части с долна граница; „по живущи“ без животните.
+ * 13: сметка за следващи месеци и за няколко месеца. По-стара версия би сметнала друго. Чете и старите.
  */
-export const FORMAT_VERSION = 12;
+export const FORMAT_VERSION = 13;
 
 /** Ако не е избрано друго, парите са у домоуправителя. */
 export const DEFAULT_HOLDER: Holder = { id: 'main', name: 'Домоуправител' };
@@ -116,6 +117,9 @@ export function emptyBook(settings: Settings): Book {
 	};
 }
 
+/** Най-много толкова месеца напред или преди началото: повече е сгрешена година. */
+const AHEAD = 24;
+
 export function isClosed(book: Book, month: Month): boolean {
 	return book.closures.some((c) => c.month === month);
 }
@@ -151,8 +155,12 @@ export function check(book: Book | null, op: Op, today?: string): string | null 
 		}
 		if (today && op.t === 'put') {
 			const r = op.r as { date?: string; month?: string };
-			if (op.c === 'expenses' && r.month && r.month > monthOf(today)) return `Месецът ${r.month} още не е започнал.`;
 			const on = (op.r as Expense).paidOn;
+			// Може да се плати за следващи месеци (RG-169), но трябва да се знае кога, а далечен месец е сгрешена година.
+			if (op.c === 'expenses' && r.month && r.month > monthOf(today)) {
+				if (r.month > addMonths(monthOf(today), AHEAD)) return `Месецът ${r.month} е твърде напред. Проверете годината.`;
+				if (!on && !(op.r as Expense).unpaid) return `Месецът ${r.month} още не е започнал. Напишете кога е платена сметката.`;
+			}
 			if (op.c === 'expenses' && on && on > today) return `Датата ${on.split('-').reverse().join('.')} е в бъдещето.`;
 			if (op.c !== 'expenses' && r.date && r.date > today) return `Датата ${r.date.split('-').reverse().join('.')} е в бъдещето.`;
 		}
@@ -316,8 +324,9 @@ function checkRecord(book: Book, c: Coll, rec: object, existing: object | undefi
 		if (was && !was.unpaid && isClosed(book, was.paidOn ? monthOf(was.paidOn) : was.month)) return 'Месецът, в който е платена, е приключен.';
 		if (x.unpaid && paid.from === 'unit') return 'Сметка, платена от съсед, не може да е неплатена.';
 		if (x.paidOn) {
+			// Платена преди началото: парите се вадят от началната каса, затова тя трябва да е отпреди това плащане.
 			const m = monthOf(x.paidOn);
-			if (m < book.settings.startMonth) return `Платена е преди началото на воденето (${book.settings.startMonth}). Такъв разход вече е извън началната каса.`;
+			if (m < addMonths(book.settings.startMonth, -AHEAD)) return `Платена е много преди началото на воденето (${book.settings.startMonth}). Проверете годината.`;
 			if (isClosed(book, m)) return `Месецът на плащането ${m} е приключен.`;
 		}
 		if (paid.from !== 'unit' && badHolder(paid.holder)) return 'Няма такъв човек, у когото са парите.';

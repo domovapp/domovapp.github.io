@@ -126,6 +126,17 @@ export interface Expense {
 	bank?: string;
 	/** Решението, по което е похарчено (RG-76). */
 	decision?: string;
+	/** Част от една сметка за няколко месеца (RG-169): всеки месец има свой запис с равна част от сумата. */
+	span?: Span;
+}
+
+export interface Span {
+	/** Общото на частите. */
+	id: string;
+	from: Month;
+	to: Month;
+	/** Цялата сметка. */
+	total: Cents;
 }
 
 export interface Payment {

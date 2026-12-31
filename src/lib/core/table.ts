@@ -96,8 +96,8 @@ export function summaryTable(book: Book, year: number, today: Date = new Date())
 			row('Върнати на бивши собственици', (r) => r.expenseTotal - bills(r.month))
 		].filter(used),
 		expenseTotal: row('Всичко разходи', (r) => r.expenseTotal),
-		notPaid: row('Още неплатени от тях', (r) => r.cash.notPaid),
-		earlier: row('Платени стари сметки', (r) => r.cash.earlier),
+		notPaid: row('Неплатени през същия месец', (r) => r.cash.notPaid),
+		earlier: row('Платени за други месеци', (r) => r.cash.earlier),
 		end,
 		fund
 	};

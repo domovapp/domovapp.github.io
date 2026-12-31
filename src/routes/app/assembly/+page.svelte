@@ -21,6 +21,7 @@
 	import { printNode } from '#lib/ui/print.ts';
 	import CalendarAdd from '#lib/ui/CalendarAdd.svelte';
 	import ShareButtons from '#lib/ui/ShareButtons.svelte';
+	import { askText } from '#lib/ui/ask.ts';
 
 	const m = t.meet;
 	const book = $derived(store.book!);
@@ -67,8 +68,8 @@
 	async function remove(x: Assembly) {
 		if (confirm(m.removeAsk) && (await run([{ op: { t: 'del', c: 'assemblies', id: x.id }, text: m.log.gone(day(x.on)) }]))) goto(link());
 	}
-	function cancel(x: Assembly) {
-		const reason = prompt(m.callAsk)?.trim();
+	async function cancel(x: Assembly) {
+		const reason = (await askText(m.callAsk))?.trim();
 		if (reason) put({ ...plain(x), cancelled: { at: today, reason } }, m.log.called(day(x.on), reason));
 	}
 	const now = () => new Date().toTimeString().slice(0, 5);
@@ -105,8 +106,8 @@
 		const ops = closeOps(book, { ...plain(x), chair: chair.trim() || undefined, clerk: clerk.trim() || undefined }, today);
 		run(ops.map((op) => ({ op, text: op.t === 'put' && op.c === 'rulings' ? t.news.log.ruling((op.r as { no: number }).no, (op.r as { title: string }).title) : m.log.closed(day(heldOn(x))) })));
 	}
-	function reopen(x: Assembly) {
-		const reason = prompt(m.reopenAsk)?.trim();
+	async function reopen(x: Assembly) {
+		const reason = (await askText(m.reopenAsk))?.trim();
 		if (reason) run(reopenOps(book, plain(x), reason).map((op) => ({ op, text: op.t === 'del' ? t.news.log.rulingGone(book.rulings.find((r) => r.id === op.id)?.no ?? 0, reason) : m.log.reopened(day(heldOn(x)), reason) })));
 	}
 

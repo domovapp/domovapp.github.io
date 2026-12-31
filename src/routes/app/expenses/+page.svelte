@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { cashShare, chargesForMonth, checks, hasFund, unpaidExpenses } from '#lib/core/ledger.ts';
+	import { dropOps, spreadBill } from '#lib/core/fix.ts';
+	import { billTotal, cashShare, chargesForMonth, checks, hasFund, partsOf, unpaidExpenses, wholeBills } from '#lib/core/ledger.ts';
 	import { formatEur, parseEur } from '#lib/core/money.ts';
-	import { addMonths, lastDayOf, monthLabel, monthOf } from '#lib/core/months.ts';
+	import { addMonths, isMonth, lastDayOf, monthLabel, monthOf, monthRange, monthsText } from '#lib/core/months.ts';
 	import { holderOrFirst, holdersOf, isClosed, newId, sharedKinds, type Op } from '#lib/core/ops.ts';
 	import { CATEGORY_RULE, categoryAt, changeCategory, diff, firstOpenMonth } from '#lib/core/timeline.ts';
 	import type { Category, Doc, Expense, Scope } from '#lib/core/types.ts';
@@ -16,6 +17,7 @@
 	import FileLinks from '#lib/ui/FileLinks.svelte';
 	import FilePicker from '#lib/ui/FilePicker.svelte';
 	import FixForm from '#lib/ui/FixForm.svelte';
+	import { askText } from '#lib/ui/ask.ts';
 	import { role } from '#lib/store/role.svelte.ts';
 	import { dateBg, entranceName, floorsText, KIND, kindsIn, low, METHOD, todayIso, unitName } from '#lib/ui/labels.ts';
 
@@ -25,7 +27,7 @@
 		if (month < book.settings.startMonth) month = book.settings.startMonth;
 	});
 	const closed = $derived(isClosed(book, month));
-	/** Месецът още не е започнал или не е свършил (RG-36). */
+	/** Месецът още не е започнал (RG-169) или не е свършил (RG-36). */
 	const future = $derived(month > monthOf(todayIso()));
 	const running = $derived(todayIso() < lastDayOf(month));
 	const lastClosed = $derived(closed && !isClosed(book, addMonths(month, 1)));
@@ -52,13 +54,30 @@
 	let receiptShared = $state(sharedKinds(store.book!.settings).includes('invoice'));
 	/** Сметката, която се поправя на място. */
 	let fixing = $state<string | null>(null);
-	const papers = (x: Expense) => book.docs.filter((d) => d.expense === x.id);
+	const papers = (x: Expense) => book.docs.filter((d) => partsOf(book, x).some((p) => p.id === d.expense));
+	/** За кога е сметката: месец или няколко поред. */
+	const forText = (x: Expense) => (x.span ? monthsText(monthRange(x.span.from, x.span.to)) : monthLabel(x.month));
 	/** По кое решение е (RG-76). */
 	let decision = $state('');
+	/** За кой месец е и до кой, ако е за няколко (RG-169). Предлага месеца горе. */
+	let forMonth = $state('');
+	let toMonth = $state('');
+	const from = $derived(forMonth || month);
+	const until = $derived(toMonth || from);
+	const spanned = $derived(isMonth(from) && isMonth(until) && until >= from ? monthRange(from, until < addMonths(from, 24) ? until : from) : []);
 	/** Кога е платена (RG-40). Предлага днес, а за минал месец — последния му ден. */
 	let paidOn = $state('');
 	let unpaid = $state(false);
-	const suggested = $derived(monthOf(todayIso()) === month ? todayIso() : lastDayOf(month));
+	const suggested = $derived(from >= monthOf(todayIso()) ? todayIso() : lastDayOf(from));
+	/** По колко се пада на месец: „20,00 €“ или „33,33 €–33,34 €“. */
+	const each = $derived.by(() => {
+		try {
+			const cents = parseEur(amount);
+			return spanned.length > 1 && cents >= spanned.length ? t.bill.about(formatEur(Math.floor(cents / spanned.length)), formatEur(Math.ceil(cents / spanned.length))) : '';
+		} catch {
+			return '';
+		}
+	});
 	let err = $state('');
 	const holders = $derived(holdersOf(book.settings));
 	const holderName = (id?: string) => holders.find((h) => h.id === holderOrFirst(book.settings, id))?.name ?? '';
@@ -95,14 +114,16 @@
 		if (paidFrom === 'neighbor' && !neighbor) return (err = 'Изберете кой съсед е платил.');
 		const h = holders.length > 1 && !unpaid ? holder || holders[0].id : undefined;
 		const paid: Expense['paid'] = paidFrom === 'fund' ? { from: 'fund', holder: h } : { from: 'cash', holder: h, refundTo: paidFrom === 'neighbor' ? neighbor : undefined };
-		const r: Expense = { id: newId('x'), month, categoryId, amount: cents, scope: scopes.find((s) => s.key === scopeKey)!.scope, period: period.trim() || undefined, note: note.trim() || undefined, doc: doc.trim() || undefined, decision: decision || undefined, ...(unpaid ? { unpaid: true } : { paidOn: paidOn || suggested }), paid };
-		const items: Array<{ op: Op; text: string }> = [{ op: { t: 'put', c: 'expenses', r }, text: `Сметка ${monthLabel(month)}: ${catName.get(categoryId)} ${formatEur(cents)} — ${paidText(r)}${r.doc ? `, бележка № ${r.doc}` : ''}` }];
+		const parts = spreadBill({ categoryId, scope: scopes.find((s) => s.key === scopeKey)!.scope, period: period.trim() || undefined, note: note.trim() || undefined, doc: doc.trim() || undefined, decision: decision || undefined, ...(unpaid ? { unpaid: true } : { paidOn: paidOn || suggested }), paid }, cents, from, until);
+		if (typeof parts === 'string') return (err = parts);
+		const r = parts[0];
+		const items = parts.map((x): { op: Op; text: string } => ({ op: { t: 'put', c: 'expenses', r: x }, text: `Сметка ${monthLabel(x.month)}: ${catName.get(categoryId)} ${formatEur(x.amount)}${x.span ? ` (${t.bill.part(formatEur(cents))} за ${forText(x)})` : ''} — ${paidText(x)}${x.paidOn ? `, на ${dateBg(x.paidOn)}` : ''}${x.doc ? `, бележка № ${x.doc}` : ''}` }));
 		// Снимката на бележката става документ към сметката (RG-83).
 		if (receipt.length) {
 			try {
 				const files: Doc['files'] = [];
 				for (const f of receipt) files.push(await addFile(store.rec!.id, f));
-				const title = t.docs.receiptName(catName.get(categoryId)!, monthLabel(month));
+				const title = t.docs.receiptName(catName.get(categoryId)!, forText(r));
 				items.push({ op: { t: 'put', c: 'docs', r: { id: newId('d'), date: r.paidOn ?? todayIso(), kind: 'invoice', title, files, expense: r.id, ...(SERVER && receiptShared ? { shared: true } : {}) } }, text: t.docs.log.add(t.docs.kinds.invoice, title) });
 			} catch (x) {
 				return (err = (x as Error).message);
@@ -111,14 +132,16 @@
 		const res = await store.run(items);
 		if (res) return (err = res);
 		receipt = [];
-		msg = unpaid ? `Добавено в „Чака плащане“: ${catName.get(categoryId)} ${formatEur(cents)}` : paidFrom === 'neighbor' ? `Добавено. Върнете ${formatEur(cents)} на съседа от ${unitNo(neighbor)} от касата.` : `Добавено: ${catName.get(categoryId)} ${formatEur(cents)}`;
-		amount = period = note = doc = paidOn = decision = '';
+		msg = unpaid ? `Добавено в „Чака плащане“: ${catName.get(categoryId)} ${formatEur(cents)}` : paidFrom === 'neighbor' ? `Добавено. Върнете ${formatEur(cents)} на съседа от ${unitNo(neighbor)} от касата.` : t.bill.added(catName.get(categoryId)!, formatEur(cents), forText(r));
+		// Добавеното се вижда веднага, дори да е за друг месец.
+		if (!spanned.includes(month)) month = from;
+		amount = period = note = doc = paidOn = decision = forMonth = toMonth = '';
 		unpaid = false;
 		neighbor = '';
 	}
 
 	// Чака плащане (RG-40)
-	const waiting = $derived(unpaidExpenses(book));
+	const waiting = $derived(wholeBills(unpaidExpenses(book)));
 	let paying = $state<Expense | null>(null);
 	let payOn = $state(todayIso());
 	let payHolder = $state('');
@@ -128,22 +151,24 @@
 		err = msg = '';
 		const x = $state.snapshot(paying) as Expense;
 		const paid = holders.length > 1 ? { ...x.paid, holder: payHolder || holders[0].id } : x.paid;
-		const r: Expense = { ...x, unpaid: undefined, paidOn: payOn, paid };
-		const res = await store.run([{ op: { t: 'put', c: 'expenses', r }, text: `Платена на ${dateBg(payOn)}: ${catName.get(x.categoryId)} ${monthLabel(x.month)}, ${formatEur(x.amount)} — ${paidText(r)}` }]);
+		const paidParts = ($state.snapshot(partsOf(book, x)) as Expense[]).filter((p) => p.unpaid).map((p): Expense => ({ ...p, unpaid: undefined, paidOn: payOn, paid }));
+		const res = await store.run(paidParts.map((r) => ({ op: { t: 'put', c: 'expenses', r }, text: `Платена на ${dateBg(payOn)}: ${catName.get(r.categoryId)} ${monthLabel(r.month)}, ${formatEur(r.amount)} — ${paidText(r)}` })));
 		if (res) return (err = res);
-		msg = `Платена: ${catName.get(x.categoryId)} ${formatEur(x.amount)}`;
+		msg = `Платена: ${catName.get(x.categoryId)} ${formatEur(billTotal(x))}`;
 		paying = null;
 	}
 	async function unpay(x: Expense) {
-		const res = await store.run([{ op: { t: 'put', c: 'expenses', r: { ...($state.snapshot(x) as Expense), paidOn: undefined, unpaid: true } }, text: `Не е платена: ${catName.get(x.categoryId)} ${monthLabel(x.month)}, ${formatEur(x.amount)}` }]);
+		const res = await store.run(($state.snapshot(partsOf(book, x)) as Expense[]).map((p) => ({ op: { t: 'put', c: 'expenses', r: { ...p, paidOn: undefined, unpaid: true } }, text: `Не е платена: ${catName.get(p.categoryId)} ${monthLabel(p.month)}, ${formatEur(p.amount)}` })));
 		if (res) err = res;
 		else msg = 'Сметката е върната в „Чака плащане“.';
 	}
 
 	async function remove(x: Expense) {
-		const reason = prompt(`Защо изтривате „${catName.get(x.categoryId)}“ ${formatEur(x.amount)}?`);
+		const reason = await askText(`Защо изтривате „${catName.get(x.categoryId)}“ ${formatEur(billTotal(x))}${x.span ? ` за ${forText(x)}` : ''}?`);
 		if (!reason) return;
-		const res = await store.run([{ op: { t: 'del', c: 'expenses', id: x.id, reason }, text: `Изтрита сметка ${monthLabel(x.month)}: ${catName.get(x.categoryId)} ${formatEur(x.amount)} (${reason})` }]);
+		const ops = dropOps(book, 'expenses', x.id, reason, new Date().toISOString());
+		if (typeof ops === 'string') return void (err = ops);
+		const res = await store.run(ops.map((op) => ({ op, text: `Изтрита сметка ${forText(x)}: ${catName.get(x.categoryId)} ${formatEur(billTotal(x))} (${reason})` })));
 		if (res) err = res;
 	}
 
@@ -167,7 +192,7 @@
 	}
 
 	async function reopenMonth() {
-		const reason = prompt(`Защо отваряте ${monthLabel(month)}? Дяловете за месеца ще се изчислят наново по сегашните данни за имотите.`);
+		const reason = await askText(`Защо отваряте ${monthLabel(month)}? Дяловете за месеца ще се изчислят наново по сегашните данни за имотите.`);
 		if (!reason?.trim()) return;
 		err = msg = '';
 		const res = await store.run([{ op: { t: 'reopen', month, at: new Date().toISOString(), reason }, text: `Отворен пак: ${monthLabel(month)} (${reason})` }]);
@@ -228,13 +253,13 @@
 
 	{#if waiting.length}
 		<section class="card stack">
-			<div class="spread"><h2>Чака плащане ({waiting.length})</h2><strong class="num">{formatEur(waiting.reduce((t, x) => t + x.amount, 0))}</strong></div>
+			<div class="spread"><h2>Чака плащане ({waiting.length})</h2><strong class="num">{formatEur(waiting.reduce((t, x) => t + billTotal(x), 0))}</strong></div>
 			<ul class="plain">
 				{#each waiting as x (x.id)}
 					<li>
 						<div class="spread">
-							<span>{catName.get(x.categoryId)}, {monthLabel(x.month)}{x.paid.from === 'cash' && x.paid.refundTo ? ` — да се върнат на съсед от ${unitNo(x.paid.refundTo)}` : ''}</span>
-							<span class="row"><strong class="num">{formatEur(x.amount)}</strong>{#if paying?.id !== x.id}<button class="btn small act" onclick={() => ((paying = x), (payOn = todayIso()), (payHolder = ''))}>Платена</button>{/if}</span>
+							<span>{catName.get(x.categoryId)}, {forText(x)}{x.paid.from === 'cash' && x.paid.refundTo ? ` — да се върнат на съсед от ${unitNo(x.paid.refundTo)}` : ''}</span>
+							<span class="row"><strong class="num">{formatEur(billTotal(x))}</strong>{#if paying?.id !== x.id}<button class="btn small act" onclick={() => ((paying = x), (payOn = todayIso()), (payHolder = ''))}>Платена</button>{/if}</span>
 						</div>
 						{#if paying?.id === x.id}
 							<form class="row" onsubmit={pay}>
@@ -258,19 +283,19 @@
 		{#if list.length}
 			<div class="tbl-wrap">
 				<table class="tbl">
-					<thead><tr><th>Категория</th><th>За периода</th><th>Обхват</th><th>Платено от</th><th>Бележка</th><th class="r">Сума</th><th></th></tr></thead>
+					<thead><tr><th>Категория</th><th>{t.bill.when}</th>{#if scopes.length > 1}<th>Обхват</th>{/if}<th>{t.bill.paid}</th><th>Бележка</th><th class="r">Сума</th><th></th></tr></thead>
 					<tbody>
 						{#each list as x (x.id)}
 							<tr>
 								<td>{catName.get(x.categoryId)}</td>
-								<td>{x.period ?? ''}</td>
-								<td>{scopes.length > 1 ? scopeLabel(x.scope) : ''}</td>
-								<td>{#if x.unpaid}<span class="badge owes">{paidText(x)}</span>{:else}{paidText(x)}{#if x.paidOn}<br /><small class="muted">{dateBg(x.paidOn)}</small>{/if}{/if}</td>
+								<td>{forText(x)}{#if x.span}<br /><small class="muted">{t.bill.part(formatEur(x.span.total))}</small>{/if}{#if x.period}<br /><small class="muted">{x.period}</small>{/if}</td>
+								{#if scopes.length > 1}<td>{scopeLabel(x.scope)}</td>{/if}
+								<td>{#if x.unpaid}<span class="badge owes">{paidText(x)}</span>{:else}{#if x.paidOn}<span class="nw">{dateBg(x.paidOn)}</span><br />{/if}<small class="muted">{paidText(x)}</small>{/if}</td>
 								<td class="muted">{[x.doc ? `№ ${x.doc}` : '', x.note ?? '', x.decision ? t.news.byDecision(book.rulings.find((r) => r.id === x.decision)?.no) : ''].filter(Boolean).join(' · ')}{#each papers(x) as d (d.id)}<FileLinks book={store.rec!.id} files={d.files} title={d.title} />{/each}</td>
 								<td class="r">{formatEur(x.amount)}</td>
 								<td class="nw">{#if !closed}<button class="btn small act" aria-expanded={fixing === x.id} onclick={() => ((msg = err = ''), (fixing = fixing === x.id ? null : x.id))}>{t.fix.button}</button> <button class="btn small act" onclick={() => remove(x)}>Изтрий</button>{:else if x.paidOn && !isClosed(book, monthOf(x.paidOn))}<button class="btn small act" onclick={() => unpay(x)}>Не е платена</button>{/if}</td>
 							</tr>
-							{#if fixing === x.id && !closed}<tr><td colspan="7"><FixForm {book} kind="expenses" id={x.id} admin={role.admin} run={(items) => store.run(items)} done={(m) => { msg = m; fixing = null; }} cancel={() => (fixing = null)} /></td></tr>{/if}
+							{#if fixing === x.id && !closed}<tr><td colspan={scopes.length > 1 ? 7 : 6}><FixForm {book} kind="expenses" id={x.id} admin={role.admin} run={(items) => store.run(items)} done={(m) => { msg = m; fixing = null; }} cancel={() => (fixing = null)} /></td></tr>{/if}
 						{/each}
 					</tbody>
 				</table>
@@ -280,15 +305,16 @@
 			<p class="muted">Няма въведени сметки за този месец.</p>
 		{/if}
 
-		{#if future}
-			<p class="notice">Месецът още не е започнал. Сметка се въвежда в месеца, в който е излязла.</p>
-		{:else if !closed}
+		{#if future}<p class="muted small">{t.bill.notYet}</p>{/if}
+		{#if !closed}
 			<form class="add stack act" onsubmit={add}>
 				<h3>Нова сметка</h3>
 				<div class="fields">
 					<label class="field">Категория<select bind:value={categoryId} required><option value="" disabled>Изберете</option>{#each book.categories as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
 					<label class="field">Сума (€)<input inputmode="decimal" bind:value={amount} placeholder="7,91" required /></label>
-					<label class="field">За периода (по желание)<input bind:value={period} placeholder="15.11–14.12" /></label>
+					{#if !unpaid}<label class="field">{t.bill.paidOn}<input type="date" bind:value={() => paidOn || suggested, (v) => (paidOn = v)} max={todayIso()} /></label>{/if}
+					<label class="field">{t.bill.from}<input type="month" bind:value={() => from, (v) => (forMonth = v)} min={book.settings.startMonth} required /></label>
+					<label class="field">{t.bill.to}<input type="month" bind:value={toMonth} min={from} /></label>
 					{#if scopes.length > 1}<label class="field">За кого<select bind:value={scopeKey}>{#each scopes as sc (sc.key)}<option value={sc.key}>{sc.label}</option>{/each}</select></label>{/if}
 					<label class="field">Кой плати?
 						<select bind:value={paidFrom}>
@@ -303,14 +329,17 @@
 						</label>
 					{/if}
 					{#if holders.length > 1 && !unpaid}<label class="field">{paidFrom === 'neighbor' ? 'Върнал му ги' : 'Платил'}<select bind:value={() => holder || holders[0].id, (v) => (holder = v)}>{#each holders as h (h.id)}<option value={h.id}>{h.name}</option>{/each}</select></label>{/if}
-					{#if !unpaid}<label class="field">Платена на<input type="date" bind:value={() => paidOn || suggested, (v) => (paidOn = v)} max={todayIso()} /></label>{/if}
 					<label class="field">№ на касовата бележка или фактурата<input bind:value={doc} placeholder="0042" /></label>
+					<label class="field">{t.bill.period}<input bind:value={period} placeholder="15.11–14.12" /></label>
 					<label class="field">Бележка<input bind:value={note} /></label>
 					{#if book.rulings.length}<label class="field">{t.news.byRuling}<select bind:value={decision}><option value="">{t.news.noRuling}</option>{#each [...book.rulings].sort((p, q) => q.no - p.no) as r (r.id)}<option value={r.id}>№ {r.no}, {r.title}</option>{/each}</select></label>{/if}
 				</div>
+				{#if each}<p class="muted small">{t.bill.each(monthsText(spanned), each)}</p>{/if}
+				{#if !unpaid && spanned.length && until > monthOf(todayIso()) && paidFrom !== 'fund'}<p class="muted small">{t.bill.ahead}</p>{/if}
+				{#if !unpaid && (paidOn || suggested) < `${book.settings.startMonth}-01`}<p class="notice">{t.bill.before}</p>{/if}
 				<div class="field">{t.docs.receipt}<FilePicker bind:files={receipt} max={3} />{#if SERVER && receipt.length}<label class="check small"><input type="checkbox" bind:checked={receiptShared} /> {t.docs.receiptShared}</label>{#if receiptShared}<span class="muted small">{t.docs.sharedHint}</span>{/if}{/if}</div>
 				<label class="check"><input type="checkbox" bind:checked={unpaid} /> {paidFrom === 'neighbor' ? 'Още не са му върнати' : 'Още не е платена'}</label>
-				{#if unpaid}<p class="muted small">Сумата се дели между имотите за {monthLabel(month)}, но касата не намалява, докато не я отбележите като платена.</p>{/if}
+				{#if unpaid}<p class="muted small">Сумата се дели между имотите за {spanned.length ? monthsText(spanned) : monthLabel(month)}, но касата не намалява, докато не я отбележите като платена.</p>{/if}
 				{#if paidFrom === 'fund'}<p class="muted small">Плаща се от събраното във фонда и не се дели пак между имотите. Ако фондът не стига, изберете „Касата“.</p>{/if}
 				{#if paidFrom === 'neighbor'}<p class="muted small">Съседът дава касовата бележка, касата му връща парите. Разходът се дели между всички като обикновена сметка.</p>{/if}
 				<div><button class="btn primary">Добави сметката</button></div>

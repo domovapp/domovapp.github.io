@@ -1,10 +1,12 @@
 <script lang="ts">
-	import { dropOps, fixOps, type FixColl, type FixRecord } from '../core/fix.ts';
+	import { dropOps, fixBill, fixOps, type FixColl, type FixRecord } from '../core/fix.ts';
+	import { billTotal } from '../core/ledger.ts';
 	import { formatEur, parseEur } from '../core/money.ts';
-	import { monthLabel } from '../core/months.ts';
+	import { isMonth, monthLabel, monthRange, monthsText } from '../core/months.ts';
 	import { holderOrFirst, holdersOf, type Op } from '../core/ops.ts';
 	import { INCOME } from '../core/report.ts';
 	import type { Book, Expense, Income, IncomeKind, Payment, Transfer } from '../core/types.ts';
+	import { t } from '../texts/index.ts';
 	import { dateBg, eurInput, low, unitLabel } from './labels.ts';
 
 	interface Props {
@@ -25,8 +27,13 @@
 	// svelte-ignore state_referenced_locally
 	const holders = holdersOf(book.settings);
 	const any = old as Partial<Expense & Payment & Income & Transfer>;
-	let amount = $state(eurInput(old.amount));
-	let month = $state(any.month ?? '');
+	/** Сметка за няколко месеца се поправя цялата (RG-169): общата сума, от и до. */
+	// svelte-ignore state_referenced_locally
+	const total = kind === 'expenses' ? billTotal(old as Expense) : old.amount;
+	let amount = $state(eurInput(total));
+	let month = $state(any.span?.from ?? any.month ?? '');
+	let toMonth = $state(any.span?.to ?? '');
+	const months = (from: string, to: string) => (isMonth(from) && isMonth(to) && to > from ? monthsText(monthRange(from, to)) : from ? monthLabel(from) : '');
 	let categoryId = $state(any.categoryId ?? '');
 	let doc = $state(any.doc ?? '');
 	let period = $state(any.period ?? '');
@@ -47,7 +54,7 @@
 	const opt = (v: string) => v.trim() || undefined;
 	/** Кой запис е — за историята. */
 	// svelte-ignore state_referenced_locally
-	const name = kind === 'expenses' ? `сметка ${cat(any.categoryId!)} ${monthLabel(any.month!)}` : kind === 'payments' ? `разписка № ${any.receipt}, ${low(unit(any.unitId!))}` : kind === 'incomes' ? `приход ${INCOME[any.kind!].toLowerCase()} ${dateBg(any.date!)}` : `предаване от ${dateBg(any.date!)}`;
+	const name = kind === 'expenses' ? `сметка ${cat(any.categoryId!)} ${months(any.span?.from ?? any.month!, any.span?.to ?? '')}` : kind === 'payments' ? `разписка № ${any.receipt}, ${low(unit(any.unitId!))}` : kind === 'incomes' ? `приход ${INCOME[any.kind!].toLowerCase()} ${dateBg(any.date!)}` : `предаване от ${dateBg(any.date!)}`;
 
 	function build(): FixRecord {
 		const base = { ...(old as object), amount: parseEur(amount), note: opt(note) };
@@ -63,8 +70,8 @@
 		const x = a as typeof any;
 		const y = b as typeof any;
 		const say: Array<[string, string, string]> = [
-			['сума', formatEur(x.amount!), formatEur(y.amount!)],
-			['месец', x.month ? monthLabel(x.month) : '', y.month ? monthLabel(y.month) : ''],
+			['сума', formatEur(total), formatEur(y.amount!)],
+			['месец', months(any.span?.from ?? x.month ?? '', any.span?.to ?? ''), months(y.month ?? '', kind === 'expenses' ? toMonth : '')],
 			['категория', cat(x.categoryId ?? ''), cat(y.categoryId ?? '')],
 			['дата', x.date ? dateBg(x.date) : '', y.date ? dateBg(y.date) : ''],
 			['платена на', x.paidOn ? dateBg(x.paidOn) : '', y.paidOn ? dateBg(y.paidOn) : ''],
@@ -97,20 +104,21 @@
 		}
 		const what = diffText(old, next);
 		apply(
-			fixOps(book, kind, next, reason, new Date().toISOString(), admin),
+			kind === 'expenses' ? fixBill(book, next as Expense, month, toMonth || month, reason, admin) : fixOps(book, kind, next, reason, new Date().toISOString(), admin),
 			(op) => (op.t === 'reverse' ? `Сторно за поправка: ${name}${tail()}` : op.t === 'del' ? `Заменен запис: ${name}${tail()}` : `Поправка на ${name}${kind === 'payments' ? `, вече разписка № ${((op as { r: Payment }).r).receipt}` : ''}: ${what}${tail()}`),
 			`Поправено: ${what}`
 		);
 	}
 	function drop() {
-		apply(dropOps(book, kind, id, reason, new Date().toISOString(), admin), () => `${kind === 'payments' ? 'Сторно' : 'Изтрито'}: ${name}, ${formatEur(old.amount)}${tail()}`, kind === 'payments' ? 'Плащането е сторнирано.' : 'Записът е изтрит.');
+		apply(dropOps(book, kind, id, reason, new Date().toISOString(), admin), () => `${kind === 'payments' ? 'Сторно' : 'Изтрито'}: ${name}, ${formatEur(total)}${tail()}`, kind === 'payments' ? 'Плащането е сторнирано.' : 'Записът е изтрит.');
 	}
 </script>
 
 <form class="fix" onsubmit={save}>
 	<div class="fields">
 		{#if kind === 'expenses'}
-			<label class="field">Месец<input type="month" bind:value={month} required /></label>
+			<label class="field">{t.bill.from}<input type="month" bind:value={month} required /></label>
+			<label class="field">{t.bill.to}<input type="month" bind:value={toMonth} min={month} /></label>
 			<label class="field">Категория<select bind:value={categoryId}>{#each book.categories as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
 		{:else}
 			<label class="field">Дата<input type="date" bind:value={date} required /></label>
@@ -123,13 +131,14 @@
 		<label class="field">Сума (€)<input inputmode="decimal" bind:value={amount} required /></label>
 		{#if holders.length > 1 && (kind === 'payments' || kind === 'incomes')}<label class="field">Парите са при<select bind:value={holder}>{#each holders as h (h.id)}<option value={h.id}>{h.name}</option>{/each}</select></label>{/if}
 		{#if kind === 'expenses'}
-			{#if !any.unpaid}<label class="field">Платена на<input type="date" bind:value={paidOn} /></label>{/if}
+			{#if !any.unpaid}<label class="field">{t.bill.paidOn}<input type="date" bind:value={paidOn} /></label>{/if}
 			<label class="field">Бележка №<input bind:value={doc} /></label>
-			<label class="field">За периода<input bind:value={period} /></label>
+			<label class="field">{t.bill.period}<input bind:value={period} /></label>
 		{/if}
 		<label class="field">Забележка<input bind:value={note} /></label>
 		<label class="field">{admin ? 'Причина (по желание)' : 'Защо се променя'}<input bind:value={reason} required={!admin} /></label>
 	</div>
+	{#if any.span}<p class="muted small">{t.bill.whole(months(any.span.from, any.span.to))}</p>{/if}
 	{#if kind === 'payments'}<p class="muted small">Старата разписка се сторнира, а поправеното плащане получава нов номер.</p>{/if}
 	{#if err}<p class="notice err">{err}</p>{/if}
 	<div class="spread">

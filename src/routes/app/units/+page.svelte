@@ -10,6 +10,7 @@
 	import { role } from '#lib/store/role.svelte.ts';
 	import { t } from '#lib/texts/index.ts';
 	import { KIND, low, OCCUPANCY, stateChanges, STATUS_SIGN, unitHistory, unitName } from '#lib/ui/labels.ts';
+	import { askText } from '#lib/ui/ask.ts';
 
 	const book = $derived(store.book!);
 	const s = $derived(store.sum!);
@@ -141,7 +142,7 @@
 
 	async function remove() {
 		if (!editing) return;
-		const reason = prompt(`Защо изтривате ${low(unitName(editing))}?`);
+		const reason = await askText(`Защо изтривате ${low(unitName(editing))}?`);
 		if (!reason) return;
 		const e = await store.run([{ op: { t: 'del', c: 'units', id: editing.id, reason }, text: `Изтрит имот, ${low(unitName(editing))}: ${reason}` }]);
 		if (e) err = e;

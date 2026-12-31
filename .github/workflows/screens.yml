@@ -53,6 +53,9 @@ jobs:
       - name: Общо събрание — от поканата до протокола, на телефон
         if: ${{ !cancelled() }}
         run: python3 scripts/ci.py e2e-meeting.py ${{ matrix.engine }}
+      - name: Сметка, платена предварително и за няколко месеца
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci.py e2e-ahead.py ${{ matrix.engine }}
       - name: Работата с книгата, стъпка по стъпка
         if: ${{ !cancelled() && matrix.engine == 'chromium' }}
         run: python3 scripts/ci.py e2e.py && python3 scripts/ci.py e2e-bank.py

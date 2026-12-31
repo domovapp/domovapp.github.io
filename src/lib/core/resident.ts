@@ -141,8 +141,9 @@ function assemblyView(book: Book, a: Assembly, mine: Set<string>): AssemblyView 
 export function residentView(book: Book, unitIds: string[], today: string, owned = unitIds, userId?: string): ResidentView {
 	const mine = new Set(unitIds.filter((id) => book.units.some((u) => u.id === id)));
 	const voting = new Set(owned.filter((id) => mine.has(id)));
-	const charges = chargesNow(book);
-	const all = accounts(book, charges);
+	const noon = new Date(`${today}T12:00:00`);
+	const charges = chargesNow(book, noon);
+	const all = accounts(book, charges, noon);
 	const own = <T extends { unitId: string }>(list: T[]) => list.filter((x) => mine.has(x.unitId));
 	const plain = (u: Unit): Unit => {
 		const { contact: _, ...rest } = u;

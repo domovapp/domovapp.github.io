@@ -45,8 +45,8 @@ function holds(b: Book, months: string[]) {
 }
 const whose = (b: Book, upTo: string) => {
 	const a = accounts(b, allCharges(b, upTo));
-	const w = cashOwners(b, a);
-	expect(w.ahead - w.owes + w.fund + w.former + w.waiting + w.common).toBe(cashOnHand(b));
+	const w = cashOwners(b, a, upTo);
+	expect(w.ahead - w.owes + w.fund + w.former + w.waiting - w.prepaid + w.common).toBe(cashOnHand(b));
 	return w;
 };
 
@@ -79,7 +79,7 @@ describe('други приходи (RG-51) и чии са парите (RG-52)'
 		const a = accounts(k.b, allCharges(k.b, '2027-01'));
 		expect(cashOnHand(k.b)).toBe(17_000);
 		expect([a.get('u1')!.balance, fundState(k.b, a).other]).toEqual([500 - 300, 2000]);
-		expect(whose(k.b, '2027-01')).toEqual({ ahead: 200, owes: 600, fund: 900 + 2000, former: 0, waiting: 0, common: 10_000 - 500 + 5000 });
+		expect(whose(k.b, '2027-01')).toEqual({ ahead: 200, owes: 600, fund: 900 + 2000, former: 0, waiting: 0, prepaid: 0, common: 10_000 - 500 + 5000 });
 	});
 	it('не се променя, трие се с причина, пази заключения месец', () => {
 		const k = kit();

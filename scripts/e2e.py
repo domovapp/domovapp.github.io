@@ -207,7 +207,7 @@ with sync_playwright() as p:
     ok('А4: текущият месец не може да се приключи преди края си', a.get_by_role('button', name='Приключи януари 2027').is_disabled())
     a.on('dialog', lambda d: d.accept('грешен имот') if d.type == 'prompt' else d.accept())
     for m in ('октомври', 'ноември', 'декември'):
-        a.locator('input[type=month]').fill({'октомври': '2026-10', 'ноември': '2026-11', 'декември': '2026-12'}[m])
+        a.get_by_label('Месец', exact=True).fill({'октомври': '2026-10', 'ноември': '2026-11', 'декември': '2026-12'}[m])
         a.get_by_role('button', name=f'Приключи {m}').click()
         a.wait_for_timeout(250)
     shot(a, '4-priklyuchen')
@@ -275,7 +275,7 @@ with sync_playwright() as p:
     # RG-45: делът на тези, които не плащат
     a.goto(URL + '/app/expenses')
     a.wait_for_timeout(400)
-    a.locator('input[type=month]').fill('2026-12')
+    a.get_by_label('Месец', exact=True).fill('2026-12')
     a.wait_for_timeout(200)
     ok('RG-45: месецът показва какво остава за касата', a.get_by_text('Остава за касата:').count() == 1)
     a.goto(URL + '/app/settings')
@@ -469,7 +469,7 @@ with sync_playwright() as p:
     a.get_by_label('Година').select_option(index=years - 1)
     a.wait_for_timeout(200)
     st, inc, exp, end = row('В касата в началото'), row('Всичко приходи'), row('Всичко разходи'), row('В касата в края')
-    extra = [x for n, k in (('Още неплатени от тях', 1), ('Платени стари сметки', 1)) if a.get_by_role('rowheader', name=n, exact=True).count() for x in [row(n)]]
+    extra = [x for n, k in (('Неплатени през същия месец', 1), ('Платени за други месеци', 1)) if a.get_by_role('rowheader', name=n, exact=True).count() for x in [row(n)]]
     ok('RG-54: приходи и разходи се връзват за всеки месец и за годината', len(st) > 1 and all(st[i] + inc[i] - exp[i] + sum(x[i] for x in extra) == end[i] for i in range(len(st))), [st, inc, exp, extra, end])
     shot(a, '12-prihodi-razhodi')
     with a.expect_download() as d:

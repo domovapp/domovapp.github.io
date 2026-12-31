@@ -39,7 +39,7 @@
 	let reason = $state('');
 	let err = $state('');
 
-	const bills = $derived(unpaidExpenses(book).filter((e) => e.amount === -m.amount));
+	const bills = $derived(unpaidExpenses(book).filter((e) => !e.span && e.amount === -m.amount));
 	const date = $derived(bookDate(book, m.date));
 	const separate = $derived(fundIsSeparate(book));
 	const cent = (v: string) => {

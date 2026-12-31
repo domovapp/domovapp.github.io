@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { annualSummary, checks, hasFund, unpaidExpenses, wageMissing, type Status } from '#lib/core/ledger.ts';
+	import { annualSummary, billTotal, checks, hasFund, type Status, unpaidExpenses, wageMissing, wholeBills } from '#lib/core/ledger.ts';
 	import { holdersOf } from '#lib/core/ops.ts';
 	import { usedFiles } from '#lib/core/files.ts';
 	import { flat, onFloors } from '#lib/core/floors.ts';
@@ -50,7 +50,7 @@
 	const sel = $derived(selected && book.units.some((u) => u.id === selected) ? selected : null);
 	const holders = $derived(holdersOf(book.settings));
 	const annual = $derived(annualSummary(book, new Date().getFullYear(), todayIso()));
-	const unpaid = $derived(unpaidExpenses(book));
+	const unpaid = $derived(wholeBills(unpaidExpenses(book)));
 	/** Съседи, които чакат одобрение на данните си (RG-135). */
 	const asks = $derived(waitingFor.asks);
 	onMount(() => void waitingFor.load(store.rec?.id));
@@ -141,7 +141,7 @@
 				<p class="big num">{formatEur(s.cash)}</p>
 				{#if holders.length > 1}<p class="hint">{#each holders as h, i (h.id)}{i ? ' · ' : ''}{h.name}: <span class="whole">{formatEur(s.cashByHolder.get(h.id) ?? 0)}</span>{/each}</p>{/if}
 				{#if hasFund(book)}<p class="hint">Във фонд „Ремонт“: <span class="whole">{formatEur(s.fund.inHand)}</span>{#if s.fund.missing}{' '}· дължат се още <span class="whole">{formatEur(s.fund.missing)}</span>{/if}</p>{/if}
-				{#if unpaid.length}<p class="hint"><a href={resolve('/app/expenses')}>Чакат плащане {unpaid.length === 1 ? '1 сметка' : `${unpaid.length} сметки`}: {formatEur(unpaid.reduce((t, x) => t + x.amount, 0))}</a></p>{/if}
+				{#if unpaid.length}<p class="hint"><a href={resolve('/app/expenses')}>Чакат плащане {unpaid.length === 1 ? '1 сметка' : `${unpaid.length} сметки`}: {formatEur(unpaid.reduce((t, x) => t + billTotal(x), 0))}</a></p>{/if}
 				{#if s.cashShare}<p class="hint">Поети от касата през {year}: {formatEur(s.cashShare)} (дял на имотите, които не плащат)</p>{/if}
 				<details>
 					<summary>Чии са парите</summary>
@@ -151,6 +151,7 @@
 						{#if s.whose.fund}<dt>Фонд „Ремонт“{s.fund.missing ? ' (с дължимото)' : ''}</dt><dd>{formatEur(s.whose.fund)}</dd>{/if}
 						{#if s.whose.former}<dt>Бивши собственици</dt><dd>{formatEur(s.whose.former)}</dd>{/if}
 						{#if s.whose.waiting}<dt>За неплатени сметки</dt><dd>{formatEur(s.whose.waiting)}</dd>{/if}
+						{#if s.whose.prepaid}<dt>{t.bill.prepaid}</dt><dd>{formatEur(-s.whose.prepaid)}</dd>{/if}
 						<dt>Общи пари</dt><dd>{formatEur(s.whose.common)}</dd>
 					</dl>
 					<p>{s.whose.common < 0 ? 'Общите пари са на минус. Разликата засега е покрита с парите, внесени напред от съседите.' : 'Общите пари са от началото и от други приходи, без поетото от касата.'}</p>

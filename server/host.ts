@@ -8,6 +8,7 @@ import { accessSync, appendFileSync, chmodSync, chownSync, constants, copyFileSy
 import { createServer } from 'node:net';
 import { cpus, freemem, networkInterfaces, release, tmpdir, totalmem, uptime, version as osVersion } from 'node:os';
 import { join, resolve } from 'node:path';
+import { named } from './named.ts';
 import { place, TASK, TASK2, updating } from './place.ts';
 import { BadFile, download, getRelease, installerName, isSame, RELEASES } from './release.ts';
 import { clean } from './report.ts';
@@ -480,18 +481,6 @@ async function cloudflared(): Promise<string> {
 	return exe;
 }
 
-/** Новото име става известно след няколко секунди. Който го отвори по-рано, помни „няма такъв адрес“ с минути. */
-async function known(url: string) {
-	const ask = `https://1.1.1.1/dns-query?type=A&name=${new URL(url).hostname}`;
-	for (let i = 0; i < 20; i++) {
-		const r = await fetch(ask, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(5000) })
-			.then((x) => x.json() as Promise<{ Answer?: unknown[] }>)
-			.catch(() => null);
-		if (r?.Answer?.length) return;
-		await sleep(1500);
-	}
-}
-
 async function trial() {
 	const exe = await cloudflared();
 	const before = getSetting(settings(), 'PUBLIC_URL');
@@ -527,13 +516,19 @@ async function trial() {
 	// Enter, Ctrl+C или затваряне на прозореца.
 	for (const s of ['SIGINT', 'SIGHUP', 'SIGTERM', 'SIGBREAK'] as const) if (win || s !== 'SIGBREAK') process.on(s, () => void end());
 	tunnel.once('exit', () => void end());
+	process.stdin.once('data', () => void end()).once('end', () => void end());
+	// Чак когато адресът работи, го научава и сървърът: иначе „На телефона“ показва код, който още не се отваря.
+	const ready = await named(new URL(url).hostname, () => console.log(w.late), { minutes: process.env.CI ? 8 : 30 });
+	if (ended) return new Promise(() => {});
+	if (!ready) {
+		console.log(w.neverNamed);
+		return end();
+	}
 	save('PUBLIC_URL', url);
 	await restart();
-	await known(url);
 	console.log(w.trial(url));
 	// Страницата с QR код е на този компютър; explorer я отваря в браузъра на човека, без правата на този прозорец.
 	if (win && !process.env.CI) spawn('explorer.exe', [`http://localhost:${port()}/phone`], { stdio: 'ignore', detached: true }).on('error', () => undefined).unref();
-	process.stdin.once('data', () => void end()).once('end', () => void end());
 	await new Promise(() => {});
 }
 

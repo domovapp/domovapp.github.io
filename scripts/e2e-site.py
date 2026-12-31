@@ -115,6 +115,7 @@ with sync_playwright() as p:
     a.get_by_role('link', name='Всички файлове и версии').click()
     a.wait_for_url('**/download#files')
     pick = a.locator('.hero').get_by_role('group', name='Система')
+    a.wait_for_function("() => !document.querySelector('.hero').getAnimations({ subtree: true }).length")
     seen = a.evaluate('''() => { const b = [...document.querySelectorAll('.hero .systems button')].find((x) => x.getAttribute('aria-pressed') === 'false');
         let e = b, bg = 'rgba(0, 0, 0, 0)'; while (e && bg === 'rgba(0, 0, 0, 0)') { bg = getComputedStyle(e).backgroundColor; e = e.parentElement; }
         return [getComputedStyle(b).color, bg]; }''')

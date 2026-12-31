@@ -233,14 +233,14 @@ p = subprocess.Popen([*os_.CMD, 'proba'], stdin=subprocess.PIPE, stdout=subproce
 seen = ''
 for line in p.stdout:
     seen += line.decode('utf-8', 'replace')
-    if 'натиснете Enter' in seen or 'Натиснете Enter' in seen:
+    if 'За край натиснете Enter' in seen:
         break
 url = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com', seen)
 if url:
-    ok('временният адрес се отваря от интернет', wait(lambda: call('/api/health', base=url[0]).get('ok') is True, 60), seen)
+    ok('временният адрес се отваря от интернет', wait(lambda: call('/api/health', base=url[0]).get('ok') is True, 90), f"{call('/api/health', base=url[0])} {seen}")
     ok('и сървърът го знае', setting('PUBLIC_URL') == url[0], setting('PUBLIC_URL'))
 else:
-    print('::warning::Cloudflare не даде адрес, тази проба е пропусната: ' + seen[-500:].replace('\n', ' '))
+    print('::warning::Cloudflare не даде или не обяви адрес, тази проба е пропусната: ' + seen[-500:].replace('\n', ' '))
 try:
     p.stdin.write(b'\n')
     p.stdin.close()

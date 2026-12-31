@@ -75,6 +75,8 @@ until curl -fs http://localhost:8080/api/health >/dev/null 2>&1; do
 	[ $i -lt 30 ] || { echo "Програмата не отговаря. Вижте: cd $DIR && $D compose logs domovapp"; exit 1; }
 	sleep 2
 done
+# Cloudflare понякога обявява новия адрес чак след минути. Който го отвори по-рано, помни, че го няма.
+$D compose exec -T domovapp node --disable-warning=ExperimentalWarning server/named-cli.ts "$url" || true
 code=$($D compose logs --no-color domovapp 2>/dev/null | grep -o 'Код: [A-Z0-9-]*' | tail -1 || true)
 fresh=$(curl -fs http://localhost:8080/api/session 2>/dev/null | grep -c '"setup":true' || true)
 

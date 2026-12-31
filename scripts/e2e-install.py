@@ -233,7 +233,7 @@ p = subprocess.Popen([*os_.CMD, 'proba'], stdin=subprocess.PIPE, stdout=subproce
 seen = ''
 for line in p.stdout:
     seen += line.decode('utf-8', 'replace')
-    if 'За край натиснете Enter' in seen:
+    if 'За край натиснете Enter' in seen or 'не обяви адреса' in seen:
         break
 url = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com', seen)
 if url:

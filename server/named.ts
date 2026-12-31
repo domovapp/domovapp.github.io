@@ -1,4 +1,4 @@
-import { Resolver, resolve4, resolveNs } from 'node:dns/promises';
+import { Resolver } from 'node:dns/promises';
 
 /**
  * Обявен ли е вече временният адрес. Който го отвори по-рано, помни „няма такъв адрес“ с минути, а с него и домашният рутер.
@@ -7,9 +7,10 @@ import { Resolver, resolve4, resolveNs } from 'node:dns/promises';
  */
 export async function askNamed(host: string): Promise<boolean | null> {
 	// „Няма го“ важи само от техния сървър. Ако не се стигне до него, не значи нищо.
-	const r = new Resolver({ timeout: 3000, tries: 1 });
-	const reached = await resolveNs(host.split('.').slice(1).join('.'))
-		.then((names) => Promise.all(names.slice(0, 2).map((n) => resolve4(n))))
+	const [mine, r] = [new Resolver({ timeout: 3000, tries: 1 }), new Resolver({ timeout: 3000, tries: 1 })];
+	const reached = await mine
+		.resolveNs(host.split('.').slice(1).join('.'))
+		.then((names) => Promise.all(names.slice(0, 2).map((n) => mine.resolve4(n))))
 		.then((ips) => (r.setServers(ips.flat()), true))
 		.catch(() => false);
 	if (reached) {
@@ -32,21 +33,22 @@ const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  * Чака името да бъде обявено. Обикновено е до секунди, но от декември 2026 г. Cloudflare понякога бави с 2 до 20 минути.
  * late се вика веднъж, ако се проточи. false — не е обявен и след края на чакането.
  */
-export async function named(host: string, late: () => void, { minutes = 30, ask = askNamed, sleep = pause } = {}): Promise<boolean> {
-	let [passed, told, blind] = [0, false, 0];
-	while (passed < minutes * 60) {
+export async function named(host: string, late: () => void, { minutes = 30, ask = askNamed, sleep = pause, now = Date.now } = {}): Promise<boolean> {
+	const from = now();
+	// По часовника, а не по броя на паузите: при бавна мрежа и самото питане отнема време.
+	const passed = () => (now() - from) / 1000;
+	let [told, blind] = [false, 0];
+	while (passed() < minutes * 60) {
 		const r = await ask(host);
 		if (r) return true;
 		// Няма как да се провери: адресът се показва, както досега, вместо да се чака напразно.
 		blind = r === null ? blind + 1 : 0;
-		if (blind >= 10) return true;
-		if (passed >= 20 && !told) {
+		if (blind >= 10 || (blind >= 3 && passed() > 60)) return true;
+		if (passed() >= 20 && !told) {
 			told = true;
 			late();
 		}
-		const step = passed < 30 ? 2 : 5;
-		await sleep(step * 1000);
-		passed += step;
+		await sleep(passed() < 30 ? 2000 : 5000);
 	}
 	return false;
 }

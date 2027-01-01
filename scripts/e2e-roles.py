@@ -15,6 +15,7 @@ import tempfile
 import time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from datetime import date
 from pathlib import Path
 from threading import Thread
 
@@ -22,6 +23,9 @@ from playwright.sync_api import sync_playwright
 
 from screens import bring, catch, entered, face
 
+# Воденето започва два месеца назад: проверката не зависи от днешния ден.
+_m = date.today().year * 12 + date.today().month - 3
+START = f'{_m // 12}-{_m % 12 + 1:02d}'
 ROOT = Path(__file__).resolve().parent.parent
 SITE = Path(sys.argv[1]).resolve()
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -128,7 +132,7 @@ try:
         tech.get_by_label('Гаражи').fill('3')
         for floor, n in enumerate((2, 4, 3, 2), 1):
             tech.get_by_label(f'ет. {floor}', exact=True).first.fill(str(n))
-        tech.get_by_label('Първи месец в Domovapp').fill('2026-10')
+        tech.get_by_label('Първи месец в Domovapp').fill(START)
         tech.get_by_label('Пари в касата към началото').fill('150,50')
         tech.get_by_role('button', name='Създай').click()
         tech.wait_for_url('**/app/units')
@@ -263,8 +267,7 @@ try:
 
         # ── Приключен месец: управителят не може, техникът може ──
         go(man, '/app/expenses')
-        for _ in range(2):
-            man.get_by_role('button', name='Предишен месец').click()
+        man.get_by_label('Месец', exact=True).fill(START)
         man.get_by_role('button', name=re.compile('^Приключи')).click()
         man.get_by_text('Месецът е приключен').wait_for()
         ok('в приключен месец управителят няма „Поправи“', man.get_by_role('button', name='Поправи', exact=True).count() == 0)

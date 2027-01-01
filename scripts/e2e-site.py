@@ -77,13 +77,13 @@ with sync_playwright() as p:
     a.goto(URL + '/')
     ok('менюто е от четири имена, а „Демо“ е накрая и е бутон', a.locator('header nav a').all_inner_texts() == ['Начало', 'Какво може', 'Изтегляне', 'Демо'] and a.evaluate("() => { const [d, x] = ['a.demo', 'a:not(.demo):not([aria-current])'].map(q => getComputedStyle(document.querySelector('header nav ' + q)).backgroundColor); return d !== x && d !== 'rgba(0, 0, 0, 0)'; }"), a.locator('header nav a').all_inner_texts())
     box = a.locator('.account')
-    ok('първо се вижда имотът, който дължи', 'Ап. 5' in box.inner_text() and 'Дължи 17,65 €' in box.inner_text(), box.inner_text())
+    ok('първо се вижда имотът, който дължи', 'Ап. 5' in box.inner_text() and 'Дължи 17,65\xa0€' in box.inner_text(), box.inner_text())
     a.get_by_role('button', name='Ап. 7: 2,35 € напред').click()
-    ok('друг прозорец показва своята сметка', 'Ап. 7' in box.inner_text() and '2,35 € напред' in box.inner_text(), box.inner_text())
+    ok('друг прозорец показва своята сметка', 'Ап. 7' in box.inner_text() and '2,35\xa0€ напред' in box.inner_text(), box.inner_text())
     a.get_by_role('button', name='Ап. 3: Платено').click()
     ok('платеното е „Платено“', 'Платено' in box.inner_text())
-    sums = [int(x.replace(',', '')) for x in re.findall(r'(\d+,\d\d) €', a.locator('.account li').all_inner_texts().__str__())]
-    ok('сборът на четирите сметки е 17,65 €', sum(sums) == 1765, sums)
+    sums = [int(x.replace(',', '')) for x in re.findall(r'(\d+,\d\d)(?:\s|\\xa0)€', a.locator('.account li').all_inner_texts().__str__())]
+    ok('сборът на четирите сметки е 17,65\xa0€', sum(sums) == 1765, sums)
 
     ok('нито един прозорец не е скрит под картата', a.evaluate("() => [...document.querySelectorAll('.pane')].every(e => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e.contains(t); })"))
 
@@ -220,9 +220,9 @@ with sync_playwright() as p:
     # С думата „Дължи“ сумата е без минус, и в програмата, и на сайта (RG-165)
     a.goto(URL + '/app?demo')
     a.locator('.facade .win.owes').first.click()
-    ok('демото: „Дължи“ е без минус и се казва веднъж', re.fullmatch(r'Дължи \d[\d\s]*,\d\d €', a.locator('.bal').inner_text().replace('\xa0', ' ')) is not None and a.locator('.acc .badge').count() == 0, a.locator('.acc').inner_text()[:200])
+    ok('демото: „Дължи“ е без минус и се казва веднъж', re.fullmatch(r'Дължи \d[\d\s]*,\d\d €', ' '.join(a.locator('.bal').inner_text().split())) is not None and a.locator('.acc .badge').count() == 0, a.locator('.acc').inner_text()[:200])
     a.locator('.facade .win.paid').first.click()
-    ok('демото: платеното е „Платено напред“ или нула', re.match(r'(Платено напред )?\d', a.locator('.bal').inner_text()) is not None, a.locator('.bal').inner_text())
+    ok('демото: платеното е „Платено напред“ или нула', re.match(r'(Платено напред\s)?\d', a.locator('.bal').inner_text()) is not None, a.locator('.bal').inner_text())
 
     # Всички вътрешни връзки и картинки
     links = set()

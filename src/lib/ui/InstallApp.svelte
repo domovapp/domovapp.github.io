@@ -7,8 +7,6 @@
 	/** always: на страницата за инсталиране не се скрива с „По-късно“ и казва и когато вече е сложено. */
 	let { always = false }: { always?: boolean } = $props();
 	const i = t.install;
-	const KEY = 'domovapp.install';
-	const REST = 30 * 864e5;
 
 	let here = $state(false);
 	let hidden = $state(false);
@@ -17,20 +15,12 @@
 	const phone = $derived(way === 'iphone' || way === 'android' || (here && /Android/.test(navigator.userAgent)));
 
 	onMount(() => {
-		try {
-			hidden = !always && Date.now() - Number(localStorage.getItem(KEY) ?? 0) < REST;
-		} catch {
-			// Без място или частен режим: просто се вижда.
-		}
+		hidden = !always && install.rested;
 		here = true;
 	});
 	function later() {
 		hidden = true;
-		try {
-			localStorage.setItem(KEY, String(Date.now()));
-		} catch {
-			// виж горе
-		}
+		install.later();
 	}
 </script>
 

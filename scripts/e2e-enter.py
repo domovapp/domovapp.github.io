@@ -170,7 +170,7 @@ try:
         }""", book)
         n.reload()
         n.locator('.sum.owes').wait_for()
-        ok('дългът е първото нещо на екрана', 'Дължите 17,65' in n.locator('.sum').inner_text(), n.locator('.sum').inner_text())
+        ok('дългът е първото нещо на екрана', 'Дължите 17,65' in ' '.join(n.locator('.sum').inner_text().split()), n.locator('.sum').inner_text())
         ok('новината е на същия екран', n.get_by_text('Чистим мазето в събота').count() == 1)
         n.wait_for_timeout(300)
         shot(n, 'n3-smetka')
@@ -280,6 +280,59 @@ try:
         again.get_by_role('button', name='Сканирай кода').wait_for()
         ok('същият адрес не отваря нищо на друг телефон', again.locator('.sum').count() == 0)
 
+        # Известията се предлагат на първия екран, а с „Изход“ спират (RG-177). Услугата на Google е заместена, сървърът е истинският.
+        PUSH = '''
+            const m = window.matchMedia.bind(window); window.matchMedia = q => q.includes('standalone') ? { matches: true, addEventListener() {}, removeEventListener() {} } : m(q);
+            if (location.protocol !== 'about:') { const mem = localStorage, sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/proba', options: {}, toJSON: () => ({ endpoint: sub.endpoint, keys: { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' } }), unsubscribe: async () => (mem.removeItem('proba-sub'), true) };
+            Object.defineProperty(Notification, 'permission', { get: () => mem.getItem('proba-perm') ?? 'default' });
+            Notification.requestPermission = async () => (mem.setItem('proba-perm', 'granted'), 'granted');
+            PushManager.prototype.subscribe = async () => (mem.setItem('proba-sub', '1'), sub);
+            PushManager.prototype.getSubscription = async () => mem.getItem('proba-sub') ? sub : null; }
+        '''
+        code = lambda no: a.evaluate("async ([id, u]) => (await (await own('/api/books/' + id + '/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ units: [u], temp: true }) })).json()).notes[0].code", [book, units[no]]).replace('-', '')
+        told = lambda: a.evaluate("async id => (await (await own('/api/books/' + id + '/residents')).json()).list.filter(r => r.push).map(r => r.unit)", book)
+        bell = person()
+        bell.add_init_script(PUSH)
+
+        def come(no):
+            bell.goto('about:blank')
+            bell.goto(f'{URL}/login#k-{code(no)}')
+            bell.get_by_role('button', name='Да, това съм аз').click()
+            bell.locator('.sum').wait_for()
+
+        ask = bell.get_by_role('heading', name='Да ви известяваме ли?')
+        come('2')
+        ask.wait_for()
+        for name, (w, h, font) in SIZES.items():
+            bell.set_viewport_size({'width': w, 'height': h})
+            bell.evaluate('f => (document.documentElement.style.fontSize = f + "%")', font)
+            bad = bell.evaluate(CHECK)
+            ok(f'{name} {w}: първият екран пита за известия', not bad, bad)
+        bell.evaluate('document.documentElement.style.fontSize = ""')
+        bell.set_viewport_size({'width': 390, 'height': 844})
+        if SHOTS:
+            bell.evaluate("document.querySelectorAll('.sum .whole, .bal .whole').forEach(e => (e.textContent = '12\\u00a0345,67\\u00a0€'))")
+            bell.screenshot(path=SHOTS / 'n6-izvestia.png', full_page=True)
+        bell.get_by_role('button', name='Включи известията').click()
+        bell.get_by_text('Известията са включени.').wait_for()
+        ok('телефонът е записан при този съсед', told() == [units['2']], told())
+        bell.reload()
+        bell.locator('.sum').wait_for()
+        bell.wait_for_timeout(500)
+        ok('после не пита пак', ask.count() == 0)
+        bell.get_by_role('button', name='Изход').click()
+        bell.wait_for_url('**/login**')
+        ok('след „Изход“ известията на този съсед спират', told() == [], told())
+        come('4')
+        ask.wait_for()
+        ok('следващият на същия телефон решава сам', told() == [], told())
+        bell.get_by_role('button', name='Не сега').click()
+        bell.reload()
+        bell.locator('.sum').wait_for()
+        bell.wait_for_timeout(500)
+        ok('„Не сега“ не пита при всяко отваряне', ask.count() == 0)
+        bell.context.close()
+
         # Размерите
         last = notes[units['3']].replace('-', '')
         for name, (w, h, font) in SIZES.items():
@@ -292,6 +345,9 @@ try:
                     s.get_by_role('button', name='Да, това съм аз').wait_for()
                 if font != 100:
                     s.add_style_tag(content=f':root {{ font-size: {font}% }}')
+                # Голяма сума: цяла на един ред и под думата (RG-176).
+                big = s.evaluate("() => { const l = [...document.querySelectorAll('.sum .whole, .bal .whole')]; l.forEach(e => (e.textContent = '12\\u00a0345,67\\u00a0€')); return l.length; }")
+                path == '/home' and ok(f'{name} {w}: има сума за проверка', big > 0, big)
                 bad = s.evaluate(CHECK)
                 ok(f'{name} {w}: {path.split("#")[0]}{" с бележка" if "#" in path else ""}', not bad, bad)
             s.context.close()

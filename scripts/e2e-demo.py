@@ -77,7 +77,7 @@ with sync_playwright() as p:
     ok('няма „Всички сгради“ и напомняне за архив', a.get_by_role('link', name='Всички сгради').count() == 0 and a.get_by_text('Данните са само в този браузър').count() == 0)
     shot(a, 'tablo', full_page=True)
     win(a, '8').click()
-    ok('„Дължи“ е без минус и се казва веднъж', re.fullmatch(r'Дължи \d[\d\s]*,\d\d €', a.locator('.bal').first.inner_text().replace('\xa0', ' ')) is not None, a.locator('.bal').first.inner_text())
+    ok('„Дължи“ е без минус и се казва веднъж', re.fullmatch(r'Дължи \d[\d\s]*,\d\d €', ' '.join(a.locator('.bal').first.inner_text().split())) is not None, a.locator('.bal').first.inner_text())
     for path in PATHS:
         a.goto(URL + path)
         a.locator('main .title, main h1').first.wait_for()

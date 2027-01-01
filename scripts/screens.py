@@ -24,6 +24,13 @@ CHECK = """() => {
   // Прозорците на фасадата не се застъпват.
   const wins = [...document.querySelectorAll('.win')].map(e => e.getBoundingClientRect());
   for (let i = 1; i < wins.length; i++) { const a = wins[i - 1], b = wins[i]; if (a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1) { bad.push('застъпени прозорци'); break; } }
+  // Сумата стои цяла на един ред: нито „€“, нито част от числото слиза надолу (RG-176).
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) for (const m of texts.currentNode.nodeValue.matchAll(/[−+-]?\\d[\\d\\s]*,\\d\\d\\s€/g)) {
+    const r = document.createRange(); r.setStart(texts.currentNode, m.index); r.setEnd(texts.currentNode, m.index + m[0].length);
+    const q = [...r.getClientRects()].filter(x => x.width > 1);
+    if (q.length > 1 && q.at(-1).top - q[0].top > 4) bad.push('сума на два реда „' + m[0] + '“ в ' + texts.currentNode.parentElement.tagName + '.' + texts.currentNode.parentElement.className);
+  }
   return bad.slice(0, 4);
 }"""
 

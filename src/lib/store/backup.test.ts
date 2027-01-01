@@ -26,7 +26,7 @@ describe('отваряне на архив', () => {
 	});
 	it('архив с преместени дялове се отваря, но казва къде (RG-148)', async () => {
 		const { odd } = await readBackup(archive((c) => ({ ...c, amount: c.unitId === 'u1' ? 0 : 2000 })));
-		expect(odd).toEqual(['януари 2027 г.: Ап. 1: 0,00 € вместо 10,00 €; Ап. 2: 20,00 € вместо 10,00 €']);
+		expect(odd).toEqual(['януари 2027 г.: Ап. 1: 0,00\u00a0€ вместо 10,00\u00a0€; Ап. 2: 20,00\u00a0€ вместо 10,00\u00a0€']);
 	});
 	it('дробни центове и непознат имот не се отварят', async () => {
 		await expect(readBackup(archive((c) => ({ ...c, amount: c.amount + 0.5 })))).rejects.toThrow('повреден');

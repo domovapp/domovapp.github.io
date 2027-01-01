@@ -3,7 +3,9 @@
 
 	let q = $state('');
 	let limit = $state(200);
-	const entries = $derived([...(store.rec?.entries ?? [])].reverse().filter((e) => !q || e.text.toLowerCase().includes(q.toLowerCase())));
+	/** Сумите са с неделим интервал, а човек пише обикновен. */
+	const plain = (s: string) => s.toLowerCase().replaceAll('\u00a0', ' ');
+	const entries = $derived([...(store.rec?.entries ?? [])].reverse().filter((e) => !q || plain(e.text).includes(plain(q))));
 	const fmt = (iso: string) => new Date(iso).toLocaleString('bg-BG', { dateStyle: 'short', timeStyle: 'short' });
 </script>
 

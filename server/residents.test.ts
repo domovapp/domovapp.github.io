@@ -657,6 +657,25 @@ describe('допитвания през сървъра (RG-74, RG-80)', () => {
 		expect((await b.post('home/es-1/vote', { poll: 'q1', unit: unit('2'), choice: 'може би' })).status).toBe(409);
 		expect((await b.post('home/es-1/vote', { poll: 'q1', unit: unit('2'), choice: 'no' })).body.polls[0].mine[0].choice).toBe('no');
 	});
+	it('включените известия се пробват веднага и са на този, който е влязъл (RG-177)', async () => {
+		const a = await manager(false);
+		const [b, c] = [await neighbour(a, '3', '0888333333'), await neighbour(a, '4', '0888444444')];
+		const e = createECDH('prime256v1');
+		const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/edin', p256dh: e.generateKeys().toString('base64url'), auth: Buffer.alloc(16, 7).toString('base64url') };
+		const pushed: RequestInit[] = [];
+		vi.stubGlobal('fetch', async (_: string, init: RequestInit) => (pushed.push(init), new Response('', { status: 201 })));
+		await b.post('me/push', { sub, hello: true });
+		await app.settle();
+		expect(pushed).toHaveLength(1);
+		expect(JSON.parse(open(Buffer.from(pushed[0].body as Uint8Array), e, sub.auth))).toMatchObject({ title: 'Известията работят', url: '/' });
+		// Същият телефон, но влязъл е друг съсед: записва се на него, без второ пробно известие.
+		const on = async () => (await a.get('books/es-1/residents')).body.list.filter((r: { push: boolean }) => r.push).map((r: { unit: string }) => r.unit);
+		expect(await on()).toEqual([unit('3')]);
+		await c.post('me/push', { sub });
+		await app.settle();
+		expect(pushed).toHaveLength(1);
+		expect(await on()).toEqual([unit('4')]);
+	});
 	it('гласовете не пречат на домоуправителя да запише, а друга промяна — да', async () => {
 		const a = await manager(false);
 		await ops(a, { t: 'put', c: 'polls', r: poll });

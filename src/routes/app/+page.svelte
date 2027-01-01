@@ -27,6 +27,7 @@
 	import StatusChips from '#lib/ui/StatusChips.svelte';
 	import UnitTable from '#lib/ui/UnitTable.svelte';
 	import { remembered, remember } from '#lib/ui/view.ts';
+	import AskPush from '#lib/ui/AskPush.svelte';
 
 	const book = $derived(store.book!);
 	const s = $derived(store.sum!);
@@ -93,6 +94,7 @@
 	</section>
 {/if}
 
+{#if SERVER && store.canEdit}<AskPush lead={t.ask.push.leadManager} icon />{/if}
 {#if fresh}<p class="notice warn"><a href={resolve('/app/issues')}>{t.issues.dash(fresh)}</a></p>{/if}
 {#if asks}<p class="notice warn"><a href="{resolve('/app/neighbors')}#iskania">{t.folk.asksDash(asks)}</a></p>{/if}
 {#if outside.error}<p class="notice err" role="alert">{t.version.outside(dateBg(todayIso(new Date(outside.since ?? Date.now()))), outside.error)}</p>{/if}
@@ -241,9 +243,6 @@
 	.cash .label,
 	.cash .hint {
 		color: var(--on-primary);
-	}
-	.whole {
-		white-space: nowrap;
 	}
 	.cash a {
 		color: #fff;

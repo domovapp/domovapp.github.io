@@ -159,7 +159,7 @@ describe('фондът по идеални части, но не под мини
 	const wage = { minWage: { '2027': 62_000 } };
 	const part = (n: number) => ({ idealPart: n === 1 ? 50 : n === 2 ? undefined : 2 });
 	const fund = (floor?: true) => fundCharges(kit(undefined, { ...wage, fund: { method: 'idealParts', amount: 20_000, floor } }, part).b, '2027-01');
-	it('който е под 6,20 €, плаща 6,20 €; който е над, плаща по дела си', () => {
+	it('който е под 6,20\u00a0€, плаща 6,20\u00a0€; който е над, плаща по дела си', () => {
 		const by = new Map(fund(true).map((c) => [c.unitId, c]));
 		// 26 имота по 2 и един с 50: общо 102 части.
 		expect(by.get('u1')).toMatchObject({ amount: 9804, weight: 50 });
@@ -223,7 +223,7 @@ describe('проверка на архив (RG-148)', () => {
 	it('преместени пари между имоти се виждат, макар сборът да се връзва', () => {
 		const { k, entries } = closed((a, u) => (u === 'u1' ? 1000 : u === 'u2' ? -800 : a));
 		expect(checks(k.b)).toEqual([]);
-		expect(audit(entries)).toEqual(['януари 2027 г.: Ап. 1: 10,00 € вместо 1,00 €; Ап. 2: −8,00 € вместо 1,00 €']);
+		expect(audit(entries)).toEqual(['януари 2027 г.: Ап. 1: 10,00\u00a0€ вместо 1,00\u00a0€; Ап. 2: −8,00\u00a0€ вместо 1,00\u00a0€']);
 	});
 	it('самопроверката хваща дялове, които не правят сметката', () => {
 		expect(checks(closed((a, u) => (u === 'u1' ? 500 : a)).k.b).map((i) => i.text)).toEqual(['„Ток общи части“ (януари 2027 г.): дяловете не се връзват със сумата.']);

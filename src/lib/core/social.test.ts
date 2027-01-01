@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { demoBook } from '../sample/demo.ts';
-import { accounts } from './ledger.ts';
+import { accounts, chargesNow } from './ledger.ts';
 import { apply, check, type Op } from './ops.ts';
 import { nextRuling, pollState, tally, voteId, voters } from './polls.ts';
 import { residentView } from './resident.ts';
@@ -79,7 +79,7 @@ describe('какво вижда съседът (RG-79)', () => {
 		const me = b.units[2];
 		const v = residentView(b, [me.id], TODAY);
 		expect(v.book.units.map((u) => u.id)).toEqual([me.id]);
-		expect(v.accounts).toEqual([accounts(b).get(me.id)]);
+		expect(v.accounts).toEqual([accounts(b, chargesNow(b, new Date(TODAY))).get(me.id)]);
 		expect(v.charges.length).toBeGreaterThan(0);
 		expect(v.charges.every((c) => c.unitId === me.id)).toBe(true);
 		expect(v.book.payments.every((p) => p.unitId === me.id)).toBe(true);

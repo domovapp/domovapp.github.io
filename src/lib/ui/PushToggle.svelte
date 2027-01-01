@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '../store/remote.ts';
 	import { t } from '../texts/index.ts';
-	import { pushOff, pushOn, pushState, type PushState } from './push.ts';
+	import { pushOff, pushOn, pushState, type PushState } from '../store/push.ts';
 
 	/** Известия на това устройство: при съседа и при домоуправителя. */
 	let { key = '' }: { key?: string } = $props();

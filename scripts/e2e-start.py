@@ -109,7 +109,7 @@ try:
             a.wait_for_url('**/app')
             a.locator('.facade').first.wait_for()
             ok('сградата е една', len(books()) == 1)
-            cash = re.search(r'Каса сега\s+(\S+ €)', sums)[1]
+            cash = re.search(r'Каса сега\s+(\S+\s€)', sums)[1]
             ok('касата на таблото е тази от проверката', cash.replace('\xa0', ' ') in a.inner_text('main, body').replace('\xa0', ' '), cash)
             return sums, ends
 

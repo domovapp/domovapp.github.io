@@ -6,6 +6,7 @@ import {
 	annualStatus,
 	annualSummary,
 	cashByHolder,
+	chargesNow,
 	cashOnHand,
 	chargesForMonth,
 	checks,
@@ -42,8 +43,8 @@ describe('money', () => {
 	it('чете и показва суми по български', () => {
 		expect(parseEur('12,34')).toBe(1234);
 		expect(parseEur('1 234,5 €')).toBe(123450);
-		expect(formatEur(-3500)).toBe('−35,00 €');
-		expect(formatEur(4120, { sign: true })).toBe('+41,20 €');
+		expect(formatEur(-3500)).toBe('−35,00\u00a0€');
+		expect(formatEur(4120, { sign: true })).toBe('+41,20\u00a0€');
 	});
 });
 
@@ -141,7 +142,7 @@ describe('фонд „Ремонт“ (RG-07)', () => {
 		const f = chargesForMonth(b, '2026-12').filter((c) => c.source === 'fund');
 		expect(f.map((c) => c.amount)).toEqual([200, 300, 500]);
 		// Начислено е, но никой не е платил, затова във фонда няма пари.
-		expect(fundState(b)).toMatchObject({ charged: 1000, missing: 1000, inHand: 0 });
+		expect(fundState(b, accounts(b, chargesNow(b, new Date('2026-12-31'))))).toMatchObject({ charged: 1000, missing: 1000, inHand: 0 });
 	});
 });
 

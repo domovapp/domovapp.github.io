@@ -7,6 +7,7 @@ interface InstallEvent extends Event {
 }
 export type Way = 'button' | 'iphone' | 'android' | 'inapp' | 'insecure' | 'installed' | 'none';
 
+const LATER = 'domovapp.install';
 let event = $state.raw<InstallEvent | null>(null);
 let installed = $state(false);
 if (typeof window !== 'undefined') {
@@ -52,6 +53,27 @@ export const install = {
 	/** Отворено от иконата на iPhone: чужд адрес излиза там в отделен прозорец, а входът в Safari не важи. */
 	get iosApp(): boolean {
 		return this.way === 'installed' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+	},
+	/** Отказано е с „По-късно“ преди по-малко от месец. */
+	get rested(): boolean {
+		try {
+			return Date.now() - Number(localStorage.getItem(LATER) ?? 0) < 30 * 864e5;
+		} catch {
+			// Без място или частен режим: просто се предлага.
+			return false;
+		}
+	},
+	/** Предлага ли се сега инсталиране на телефон: тогава другите въпроси чакат. */
+	get offered(): boolean {
+		const w = this.way;
+		return (w === 'iphone' || w === 'android' || (w === 'button' && /Android/.test(navigator.userAgent))) && !this.rested;
+	},
+	later() {
+		try {
+			localStorage.setItem(LATER, String(Date.now()));
+		} catch {
+			// виж горе
+		}
 	},
 	/** Току-що инсталирано от бутона. */
 	get done(): boolean {

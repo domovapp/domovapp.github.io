@@ -256,7 +256,7 @@ describe('повторно внасяне след поправки (RG-119)', (
 		const m = mergeBook(book, w.result, TODAY, w.touched);
 		expect(m.count.fixed).toBe(2);
 		const bill = w.result.book!.expenses.find((e) => e.amount === 1300)!;
-		expect(m.rows.get(bill.id)).toMatchObject({ state: 'changed', changes: [{ what: 'сума', from: '12,00 €', to: '13,00 €' }] });
+		expect(m.rows.get(bill.id)).toMatchObject({ state: 'changed', changes: [{ what: 'сума', from: '12,00\u00a0€', to: '13,00\u00a0€' }] });
 		expect(m.book.payments.filter((p) => p.reversed)).toHaveLength(1);
 		expect(m.book.payments.filter((p) => !p.reversed).map((p) => p.amount).sort()).toEqual([1600, 3100, 500]);
 		const twice = mergeBook(m.book, w.result, TODAY, w.touched);
@@ -276,7 +276,7 @@ describe('„Проверете това“ (RG-118)', () => {
 			Плащания: [[{ date: '2027-10-05' }, null, 'А', 1, 30]]
 		}));
 		const got = flags(v, TODAY).map((f) => `${f.row?.sheet} ${f.row?.n}: ${f.text}`);
-		for (const x of ['Обекти 4: „Общо“ прилича', 'Обекти 2: Няма етаж', 'Обекти 3: Етаж -1', 'Обекти 3: 11 живущи', 'Обекти 2: Телефонът „088“', 'Обекти 2: Имейлът', 'Разходи 5: 1200,00 €', 'Плащания 2: ']) expect(got.some((g) => g.startsWith(x)), x).toBe(true);
+		for (const x of ['Обекти 4: „Общо“ прилича', 'Обекти 2: Няма етаж', 'Обекти 3: Етаж -1', 'Обекти 3: 11 живущи', 'Обекти 2: Телефонът „088“', 'Обекти 2: Имейлът', 'Разходи 5: 1200,00\u00a0€', 'Плащания 2: ']) expect(got.some((g) => g.startsWith(x)), x).toBe(true);
 	});
 	it('всички на етаж 1 се казва веднъж, а гаражът без етаж отива под земята (RG-158, RG-159)', () => {
 		const many = Array.from({ length: 9 }, (_, i) => ['Блок 1', 'А', i + 1, 'Апартамент', i % 2 ? 1 : null, 50, null, 2]);
@@ -291,11 +291,11 @@ describe('„Проверете това“ (RG-118)', () => {
 			'Начални салда': [['Блок 1', 'А', 1, 50, null], ['Блок 1', 'А', 2, null, 20], ['Блок 1', 'Б', 1, null, 10]]
 		})).v, TODAY).map((f) => f.text).filter((x) => x.startsWith('Парите в касата в началото'));
 		expect(start(-20)).toEqual([]);
-		expect(start(426.35)[0]).toContain('426,35 €, а пренесеното по имотите прави общо −20,00 €');
+		expect(start(426.35)[0]).toContain('426,35\u00a0€, а пренесеното по имотите прави общо −20,00\u00a0€');
 	});
 	it('каса с минус се казва', () => {
 		const { v } = open(raw({ Плащания: [], Разходи: [['2026-10', 'Ток', 130.5]] }));
-		expect(doubts(v, TODAY).map((f) => f.text)[0]).toContain('Касата излиза с минус: −30,50 €');
+		expect(doubts(v, TODAY).map((f) => f.text)[0]).toContain('Касата излиза с минус: −30,50\u00a0€');
 	});
 	it('„Вярно е“ маха съмнението, но не и грешката', () => {
 		let { v } = open(raw({ Разходи: [['2026-10', 'Няма такава', 5], ['2026-11', 'Ток', 10], ['2026-11', 'Ток', 10]] }));

@@ -402,7 +402,7 @@ describe('подправен архив (RG-148)', () => {
 		const close = (amount: number) => [...list, { n: list.length + 1, at: new Date().toISOString(), text: 'x', op: { t: 'close', month, at: new Date().toISOString(), charges: [{ unitId: book.units[0].id, month, source: 'expense', expenseId: 'няма', amount, weight: 1, totalWeight: 1, base: amount }] } }];
 		expect((await a.post('books', { id: 'es-1', entries: close(10.5) })).status).toBe(400);
 		expect((await a.post('books', { id: 'es-1', entries: close(9900) })).status).toBe(200);
-		expect(app.store.readLog('es-1').some((l) => l.text.includes('не се връзват') && l.text.includes('99,00 € вместо 0,00 €'))).toBe(true);
+		expect(app.store.readLog('es-1').some((l) => l.text.includes('не се връзват') && l.text.includes('99,00\u00a0€ вместо 0,00\u00a0€'))).toBe(true);
 	});
 });
 

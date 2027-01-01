@@ -18,6 +18,7 @@
 	import { t } from '#lib/texts/index.ts';
 	import AccountPanel from '#lib/ui/AccountPanel.svelte';
 	import Archive from '#lib/ui/Archive.svelte';
+	import AskPush from '#lib/ui/AskPush.svelte';
 	import Brand from '#lib/ui/Brand.svelte';
 	import CalendarAdd from '#lib/ui/CalendarAdd.svelte';
 	import DetailsAsk from '#lib/ui/DetailsAsk.svelte';
@@ -41,8 +42,6 @@
 	import { see, unseen } from '#lib/ui/unseen.ts';
 
 	const h = t.home;
-	/** Знакът € не остава сам на нов ред. */
-	const sum = (c: number) => formatEur(c).replace(' ', '\u00a0');
 	const n = t.news;
 	type Tab = 'account' | 'house' | 'news' | 'docs';
 	const TABS: Tab[] = ['account', 'house', 'news', 'docs'];
@@ -214,14 +213,16 @@
 		{#if tab === 'account'}
 			<section class={['card', 'sum', balance < 0 && 'owes']}>
 				<p class="muted">{units.map((u) => unitLabel(v!.book, u)).join(', ')}</p>
-				<p class="big num">{balance < 0 ? h.owe(sum(-balance)) : exempt ? h.exempt : balance > 0 ? h.ahead(sum(balance)) : h.even}</p>
+				{#if balance < 0 || (balance > 0 && !exempt)}
+					<p class="big"><span class="word">{balance < 0 ? h.owe : h.ahead}</span>{' '}<span class="num whole">{formatEur(Math.abs(balance))}</span></p>
+				{:else}<p class="big">{exempt ? h.exempt : h.even}</p>{/if}
 			</section>
 			{#if balance < 0}{#if bank}<button class="btn primary call" onclick={pay}>{h.payGo}</button>{:else}<p class="notice">{cash}</p>{/if}{/if}
 			{#if call}<a class="btn call" href={call}>{h.call}{v.book.settings.callName ? ` (${v.book.settings.callName})` : ''}</a>{/if}
 			<Phones phones={v.book.settings.phones ?? []} />
 			{#if meeting}<button class="notice ask" onclick={() => go('news')}>{t.meet.title}: {when(meeting.a)}</button>{/if}
 			{#if waiting}<button class="notice ask" onclick={() => go('news')}>{n.dash(waiting)}. {h.voteNow}</button>{/if}
-			{#if !as && !demo}<InstallApp />{/if}
+			{#if !as && !demo}<InstallApp /><AskPush key={info.push} lead={t.ask.push.lead} />{/if}
 			{#if calm.length}
 				<section class="card stack">
 					<h2>{h.news}</h2>
@@ -325,7 +326,12 @@
 	.sum .big {
 		font-size: clamp(2rem, 10vw, 3rem);
 		line-height: 1.15;
-		overflow-wrap: anywhere;
+	}
+	/* Думата е над сумата, затова сумата стои винаги цяла и на едно и също място (RG-176). */
+	.word {
+		display: block;
+		font-size: 1.375rem;
+		letter-spacing: -0.2px;
 	}
 	.call {
 		justify-content: center;

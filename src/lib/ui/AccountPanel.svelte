@@ -55,7 +55,7 @@
 		<h2>{unitLabel(book, unit)}</h2>
 		{#if !said}<span class={['badge', account.status]}>{STATUS_SIGN[account.status]} {STATUS_TEXT[account.status]}</span>{/if}
 	</div>
-	{#if !brief}<p class={['bal', 'num', account.status]}>{#if word}<span class="word">{word}</span>{' '}{/if}{formatEur(Math.abs(account.balance))}</p>{/if}
+	{#if !brief}<p class={['bal', 'num', account.status]}>{#if word}<span class="word">{word}</span>{' '}{/if}<span class="whole">{formatEur(Math.abs(account.balance))}</span></p>{/if}
 	{#if others.length}<p class="muted small">Общ собственик с {others.map((u) => low(unitName(u))).join(', ')}. Статусът е според общата им сметка.</p>{/if}
 	{#if separate}<p class="small">Поддръжка: <strong class={['num', account.balance - account.fundBalance < 0 && 'due']}>{formatEur(account.balance - account.fundBalance, { sign: true })}</strong> · Фонд „Ремонт“: <strong class={['num', account.fundBalance < 0 && 'due']}>{formatEur(account.fundBalance, { sign: true })}</strong></p>{/if}
 	{#if unit.exempt}<p class="muted small">{unit.exempt.reason}. Не плаща вноски. Делът му {sharesAt(book.settings, monthOf(new Date())).exempt === 'cash' ? 'остава за касата' : 'се поема от останалите'}.</p>{/if}
@@ -117,7 +117,9 @@
 		font-weight: 700;
 		letter-spacing: -1px;
 	}
+	/* Думата е над сумата: така сумата е винаги цяла, и на тесен телефон (RG-176). */
 	.word {
+		display: block;
 		font-size: 1.375rem;
 		letter-spacing: -0.2px;
 	}

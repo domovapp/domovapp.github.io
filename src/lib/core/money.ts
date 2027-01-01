@@ -23,9 +23,9 @@ const number = new Intl.NumberFormat('bg-BG', {
 	maximumFractionDigits: 2
 });
 
-/** 1234 → "12,34 €"; с sign: true положителните получават „+“. */
+/** 1234 → "12,34 €"; с sign: true положителните получават „+“. Интервалът е неделим: „€“ не слиза сам на нов ред (RG-176). */
 export function formatEur(value: Cents, opts: { sign?: boolean } = {}): string {
 	const text = number.format(Math.abs(value) / 100);
 	const sign = value < 0 ? '−' : opts.sign && value > 0 ? '+' : '';
-	return `${sign}${text} €`;
+	return `${sign}${text}\u00a0€`;
 }

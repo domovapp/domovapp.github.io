@@ -1,4 +1,5 @@
 /** Кой е влязъл в Domovapp Server. */
+import { pushOff } from './push.ts';
 import { api, ApiError, SERVER, type Me } from './remote.ts';
 import { role } from './role.svelte.ts';
 
@@ -36,6 +37,8 @@ class Session {
 		this.me = r.user ?? null;
 	}
 	async out(): Promise<void> {
+		// Известията на излезлия профил не бива да идват на това устройство, а следващият ги включва за себе си (RG-177).
+		await pushOff().catch(() => undefined);
 		await api('POST', 'logout').catch(() => undefined);
 		// Започнат преглед на файл има имена и телефони: следващият на този компютър не бива да ги види.
 		for (const k of Object.keys(sessionStorage)) if (k.startsWith('domovapp-vnasyane-')) sessionStorage.removeItem(k);

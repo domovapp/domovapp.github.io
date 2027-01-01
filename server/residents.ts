@@ -20,7 +20,7 @@ import { checkPassword, hashPassword, Limiter, setupCode } from './auth.ts';
 import type { AskRow, BookRow, ResidentKind, Role, Store, User } from './db.ts';
 import { FileOut, TextOut, type Files } from './files.ts';
 import { letter, sendMail, type MailSettings } from './mail.ts';
-import { isSubscription, newKeys, sendPush, type Keys } from './push.ts';
+import { isSubscription, newKeys, sendPush, type Keys, type Subscription } from './push.ts';
 import { say } from './texts.ts';
 
 export interface Ctx {
@@ -146,6 +146,13 @@ export function residents(k: Kit) {
 	function tell(bookId: string, x: News, only?: (r: { unit: string; kind: ResidentKind }) => boolean) {
 		send(bookId, x, store.residents(bookId).filter((r) => !only || only(r)).map((r) => r.user));
 	}
+	function ring(s: Subscription, message: { title: string; body: string; url: string; tag: string }, urgent?: boolean) {
+		const job = sendPush(keys(), s, message, home()?.startsWith('https:') ? home()! : 'https://domovapp.github.io', urgent)
+			.then((ok) => void (ok || store.unsubscribe(s.endpoint)))
+			.catch((e: Error) => store.log('error', say.log.pushFailed(e.message)))
+			.finally(() => pending.delete(job));
+		pending.add(job);
+	}
 	function send(bookId: string, x: News, ids: string[]) {
 		const row = store.book(bookId);
 		if (!row) return;
@@ -156,13 +163,7 @@ export function residents(k: Kit) {
 		}
 		const link = home() ? `${home()}${x.path}` : undefined;
 		for (const u of users.values()) {
-			for (const s of store.subscriptions(u.id)) {
-				const job = sendPush(keys(), s, { title: x.title, body: x.body, url: x.path, tag: x.tag }, home()?.startsWith('https:') ? home()! : 'https://domovapp.github.io', x.urgent)
-					.then((ok) => void (ok || store.unsubscribe(s.endpoint)))
-					.catch((e: Error) => store.log('error', say.log.pushFailed(e.message)))
-					.finally(() => pending.delete(job));
-				pending.add(job);
-			}
+			for (const s of store.subscriptions(u.id)) ring(s, { title: x.title, body: x.body, url: x.path, tag: x.tag }, x.urgent);
 			if (x.mail && u.email && u.mail && mailSettings()) store.queue({ to: u.email, subject: `${row.name}: ${x.title}`, ...letter({ house: row.name, title: x.title, text: x.mail, button: x.button, url: link, foot: say.letter.newsFoot }) } as { to: string; subject: string; text: string; html?: string });
 		}
 		flush();
@@ -697,6 +698,8 @@ export function residents(k: Kit) {
 				case 'push':
 					if (!isSubscription(c.body.sub)) throw fail(400, say.badRequest);
 					store.subscribe(u.id, c.body.sub);
+					// Първото идва веднага: така човекът вижда, че работи (RG-177).
+					if (c.body.hello === true) ring(c.body.sub, { ...say.pushHello, url: '/', tag: 'hello' }, true);
 					return {};
 				case 'unpush':
 					store.unsubscribe(str(c.body.endpoint, 1000), u.id);

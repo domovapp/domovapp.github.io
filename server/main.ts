@@ -28,7 +28,7 @@ const keep = Math.max(1, Number(env.BACKUP_KEEP || 30));
 // Лицензът на Node.js е само в инсталаторите (scripts/pack-server.mjs).
 const way: Way = env.DOMOVAPP_DOCKER ? 'docker' : existsSync(join(root, 'NODE-LICENSE.txt')) ? 'installed' : 'code';
 
-const app = createApp({ data, web: existsSync(web) ? web : undefined, version, url, proxy: env.TRUST_PROXY === '1' || !!url, updates: (store) => createUpdates({ version, way, store, url: env.UPDATE_CHECK === '0' ? null : env.UPDATE_URL, files: env.UPDATE_DIR ? { wish: join(env.UPDATE_DIR, 'obnovi'), state: join(env.UPDATE_DIR, 'state.json') } : undefined }) });
+const app = createApp({ data, web: existsSync(web) ? web : undefined, version, url, proxy: env.TRUST_PROXY === '1' || !!url, updates: (store) => createUpdates({ version, way, store, trial: process.platform === 'win32' && !!url?.includes('trycloudflare.com'), url: env.UPDATE_CHECK === '0' ? null : env.UPDATE_URL, files: env.UPDATE_DIR ? { wish: join(env.UPDATE_DIR, 'obnovi'), state: join(env.UPDATE_DIR, 'state.json') } : undefined }) });
 const { store, server } = app;
 if (store.outdated()) {
 	// Преди промяна по базата остава копие от старата.

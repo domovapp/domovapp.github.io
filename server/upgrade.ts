@@ -44,6 +44,8 @@ export interface Machine {
 	restore(file: string): void;
 	/** Хвърля, ако инсталаторът каже, че не е станало. */
 	install(file: string): void;
+	/** Само на Windows: слага файловете на предишната версия от копието ѝ и пуска сървъра, без инсталатор. */
+	files?(): void;
 	/** Версията на файловете на диска. */
 	onDisk(): string | null;
 	/** Прекъснат от спрян ток инсталатор, чиято версия вече работи: оправя каквото е останало недовършено в системата. */
@@ -164,8 +166,11 @@ export async function apply(m: Machine): Promise<State | null> {
 	// Прекъснато връщане: след включването на компютъра предишната може вече да работи.
 	let wait = first.step === 'back' ? 60 : 5;
 	let ok = false;
-	// Два неуспешни опита стигат. Прекъснатите от спрян ток не се броят за неуспех, но и те имат край.
-	for (let failed = 0; failed < 2 && (s.tries ?? 0) < 10; failed++) {
+	// Откаже ли и старият инсталатор, файловете се връщат от копието: прекъснат инсталатор може вече да ги е изтрил.
+	const old = () => m.install(s.old!);
+	const ways = m.files ? [old, () => m.files!(), old] : [old, old];
+	// Прекъснатите от спрян ток опити не се броят за неуспех, но и те имат край.
+	for (let failed = 0; failed < ways.length && (s.tries ?? 0) < 10; failed++) {
 		// Щом предишната работи, хората записват в нея: нито базата, нито файловете се пипат повече.
 		if ((await m.alive(wait)) === s.from) {
 			if (first.step === 'back') settle();
@@ -188,7 +193,7 @@ export async function apply(m: Machine): Promise<State | null> {
 				if (ok) break;
 				m.stop();
 			}
-			m.install(s.old!);
+			ways[failed]();
 			if ((ok = await steady(s.from))) break;
 		} catch (e) {
 			m.log(message(e));

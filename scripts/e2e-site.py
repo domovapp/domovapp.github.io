@@ -140,11 +140,15 @@ with sync_playwright() as p:
         size = a.evaluate('async u => { const r = await fetch(u); return r.ok ? (await r.arrayBuffer()).byteLength : 0; }', href)
         ok(f'„{name}“ се сваля', size > 20_000, (href, size))
 
+    # С VITE_RELEASE сайтът е като публикувания: файловете са с версията в името (RG-178).
+    rel = os.environ.get('VITE_RELEASE', '')
     for name, file in (('Linux', 'Domovapp-Server-Linux-x64.deb'), ('Mac', 'Domovapp-Server-Mac.pkg'), ('Windows', 'Domovapp-Server-Setup.exe')):
+        stem, ext = os.path.splitext(file)
+        file = f'download/v{rel}/{stem}_{rel}{ext}' if rel else f'latest/download/{file}'
         pick.get_by_role('button', name=name).click()
         ok(f'{name}: стъпките надолу са за същата система', a.locator('#install').get_by_role('group', name='Система').get_by_role('button', name=name).get_attribute('aria-pressed') == 'true')
         exe = a.locator('.way', has_text=f'Server за {name}')
-        ok(f'{name}: инсталаторът е от последното издание в GitHub', exe.get_by_role('link', name='Изтегли .').get_attribute('href').endswith(f'/releases/latest/download/{file}'))
+        ok(f'{name}: инсталаторът е от последното издание в GitHub', exe.get_by_role('link', name='Изтегли .').get_attribute('href').endswith(f'/releases/{file}'))
 
     # Инсталиране
     exe.locator('.act').get_by_role('link', name='Как се инсталира').click()
@@ -159,7 +163,7 @@ with sync_playwright() as p:
         text = inst.locator('.main').inner_text()
         ok(f'{name}: четири стъпки без Docker', steps.count() == 4 and word in text and 'Docker' not in text, text[:300])
         if name != 'Linux':
-            ok(f'{name}: файлът се сваля и от първата стъпка', '/releases/latest/download/Domovapp-Server-' in steps.first.locator('a.file').get_attribute('href'))
+            ok(f'{name}: файлът се сваля и от първата стъпка', '/Domovapp-Server-' in steps.first.locator('a.file').get_attribute('href'))
     ok('смяната надолу не пипа избора горе', pick.get_by_role('button', name='Windows').get_attribute('aria-pressed') == 'true')
     inst.get_by_role('button', name='Server с Docker').click()
     inst.get_by_role('group', name='Система').get_by_role('button', name='Windows').click()

@@ -7,6 +7,8 @@ export interface View {
 	offline: boolean;
 	auto: boolean;
 	busy: boolean;
+	/** Отворена е „Проба от телефон“, а обновяването я затваря. */
+	trial?: boolean;
 	state: { step: 'asked' | 'load' | 'install' | 'back' | 'done' | 'failed'; from: string; to: string; at: string; percent?: number; error?: string; down?: boolean } | null;
 	/** Кой може да обнови, ако не е този, който гледа. */
 	admins: string[];

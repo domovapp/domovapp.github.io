@@ -113,6 +113,7 @@
 						{#if admin && view.way === 'installed'}
 							<ul>{#each v.how as x (x)}<li>{x}</li>{/each}</ul>
 							<p class="muted">{v.phones}</p>
+							{#if view.trial}<p class="notice warn">{v.trial}</p>{/if}
 							<div><button class="btn primary" onclick={start}>{s?.step === 'failed' ? v.again : v.go(view.next.version)}</button></div>
 						{:else if admin && view.way === 'docker'}
 							<p>{v.docker}</p>

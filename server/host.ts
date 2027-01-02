@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { accessSync, appendFileSync, chmodSync, chownSync, constants, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { cpus, freemem, networkInterfaces, release, tmpdir, totalmem, uptime, version as osVersion } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { named } from './named.ts';
 import { place, TASK, TASK2, updating } from './place.ts';
 import { BadFile, download, getRelease, installerName, isSame, RELEASES } from './release.ts';
@@ -24,6 +24,10 @@ const SERVICE = win ? 'Domovapp' : mac ? 'io.github.domovapp.server' : 'domovapp
 const USER = mac ? '_domovapp' : 'domovapp';
 const PLIST = `/Library/LaunchDaemons/${SERVICE}.plist`;
 
+/** Windows: в копието на програмата; има го, когато копирането е свършило. */
+const READY = 'gotovo';
+/** Windows: така започват преместените файлове, които още са били заети. */
+const ASIDE = 'staro-';
 /** Mac: частта, която обновява. На Linux е domovapp-obnovi, на Windows — задача. */
 const UPDATER = 'io.github.domovapp.update';
 
@@ -144,8 +148,8 @@ async function setup(lan?: 'mrezha' | 'samo-tuk') {
 		if (lan) openLan(lan === 'mrezha');
 		windowsService();
 		updaterTask();
-		// Инсталаторът затваря и прозореца на пробата, а с него умира и адресът.
-		if (getSetting(settings(), 'PUBLIC_URL').includes('trycloudflare.com')) save('PUBLIC_URL', null);
+		dropTrial();
+		for (const x of readdirSync(app)) if (x.startsWith(ASIDE)) tryRemove(join(app, x));
 	} else {
 		chmodSync(place.file, 0o644);
 		if (mac) for (const d of [place.data, resolve(place.code, '..')]) run([0], 'chown', '-R', USER, d);
@@ -209,6 +213,38 @@ const readState = (): State | null => {
 		return null;
 	}
 };
+
+/** Прозорецът на пробата е затворен с инсталирането, а с него умира и адресът. */
+const dropTrial = () => {
+	if (getSetting(settings(), 'PUBLIC_URL').includes('trycloudflare.com')) save('PUBLIC_URL', null);
+};
+
+const tryRemove = (path: string) => {
+	try {
+		rmSync(path, { recursive: true, force: true });
+	} catch (e) {
+		log(`${path}: ${(e as Error).message}`);
+	}
+};
+
+/** Windows: предишната програма се връща от копието, от което се обновява. Зает файл не може да се презапише, но може да се премести. */
+function fromCopy() {
+	const s = readState();
+	const to = s?.app;
+	if (!to || versionAt(updating.copy) !== s.from) throw new Error(`${updating.copy}: няма ${s?.from}`);
+	for (const x of readdirSync(updating.copy).filter((f) => f !== READY)) {
+		const now = join(to, x);
+		if (existsSync(now)) {
+			const aside = join(to, `${ASIDE}${Date.now()}-${x}`);
+			renameSync(now, aside);
+			tryRemove(aside);
+		}
+		cpSync(join(updating.copy, x), now, { recursive: true });
+	}
+	log(`${to}: файловете на ${s.from} са върнати от копието`);
+	dropTrial();
+	launch();
+}
 
 /** Какво значат стъпките от upgrade.ts на този компютър. */
 function machine(): Machine {
@@ -285,6 +321,7 @@ function machine(): Machine {
 				run([0], 'apt-get', 'install', '-y', '--reinstall', '--allow-downgrades', '-o', 'DPkg::Lock::Timeout=600', file);
 			}
 		},
+		...(win && { files: fromCopy }),
 		onDisk() {
 			try {
 				return versionAt(readState()?.app ?? app);
@@ -345,11 +382,12 @@ async function update(what: string) {
 		await apply(m);
 		return end();
 	}
-	// Продължава от копие: така node.exe може да се смени, а след спрян ток Windows пуска задачата пак.
-	if (!existsSync(join(updating.copy, 'gotovo'))) {
+	// Продължава от копие: така node.exe може да се смени, а след спрян ток Windows пуска задачата пак. Копието е на цялата
+	// програма и е и последният път назад. Прави се наново, освен ако обновяването е било прекъснато: тогава тук може да няма какво да се копира.
+	if ((s.step === 'install' && !s.tries) || !existsSync(join(updating.copy, READY))) {
 		rmSync(updating.copy, { recursive: true, force: true });
-		for (const x of ['node.exe', 'package.json', 'server', 'src']) cpSync(join(app, x), join(updating.copy, x), { recursive: true });
-		writeFileSync(join(updating.copy, 'gotovo'), '');
+		cpSync(app, updating.copy, { recursive: true, filter: (x) => !/^unins\d+\./.test(basename(x)) && !basename(x).startsWith(ASIDE) });
+		writeFileSync(join(updating.copy, READY), '');
 	}
 	task(TASK2, join(updating.copy, 'node.exe'), hostArgs(updating.copy, 'obnovi', 'prodalzhi'), { boot: true });
 	run([0], 'schtasks', '/run', '/tn', TASK2);

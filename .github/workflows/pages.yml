@@ -27,6 +27,14 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run check
+      - name: Кое е последното издание
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Инсталаторите са с версията в името. Новото издание излиза след сайта; щом е готово, installers.yml пуска това пак.
+          gh release view --repo "$GITHUB_REPOSITORY" --json tagName,assets > /tmp/last.json || exit 0
+          V=$(jq -r '.tagName | ltrimstr("v")' /tmp/last.json)
+          jq -e --arg f "Domovapp-Server-Mac_$V.pkg" '.assets | any(.name == $f)' /tmp/last.json && echo "VITE_RELEASE=$V" >> "$GITHUB_ENV" || echo "$V: още без версия в имената"
       - run: npm run build
         env:
           # В корена е при собствен домейн (променлива DOMAIN в Settings → Variables)

@@ -5,6 +5,7 @@
 	import InstallApp from '#lib/ui/InstallApp.svelte';
 	import Qr from '#lib/ui/Qr.svelte';
 	import Band from './Band.svelte';
+	import { fileName } from './files.ts';
 	import Icon from './Icon.svelte';
 	import type { IconName } from './icons.ts';
 	import { REPO, SETUP, YAML } from './pages.ts';
@@ -60,7 +61,7 @@
 			const x = s.server[computer];
 			if ('lan' in x)
 				return [
-					{ icon: 'download-simple', text: x.get, cmd: `curl -LO ${SETUP.Linux}\nsudo apt install ./Domovapp-Server-Linux-x64.deb` },
+					{ icon: 'download-simple', text: x.get, cmd: `curl -LO ${SETUP.Linux}\nsudo apt install ./${fileName(SETUP.Linux)}` },
 					{ icon: 'plug', text: x.lan, cmd: 'sudo domovapp mrezha da' },
 					{ icon: 'user-circle', text: x.first, cmd: 'domovapp adres' },
 					{ icon: 'device-mobile', text: x.trial, cmd: 'sudo domovapp proba' }

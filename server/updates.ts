@@ -22,6 +22,8 @@ export interface View {
 	auto: boolean;
 	/** Обновява се в момента. */
 	busy: boolean;
+	/** Отворена е „Проба от телефон“, а инсталаторът на Windows я затваря. */
+	trial: boolean;
 	state: { step: State['step'] | 'asked'; from: string; to: string; at: string; percent?: number; error?: string; down?: boolean } | null;
 }
 
@@ -36,6 +38,7 @@ export interface Options {
 	store: Store;
 	/** Къде са изданията; null: не се пита. */
 	url?: string | null;
+	trial?: boolean;
 	/** За тестовете. */
 	files?: typeof files;
 	kick?: () => boolean;
@@ -103,7 +106,7 @@ export function createUpdates(o: Options) {
 				if (!show) s = null;
 			}
 		}
-		return { version: o.version, way: o.way, next: n ? { version: n.version, notes: n.notes.filter((x) => newer(x.version, o.version)) } : null, checked, offline, auto: auto(), busy, state: s };
+		return { version: o.version, way: o.way, next: n ? { version: n.version, notes: n.notes.filter((x) => newer(x.version, o.version)) } : null, checked, offline, auto: auto(), busy, trial: !!o.trial, state: s };
 	}
 
 	/** Причината, ако не може. */

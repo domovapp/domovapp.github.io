@@ -37,8 +37,9 @@ export async function pushBind(): Promise<void> {
 	if (s) await tell(s);
 }
 export async function pushOff(): Promise<PushState> {
-	// Без service worker няма и абонамент, а „ready“ би чакало безкрайно.
-	const s = 'serviceWorker' in navigator && (await navigator.serviceWorker.getRegistration()) ? await (await ready())?.getSubscription() : null;
+	// Без service worker и без разрешение няма и абонамент, а въпросът за него би чакал безкрайно.
+	const may = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && Notification.permission === 'granted';
+	const s = may && (await navigator.serviceWorker.getRegistration()) ? await (await ready())?.getSubscription() : null;
 	if (s) {
 		const told = await api('POST', 'me/unpush', { endpoint: s.endpoint }).then(() => null, (e: Error) => e);
 		await s.unsubscribe();

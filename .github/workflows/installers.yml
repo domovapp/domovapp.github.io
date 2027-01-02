@@ -196,6 +196,8 @@ jobs:
           gh release view "$V" > /dev/null 2>&1 && { echo "$V вече е качена"; exit 0; }
           # Бележките са частта от CHANGELOG.md за тази версия.
           awk -v v="## ${V#v} " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          # Хората свалят файл с версията в името, а работещите сървъри търсят името без нея (RG-178).
+          for f in out/*; do cp "$f" "${f%.*}_${V#v}.${f##*.}"; done
           (cd out && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt)
           # По release.json инсталираните сървъри разбират, че има нова версия.
           node scripts/release-json.mjs out
@@ -208,6 +210,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
@@ -220,7 +223,10 @@ jobs:
           V=v$(node -p "require('./package.json').version")
           gh release view "$V" --json assets -q '.assets[].name' | grep -q Mac.pkg && { echo 'Вече е там'; exit 0; }
           gh release download "$V" -p SHA256SUMS.txt -p release.json
+          for f in out/*; do cp "$f" "${f%.*}_${V#v}.${f##*.}"; done
           (cd out && sha256sum -- *) >> SHA256SUMS.txt
           node scripts/release-json.mjs out release.json
           gh release upload "$V" out/* SHA256SUMS.txt --clobber
           gh release edit "$V" --latest
+          # Сайтът се публикува наново, за да сочи към новите файлове.
+          gh workflow run pages.yml --ref main

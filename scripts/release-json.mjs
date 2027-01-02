@@ -13,7 +13,8 @@ const old = base && existsSync(base) ? JSON.parse(readFileSync(base, 'utf8')) : 
 if (old && old.version !== version) throw new Error(`${base} е за ${old.version}, а не за ${version}`);
 
 const files = { ...old?.files };
-for (const name of readdirSync(dir).filter((x) => /\.(exe|deb|pkg)$/.test(x))) {
+// Файловете с версия в името са същите, но за хората (RG-178): сървърите търсят имената без нея.
+for (const name of readdirSync(dir).filter((x) => /^[^_]+\.(exe|deb|pkg)$/.test(x))) {
 	const body = readFileSync(join(dir, name));
 	files[name] = { sha256: createHash('sha256').update(body).digest('hex'), size: body.length };
 }

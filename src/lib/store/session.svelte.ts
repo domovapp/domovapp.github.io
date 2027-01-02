@@ -38,7 +38,8 @@ class Session {
 	}
 	async out(): Promise<void> {
 		// Известията на излезлия профил не бива да идват на това устройство, а следващият ги включва за себе си (RG-177).
-		await pushOff().catch(() => undefined);
+		// Излизането не чака нито браузър, нито мрежа, които не отговарят.
+		await Promise.race([pushOff().catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]);
 		await api('POST', 'logout').catch(() => undefined);
 		// Започнат преглед на файл има имена и телефони: следващият на този компютър не бива да ги види.
 		for (const k of Object.keys(sessionStorage)) if (k.startsWith('domovapp-vnasyane-')) sessionStorage.removeItem(k);

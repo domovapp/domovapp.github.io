@@ -30,8 +30,8 @@ class Computer {
 	steps = 0;
 	log: string[] = [];
 
-	/** good; dead: не тръгва; fades: тръгва и пада; refused: инсталаторът отказва; same: казва, че е готов, а нищо не е сменил; grumbles: сменя файловете, версията не тръгва и инсталаторът дава грешка. */
-	kind: 'good' | 'dead' | 'fades' | 'refused' | 'same' | 'grumbles';
+	/** good; dead: не тръгва; fades: тръгва и пада; refused: инсталаторът отказва; same: казва, че е готов, а нищо не е сменил; grumbles: сменя файловете, версията не тръгва и инсталаторът дава грешка; locked: зает файл на Windows, всеки инсталатор изтрива старото и отказва. */
+	kind: 'good' | 'dead' | 'fades' | 'refused' | 'same' | 'grumbles' | 'locked';
 	/** Инсталаторът е прекъснат и системата още го чака. */
 	half = false;
 	/** Преди кои стъпки спира токът. */
@@ -102,6 +102,7 @@ class Computer {
 				if (v === NEW && this.kind === 'same') return this.launch();
 				this.running = null;
 				this.disk = null;
+				if (this.kind === 'locked') throw new Error('node.exe е зает');
 				this.half = true;
 				this.tick('по средата на файловете');
 				this.disk = v;
@@ -111,6 +112,13 @@ class Computer {
 				this.half = false;
 				if (v === NEW && this.kind === 'grumbles') throw new Error('сървърът не тръгна');
 			},
+			...(this.kind === 'locked' && {
+				files: () => {
+					this.tick('връща файловете от копието');
+					this.disk = OLD;
+					this.launch();
+				}
+			}),
 			onDisk: () => this.disk,
 			settle: () => {
 				this.tick('довършва');
@@ -159,7 +167,7 @@ describe('обновяване (RG-113, RG-114)', () => {
 		expect(c.log.indexOf('копие')).toBeGreaterThan(c.log.indexOf('спира'));
 	});
 
-	it.each(['dead', 'refused', 'same', 'grumbles'] as const)('лоша версия (%s): връща се старата с всички записи', async (kind) => {
+	it.each(['dead', 'refused', 'same', 'grumbles', 'locked'] as const)('лоша версия (%s): връща се старата с всички записи', async (kind) => {
 		const { c } = await steps(kind);
 		expect(c.state).toMatchObject({ step: 'failed', from: OLD, to: NEW });
 		expect(c.state?.down).toBeUndefined();
@@ -178,9 +186,14 @@ describe('обновяване (RG-113, RG-114)', () => {
 		expect(c.log.filter((x) => x.startsWith('инсталира'))).toEqual([`инсталира ${NEW}`]);
 	});
 
+	it('откаже ли и старият инсталатор, файловете се връщат от копието, вместо да се опитва пак същото', async () => {
+		const { c } = await steps('locked');
+		expect(c.log.filter((x) => /инсталира|копието/.test(x))).toEqual([`инсталира ${NEW}`, `инсталира ${OLD}`, 'връща файловете от копието']);
+	});
+
 	it('спрян ток преди всяка стъпка, веднъж и два пъти: накрая винаги работи и нищо записано не липсва', async () => {
 		let n = 0;
-		for (const kind of ['good', 'dead', 'refused', 'same', 'grumbles'] as const) {
+		for (const kind of ['good', 'dead', 'refused', 'same', 'grumbles', 'locked'] as const) {
 			const total = (await steps(kind)).n;
 			for (let a = 0; a < total; a++)
 				for (let b = a; b < total + 14; b++) {

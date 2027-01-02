@@ -278,6 +278,19 @@ try:
         ok('прочетената версия не се повтаря на който не може да обнови', idle.get_by_text('Излезе Domovapp').count() == 0 and 'излезе' not in profile(idle).inner_text() and 'още не е включена' in profile(idle).inner_text(), profile(idle).inner_text())
         open_book(idle)
 
+        # Само инсталаторът на Windows затваря „Проба от телефон“, затова тук отговорът е подменен (RG-179).
+        warn = tech.get_by_text('Отворена е „Проба от телефон“')
+        quiet = warn.count() == 0
+        tech.route('**/api/update*', lambda r: (lambda x: r.fulfill(response=x, json={**x.json(), 'trial': True}))(r.fetch()))
+        tech.route('**/api/update/open', lambda r: (lambda x: r.fulfill(response=x, json={**x.json(), 'trial': True}))(r.fetch()))
+        tech.reload()
+        warn.wait_for()
+        ok('преди „Обнови“ пише, че отворената проба ще спре, и само тогава', quiet)
+        shot(tech, '2-proba-otvorena')
+        tech.unroute('**/api/update*')
+        tech.unroute('**/api/update/open')
+        tech.reload()
+        tech.get_by_role('heading', name='Има нова версия: 98.1.0').wait_for()
         tech.get_by_role('button', name='Обнови до 98.1.0').click()
         tech.get_by_role('heading', name=re.compile('Започвам')).wait_for()
         ok('сървърът остави бележка', (upd / 'obnovi').exists())

@@ -286,6 +286,7 @@ try:
         ok('досегашният вече е в „Предишни“', n.get_by_text('Предишни (2)').wait_for() is None)
         a.reload()
         a.get_by_role('heading', name='Хора с достъп').wait_for()
+        a.locator('li', has_text='nov@example.com').first.wait_for()
         ok('Администраторът на сървъра остава, защото не е предаден', a.locator('li', has_text='nov@example.com').count() == 1)
 
         a.goto(URL + '/start')

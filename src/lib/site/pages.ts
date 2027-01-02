@@ -1,5 +1,8 @@
 import { redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
+import { setupFiles } from './files.ts';
+
+export { REPO, SUMS } from './files.ts';
 
 /** Страниците на сайта. Всичко друго е приложението, което започва от /start. */
 export const PAGES = ['/', '/features', '/download', '/demo', '/services'] as const;
@@ -16,7 +19,6 @@ export const link = (page: Page) => LINKS[page];
 export function siteOnly(): void {
 	if (__SERVER__) redirect(307, resolve('/'));
 }
-export const REPO = 'https://github.com/domovapp/domovapp.github.io';
 export const HOME = 'https://domovapp.github.io';
 /** Заглавие и описание за търсачките и за споделяне. */
 export interface Head {
@@ -25,14 +27,6 @@ export interface Head {
 	/** Кой е истинският адрес, ако страницата е преместена. */
 	at?: Page;
 }
-const LATEST = `${REPO}/releases/latest/download/`;
-export const SUMS = `${LATEST}SHA256SUMS.txt`;
-/** Инсталаторите на Server: винаги от последното издание. Прави ги .github/workflows/installers.yml. */
-export const SETUP = {
-	Windows: `${LATEST}Domovapp-Server-Setup.exe`,
-	Mac: `${LATEST}Domovapp-Server-Mac.pkg`,
-	Linux: `${LATEST}Domovapp-Server-Linux-x64.deb`,
-	arm: `${LATEST}Domovapp-Server-Linux-arm64.deb`
-} as const satisfies Record<string, string>;
+export const SETUP = setupFiles(import.meta.env.VITE_RELEASE);
 /** Готовият файл за Docker. */
 export const YAML = 'https://raw.githubusercontent.com/domovapp/domovapp.github.io/main/compose.yaml';

@@ -77,6 +77,12 @@ class Windows:
     UPD = rf'{ROOT}\obnovyavane'
     parts = lambda self: sh('schtasks', '/query', '/tn', 'Domovapp obnovyavane')[0] == 0
 
+    def hold(self):
+        """Отворена „Проба от телефон“: node.exe от папката на програмата в прозореца на човека, докато обновяването е в сесията на системата."""
+        p = subprocess.Popen([rf'{self.APP}\node.exe', '-e', 'setInterval(() => {}, 1000)'], creationflags=subprocess.CREATE_NEW_CONSOLE)
+        print('Сесия на пробата:', sh('powershell', '-NoProfile', '-Command', f'(Get-Process -Id {p.pid}).SessionId')[1].strip())
+        return p
+
     def cut(self):
         """Спрян ток: умира всичко, което обновява. Включването после пуска втората задача; тук я пускаме ние."""
         sh('powershell', '-NoProfile', '-Command', "Get-Process node -ErrorAction SilentlyContinue | Where-Object Path -like 'C:\\ProgramData\\Domovapp*' | ForEach-Object { taskkill /F /T /PID $_.Id }")
@@ -269,8 +275,11 @@ with open(os_.SETTINGS, 'a', encoding='utf-8') as f:
     f.write(f'BACKUP_KEEP=7\nBACKUP_DIR={os_.EXTRA}\n')
 for x in os.listdir(os.path.join(os_.DATA, 'backups')):
     os.remove(os.path.join(os_.DATA, 'backups', x))
+held = os_.hold() if platform.system() == 'Windows' else None
 c, o = os_.install('/TASKS=mrezha')
 ok('обновяването свършва без грешка', c == 0, o[-1500:])
+if held:
+    ok('инсталаторът сам затваря отворена „Проба от телефон“', held.wait(20) is not None, os_.log())
 ok('данните и настройките са запазени', wait(alive) and login() and setting('PORT') == port and setting('BACKUP_KEEP') == '7', text(os_.SETTINGS) + os_.log())
 ok('архивът отива и на второто място', wait(lambda: any(x.endswith('.db') for x in os.listdir(os_.EXTRA)), 20), os_.log())
 if platform.system() != 'Windows':
@@ -404,6 +413,17 @@ v = ask('/api/update')
 ok('и на екрана пише защо', 'не тръгна' in str((v.get('state') or {}).get('error')) and v.get('busy') is False, v)
 ok('частта, която обновява, още е там', os_.parts(), ulog())
 
+if platform.system() == 'Windows':
+    # Отказва и старият инсталатор: остава копието на програмата, от което се обновява.
+    publish(VERSION, b'MZ' + os.urandom(3_000_000))
+    publish('98.0.3', (NEXT / 'bad' / NAME).read_bytes())
+    offered('98.0.3')
+    fine, got, gap = update('98.0.3')
+    ok(f'и без стар инсталатор предишната се връща, от копието ({gap:.0f} сек. без сървър)', fine and state()['step'] == 'failed' and not state().get('down') and version() == VERSION and keep() and login() and 'върнати от копието' in text(os.path.join(os_.UPD, 'obnovyavane.log')), f'{got} {ulog()}')
+    left = [x for x in os.listdir(os_.APP) if x.startswith('staro-')]
+    ok('и не остават излишни файлове', not left and os_.parts(), left)
+    publish(VERSION, pathlib.Path(SETUP).read_bytes())
+
 publish('98.1.0', (NEXT / 'good' / NAME).read_bytes())
 offered('98.1.0')
 
@@ -434,8 +454,11 @@ ok('не остават излишни инсталатори', sum(NAME in x fo
 # Още едно, без произшествия: колко време сградата остава без сървър.
 publish('98.2.0', (NEXT / 'good2' / NAME).read_bytes())
 offered('98.2.0')
+held = os_.hold() if platform.system() == 'Windows' else None
 fine, got, gap = update('98.2.0')
-ok(f'обикновено обновяване ({gap:.0f} сек. без сървър)', fine and state()['step'] == 'done' and version() == '98.2.0' and keep(), f'{got} {ulog()}')
+ok(f'обикновено обновяване{", докато „Проба от телефон“ е отворена" if held else ""} ({gap:.0f} сек. без сървър)', fine and state()['step'] == 'done' and version() == '98.2.0' and keep(), f'{got} {ulog()}')
+if held:
+    ok('пробата е затворена', held.poll() is not None)
 c, o = cmd('obnovi', timeout=200)
 wait(lambda: not os.path.exists(os.path.join(os_.UPD, 'nedovarsheno')), 60)
 ok('последната версия не се слага пак', c == 0 and version() == '98.2.0' and (platform.system() == 'Windows' or 'Имате последната' in o), o + ulog())

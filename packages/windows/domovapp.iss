@@ -78,25 +78,6 @@ begin
     if Pos(#10 + 'HOST=127.0.0.1', String(S)) > 0 then WizardSelectTasks('!mrezha') else WizardSelectTasks('mrezha');
 end;
 
-{ Затваря всичко, което работи от папката на програмата („Проба от телефон“ също), и чака Windows да пусне файловете.
-  Само по пътя на файла, а не с поддървото: браузър, отворен от Domovapp, не се пипа. Връща False, ако файл още е зает. }
-function CloseAll: Boolean;
-var
-  Code: Integer;
-  S: String;
-begin
-  S := '$a = ''' + ExpandConstant('{app}') + '\''; $c = ''' + ExpandConstant('{commonappdata}') + '\Domovapp\cloudflared.exe''; ' +
-    'foreach ($i in 1..40) { ' +
-    'Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and ($_.ExecutablePath -like ($a + ''*'') -or $_.ExecutablePath -eq $c) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; ' +
-    '$busy = $false; ' +
-    'foreach ($f in ''node.exe'', ''Domovapp.exe'') { if (Test-Path -LiteralPath ($a + $f)) { ' +
-    'try { [IO.File]::Open($a + $f, ''Open'', ''ReadWrite'', ''None'').Close() } catch [IO.IOException], [UnauthorizedAccessException] { $busy = $true } catch { } } }; ' +
-    'if (-not $busy) { exit 0 }; Start-Sleep -Milliseconds 500 }; exit 3';
-  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -Command "' + S + '"', '', SW_HIDE, ewWaitUntilTerminated, Code) then Code := -1;
-  Log('zatvaryane: ' + IntToStr(Code));
-  Result := Code <> 3;
-end;
-
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
@@ -104,10 +85,6 @@ begin
   // При обновяване: сървърът записва всичко и спира, преди файловете му да се сменят.
   Exec(ExpandConstant('{sys}\net.exe'), 'stop Domovapp', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
-  // Зает файл значи прекъснато инсталиране, след като старите файлове вече са изтрити. Затова се спира тук, докато нищо не е пипнато.
-  if CloseAll then exit;
-  Exec(ExpandConstant('{sys}\net.exe'), 'start Domovapp', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  Result := 'Друга програма държи файловете на Domovapp. Нищо не е променено. Рестартирайте компютъра и пуснете инсталатора пак.';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

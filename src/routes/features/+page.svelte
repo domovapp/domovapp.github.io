@@ -22,7 +22,7 @@
 	const PARTS: Array<{ id: string; nav: string; title: string; lead: string; server?: boolean; pics: Pic[]; phones?: boolean; items: Item[] }> = [
 		{
 			id: 'money', nav: m.nav, title: m.title, lead: m.lead, pics: [shot('cash', m.screen, 854, 818)],
-			items: [['calculator', m.items.split], ['garage', m.items.only], ['vault', m.items.cash], ['wrench', m.items.fund], ['receipt', m.items.pay], ['bank', m.items.bank], ['user-switch', m.items.free], ['envelope-open', m.items.mail, true]]
+			items: [['calculator', m.items.split], ['garage', m.items.only], ['vault', m.items.cash], ['wrench', m.items.fund], ['receipt', m.items.pay], ['calendar-check', m.items.ahead], ['bank', m.items.bank], ['user-switch', m.items.free], ['envelope-open', m.items.mail, true]]
 		},
 		{
 			id: 'papers', nav: p.nav, title: p.title, lead: p.lead, pics: [shot('report', p.screen, 992, 1216)],
